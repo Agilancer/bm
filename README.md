@@ -777,6 +777,13 @@ the casts, jump, dodge and E. Nothing is moved or handed to it.
     fight, it works its way out again from where it stands. It used to go straight across country whenever the roads were
     half as long again as the line: over the Sorrowhorn from the Bone Fields to the chapel, and through the woods to every
     lair.
+  - **Through a seal, and on.** Through a seal for a job, it keeps to that job on the far side (`SEAL_HOLD`), and the
+    lair it stops at on a long walk (`viaLair`) is one on the stretch it walks, up to the seal if there's one, and never
+    one it would step through a seal to get to. Five seals in five minutes and it's going round them: it goes on foot by
+    the roads for ten (`HOPS`). It used to take the lair on the straight line to the job, which from Brightwater to work
+    by Bellmourn runs two kilometres over the hills: it stepped through the seal home to get to it and out by another,
+    gave the lair up on the far side, chose afresh there, and went round Bellmourn, Brightwater and the Crown of Teeth
+    for good (`tests/auto-roads.test.mjs`).
   - **Lairs on the way.** A lair it isn't ready for it keeps clear of by as far as its monsters would see it go by (their
     wander and their sight, and ten metres: `lairPass`), not by the whole of its wake. The roadside lairs stand 45 to
     110 m off their roads so a traveller can pass, and when it kept out of every wake it left nearly every road out of

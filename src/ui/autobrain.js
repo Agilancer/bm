@@ -101,6 +101,9 @@ const PATROL_LOOK = 1.2;
 const SEAL_NEAR = 90, SEAL_KEEP = 140;
 // Flipping between the same two jobs (plan): how long it keeps to the one it has, seconds.
 const FLIP_HOLD = 20;
+// Through a seal for a job: that job kept to on the far side this long, seconds, not chosen afresh as it steps off (think).
+// And stepped through HOPS seals inside HOPS_IN seconds, it's going round them: on foot for NO_SEALS seconds (travelling).
+const SEAL_HOLD = 45, HOPS = 5, HOPS_IN = 300, NO_SEALS = 600;
 // Out on the first visit, the pack's free cells under which it leaves gear lying (loot; a shield takes six): never full enough to send it
 // home to sell (choose: on the visit, three or fewer).
 const VISIT_LIGHT = 10;
@@ -1176,6 +1179,11 @@ export class Brain {
       // (Auto Fight: set down somewhere else on purpose, a seal, the stone, the skull's teleport, it fights there now. Caught
       // falling, it goes back to where it was.)
       if (!fell) this.fightHere = null;
+      // (Through a seal it chose to step through, for the job it has: the job kept, and kept to a while (plan's hold). Chosen
+      // afresh on the far side, by distances as the crow flies, the work back the other side of the seal was as often the
+      // nearer, and it stepped straight back: Bellmourn, Brightwater, the Crown of Teeth and round again.)
+      const hopped = !fell && !!this.job && !this.job.why?.startsWith('via:') && this.hopFor === this.jobKey && this.t - (this.hopT ?? -99) < 6;
+      this.hopFor = null;
       if (fell && this.job) {
         const why = this.job.why;
         this.o.log?.fell(m, m.own, this.job.say, why.startsWith('q:') ? why.slice(2) : null);
@@ -1184,7 +1192,9 @@ export class Brain {
         this.giveUp(why, 300);
         this.o.note?.(`Auto-play: beaten back. ${this.job.say ? 'It will come back to that stronger.' : ''}`);
       }
-      this.goal = null; this.macro = null; this.sub = null; this.job = null; this.patrol = null;
+      this.macro = null; this.sub = null; this.subFor = null;
+      if (hopped) this.flipHold = { key: this.jobKey, until: this.t + SEAL_HOLD, seal: true };
+      else { this.goal = null; this.job = null; this.patrol = null; }
       // (And no lair on the way from where it was: it walked back kilometres to one. viaLair.)
       if (this.via) this.giveUp(this.via.job.why, 900);
       this.via = null;
@@ -2388,7 +2398,9 @@ export class Brain {
       if (back >= 3 && !this.fighting) { this.flipHold = { key: prev, until: this.t + FLIP_HOLD }; F.length = 0; }
     }
     const H = this.flipHold;
-    if (H && this.t < H.until && H.key === prev && this.job && key !== prev && job?.kind !== 'boss' && !/^(sell|town|bed|mend)$/.test(job?.why || '')) return;
+    // (Held over a seal, the quest it went through for moving on to its next step isn't a turn away from it.)
+    const onward = H?.seal && job?.quest && job.quest === this.job?.quest;
+    if (H && this.t < H.until && H.key === prev && this.job && key !== prev && job?.kind !== 'boss' && !onward && !/^(sell|town|bed|mend)$/.test(job?.why || '')) return;
     if (key !== prev || !this.job) { this.job = job; this.jobKey = key; this.patrol = null; this.jobT = this.t; }
     else if (job && this.job) { delete this.job.quest; delete this.job.offer; Object.assign(this.job, job); }
   }
@@ -2414,6 +2426,15 @@ export class Brain {
     if (j.kind === 'talk') { const w = this.o.townUI.whereOf(j.who); if (!w) return null; tx = w.x; tz = w.z; }
     else if (Number.isFinite(j.x)) { tx = j.x; tz = j.z; } else return null;
     if (inDungeon(tx, tz)) return null;
+    // (On the way is the way it walks, not the line: where that goes through a seal, only the stretch up to the seal is walked.
+    // The line from Brightwater to a job by Bellmourn ran 2 km over the hills; a lair on it was gone to by the seal home and
+    // back out by another, given up on the far side (a seal's a long way at once), and the next lair on the line from there
+    // gone to the same way: through the seals to Bellmourn, Brightwater and the Crown of Teeth and round again, for good.
+    // So it waits for the way to the job (the one it's walking, this.macro), and with a seal on it, looks no further.)
+    const G = this.goal;
+    if (!G || dist(G.x, G.z, tx, tz) > 5 || !this.macro?.length) return null;
+    const seal = this.macro.find((q) => q.seal);
+    if (seal) { tx = seal.x; tz = seal.z; }
     const d = dist(m.x, m.z, tx, tz);
     if (d < 250) return null;
     const ux = (tx - m.x) / d, uz = (tz - m.z) / d, avoid = this.avoid(m), owed = this.owedGround();
@@ -2434,6 +2455,8 @@ export class Brain {
       if (along < bt) { bt = along; best = l; }
     }
     if (!best) return null;
+    // (And the lair itself walked to, never stepped through a seal to.)
+    if (this.longWay(m, { x: best.x, z: best.z }).some((q) => q.seal)) { this.giveUp(`via:${best.x},${best.z}`, 900); return null; }
     const job = { kind: 'go', why: `via:${best.x},${best.z}`, x: best.x, z: best.z, r: 12, say: 'By a lair on the way: whatever lives there.' };
     this.via = { x: best.x, z: best.z, until: this.t + 150, job };
     return job;
@@ -3924,7 +3947,7 @@ export class Brain {
   // isn't ready for; and up a delve's steps to its portal.
   longWay(m, g) {
     const lands = this.o.lands;
-    return planWay(m, g, { seals: SEALS.filter((s) => lands.awake.has(s.key)), avoid: this.avoid(m, true), grid: (x, z, b) => this.nav.inGrid(x, z, b), below: m.below });
+    return planWay(m, g, { seals: this.skipping('seals') ? [] : SEALS.filter((s) => lands.awake.has(s.key)), avoid: this.avoid(m, true), grid: (x, z, b) => this.nav.inGrid(x, z, b), below: m.below });
   }
 
   useSeal(W) {
@@ -3943,7 +3966,16 @@ export class Brain {
   travelling() {
     const { lands } = this.o;
     if (this.t - this.sealT < 1.2) return;
-    if (this.sealTo) { const s = this.sealTo; this.sealTo = null; lands.go(s); this.macro = null; this.sub = null; return; }
+    if (this.sealTo) {
+      const s = this.sealTo; this.sealTo = null; lands.go(s); this.macro = null; this.sub = null;
+      this.hopFor = this.jobKey; this.hopT = this.t;
+      // (Round and round the seals, whatever's sending it: on foot a while, by the roads, so it gets somewhere.)
+      const H = (this.hops ||= []);
+      H.push(this.t);
+      while (H.length && this.t - H[0] > HOPS_IN) H.shift();
+      if (H.length >= HOPS) { H.length = 0; this.giveUp('seals', NO_SEALS); this.o.note?.('Auto-play: round and round the seals. On foot for a while.'); }
+      return;
+    }
     lands.close();
   }
 

@@ -53,7 +53,7 @@ const brain = (awake = []) => {
   const b = Object.create(Brain.prototype);
   b.nav = { inGrid: (x, z) => Math.abs(x) < 246 && Math.abs(z) < 246 };
   b.o = { lands: { awake: new Set(awake) } };
-  b.snap = null; b.blackKnight = () => null;
+  b.snap = null; b.blackKnight = () => null; b.skip = new Map(); b.t = 0;
   return b;
 };
 const TOWN = { x: 2, z: 64 };
@@ -218,4 +218,33 @@ test('to and from the plain under the Sill: not by the Drawbridge Gate, and no f
   // (Into the city itself, the east's map still takes it in by the gate road: the way hands over inside the box.)
   const city = planWay(sill, { x: 9600, z: 0 });
   assert.ok(inEast(city.at(-2).x, city.at(-2).z), 'handed over to the east map outside its box');
+});
+
+// A lair "on the way" is on the way it walks. It used to be one on the straight line to the job, wherever its way went: from
+// Brightwater to work by Bellmourn the line runs two kilometres over the hills, and the lair on it was gone to by the seal home
+// and back out by another; given up on the far side (a seal's a long way at once), the next lair on the line from there was
+// gone to the same way, and it went round the seals, Bellmourn, Brightwater, the Crown of Teeth, for good (viaLair).
+test('a lair on the way is never one it steps through a seal to', () => {
+  const B = brain(SEALS.map((s) => s.key));
+  Object.assign(B, { mode: 'quests', owedGround: () => [] });
+  B.o.townUI = {};
+  const keys = Object.keys(SITES);
+  let picks = 0;
+  for (const s of SEALS) {
+    const a = Math.atan2(-s.z, -s.x), m = { x: s.x + Math.cos(a) * 5.5, z: s.z + Math.sin(a) * 5.5, lvl: 24, hpf: 1, town: false };
+    for (let i = SEALS.indexOf(s) % 3; i < keys.length; i += 3) {
+      const t = SITES[keys[i]];
+      B.via = null; B.skip = new Map();
+      B.goal = { x: t.x, z: t.z }; B.macro = B.longWay(m, B.goal);
+      const v = B.viaLair(m, { kind: 'go', why: 'test', x: t.x, z: t.z });
+      if (!v) continue;
+      picks++;
+      const way = B.longWay(m, { x: v.x, z: v.z });
+      assert.ok(!way.some((q) => q.seal), `from ${s.name} to ${keys[i]}: the lair at ${v.x}, ${v.z} by the seal to ${way.find((q) => q.seal)?.to.name}`);
+      // (And none past a seal on the way to the job: only the stretch up to the seal is walked.)
+      const sl = B.macro.find((q) => q.seal);
+      if (sl) assert.ok(Math.hypot(v.x - m.x, v.z - m.z) < Math.hypot(sl.x - m.x, sl.z - m.z) + 250, `from ${s.name} to ${keys[i]}: a lair past the seal`);
+    }
+  }
+  assert.ok(picks > 10, `only ${picks} lairs on the way at all`);
 });
