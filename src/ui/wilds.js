@@ -98,10 +98,15 @@ export class WildsUI {
   calls(p) {
     const out = [];
     if (this.raidOn) { const T = SITES[RAID_TOWNS[this.raidOn.n]]; out.push({ why: 'raid', x: T.x, z: T.z, lvl: level(T.x, T.z), name: T.name }); }
-    const t = this.tearAt;
+    // (Travellers on the road: called to till the meeting's over (MEET_DONE), not only while they hold. Once they've run,
+    // what was on them is still there, and while it's alive no tear opens (src/sim/wilds.js lookTears: not during a
+    // meeting). So it's before a tear that hasn't begun: auto-play stood in a tear of rot's ring waiting for it to open,
+    // walked off up the road, came back and waited again, for as long as it was watched, with the takers alive on the road.)
+    const t = this.tearAt, R = this.rescueOn;
+    const rescue = R && { why: 'rescue', x: R.x, z: R.z, lvl: R.lvl, name: 'the travellers', fled: R.life <= 0 };
+    if (rescue && !t?.fight) out.push(rescue);
     if (t) out.push({ why: 'tear', x: t.x, z: t.z, lvl: level(t.x, t.z), fight: t.fight, name: TEARS_KINDS[t.kind].name });
-    const R = this.rescueOn;
-    if (R && R.life > 0) out.push({ why: 'rescue', x: R.x, z: R.z, lvl: R.lvl, name: 'the travellers' });
+    if (rescue && t?.fight) out.push(rescue);
     // (A world boss, risen or being fought: where, how hard, and whether the fight's begun. Before a find: a totem by the
     // way is no reason to leave the others at it.)
     const W = this.bossOn;

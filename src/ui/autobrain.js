@@ -148,7 +148,7 @@ const WILD_SAY = {
   find: (c) => `Something's been left over there (${c.name.toLowerCase()}): a look.`,
   bounty: (c) => `The bounty: to ${c.name.replace(/^an? /, 'the ')}, for its chief.`,
   boss: (c) => (c.fight ? `A world boss, ${c.name}: in the fight with the other Tessariels.` : `${c.name.charAt(0).toUpperCase()}${c.name.slice(1)} has risen ${Math.round(c.d / 10) * 10} m off: going to it with the others.`),
-  rescue: () => 'Travellers on the road, with something at them: getting it off them.',
+  rescue: (c) => (c.fled ? 'The travellers ran: putting down what was on them.' : 'Travellers on the road, with something at them: getting it off them.'),
 };
 const WILD_UNDER = { raid: 3, tear: 1, find: 99, bounty: 0, boss: 2, rescue: 4 };
 // A world boss called from far off (src/sim/worldboss.js) takes it off its quests at most once in so many seconds, and only
