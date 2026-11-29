@@ -20,6 +20,8 @@ import { LISANDRA } from '../folk/lines/lisandra.js';
 import { CAMPS } from '../sim/slimes.js';
 import { questLevel } from './autobrain.js';
 import { MATS } from '../items/items.js';
+import { inEast } from '../sim/east-nav.js';
+import { townDist } from '../core/town.js';
 
 export { questLevel };
 
@@ -179,6 +181,8 @@ export function zoneOf(id) {
   return 'Bellmourn';
 }
 export const zoneRank = (z) => { const i = ZONES.indexOf(z); return i < 0 ? ZONES.length : i; };
+/** The part of the world (x, z) is in, by the log's own parts (ZONES): the quest log puts it first, as where you are. */
+export const zoneHere = (x, z) => (inEast(x, z) ? 'City State Phobos' : townDist(x, z) < 160 ? 'Bellmourn' : zoneAt(x, z));
 
 // A quest's level against yours, coloured as the old games did: far over you red, over orange, about right yellow, under
 // green, long past grey.

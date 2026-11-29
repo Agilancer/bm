@@ -32,6 +32,12 @@ import { CritterCam } from './crittercam.js';
 
 const BTN = 'assets/ui/btn_auto.webp';
 const MENU_WAIT = 12;   // seconds the menu waits for a choice before it keeps the last one
+// Its line (what it's about) holds still to be read: a new line is shown once it's been wanted SAY_SETTLE seconds and the
+// last has been up SAY_HOLD; one that goes back to the line just shown waits SAY_BACK. (The owner: "the stupid back and
+// forth thinking". A thought that came and went in a moment, a Mend between two shots, used to flash up and away, and two
+// jobs it weighed in turn took turns on the line.) These are said at once: SAY_NOW.
+const SAY_HOLD = 2.4, SAY_SETTLE = 0.8, SAY_BACK = 5;
+const SAY_NOW = /^(You have the controls|Auto-play off|Fallen|Beaten back)/;
 const BARE_AFTER = 4;   // seconds left be before the interface is put away, with Settings' Interface in auto-play: Hidden until you tap
 // Each school's colour on the menu's Build focus (Best: gold).
 const FOCUS_COLOR = { best: '#ffd27a', fire: '#ff7a3a', ice: '#8fd8ff', earth: '#d6a460', arcane: '#c48bff', lightning: '#a9a4ff' };
@@ -127,11 +133,18 @@ export class AutoPlay {
     this.btn = el('button', 'autoBtn', null, `<img src="${BTN}" alt="Auto" draggable="false">`);
     this.btn.type = 'button';
     this.btn.title = 'Auto-play (P): he plays on his own';
-    this.statusEl = el('div', 'autoStatus', null, '<b></b><small></small>');
+    // (Its card: a heading with what it's set to and the log; what it's about; under that, from src/ui/autoshow.js, what that
+    // amounts to and the last few things worth telling; and its level and quests. On a phone the heading is put away.)
+    this.statusEl = el('div', 'autoStatus', null, '<div class="as-head"><i></i><span>Auto-play</span><u>log</u></div><b></b><small></small>');
+    this.statusEl.title = 'What auto-play is about. Click to change what it does.';
     this.menu = el('div', 'autoMenu');
     this.logEl = el('div', 'autoLog');
     this.log = new AutoLog();
     document.body.append(this.btn, this.statusEl, this.menu, this.logEl);
+    // (On a desk, Auto is at the end of the spell bar, down with the buttons it's used with: src/ui/hud.css. It was under the
+    // skull, by the map. The P on its corner is its key.)
+    if (!o.input.touch) { const bar = document.getElementById('spells'); if (bar) { bar.append(this.btn); this.btn.style.order = '20'; } }
+    this.sayShown = ''; this.sayAt = 0; this.sayWant = ''; this.sayPend = ''; this.sayPendAt = 0; this.sayPrev = '';
     this.show = new AutoShow({ statusEl: this.statusEl, pack: o.pack, townUI: o.townUI, settings: o.settings, isOn: () => this.on });
     this.cam = new AutoCam({ game: o.game, shared: o.shared, settings: o.settings, townUI: o.townUI });
     this.critter = new CritterCam({ game: o.game, input: o.input, isOn: () => this.on, paused: () => this.o.paused() });
@@ -191,12 +204,14 @@ export class AutoPlay {
       game: o.game, shared: o.shared, input: o.input, pack: o.pack, inventory: o.inventory, townUI: o.townUI, lands: o.lands,
       get spellbar() { return o.spellbar(); }, renderer: o.renderer, town: o.town, base: o.base, opening: o.opening,
       heroCount: () => o.renderer.heroCast?.length || 0, foeNames: o.foeNames,
-      say: (t) => this.status(t), note: (t) => o.townUI.note(t, 'hint'), allDone: () => this.askGrind(), log: this.log,
+      // (What it has to tell, on a desk, goes in its own card's list, not the notices over the middle of the screen, which are
+      // for what happens to you: src/ui/folk.js note.)
+      say: (t) => this.status(t), note: (t) => this.tell(t), allDone: () => this.askGrind(), log: this.log,
       settings: o.settings, event: (k, d) => this.show.event(k, d),
       // (The party's own upkeep, every few seconds out of a fight: their gear and their points, as Settings allow. src/ui/party.js.)
       party: (b) => {
         const got = o.game.party?.upkeep?.({ gear: b.allow('aiPartyGear'), skills: b.allow('aiPartySkills') }) || [];
-        for (const t of got) o.townUI.note(`Auto-play: ${t}`, 'hint');
+        for (const t of got) this.tell(`Auto-play: ${t}`, 'Party');
       },
     });
     this.brain.bold = this.bold;
@@ -237,7 +252,7 @@ export class AutoPlay {
     if (mode !== was || mode === 'dungeons') { b.job = null; b.jobKey = ''; b.runState = null; b.runKey = null; b.laps = 0; }
     b.fightHere = null; b.seekOn = null;   // (Auto Fight: here, where it's chosen.)
     this.release();
-    if (this.on) { this.o.hud.tip(`Auto-play: ${lower(MODES[mode].name)}.`, 3); return; }
+    if (this.on) { this.o.hud.tip(`Auto-play: ${lower(MODES[mode].name)}.`, 3); this.showSay(this.sayShown); return; }
     this.toggle(true);
   }
 
@@ -260,6 +275,7 @@ export class AutoPlay {
       this.brain.mode = this.mode;
       hud.tip(`${MODES[this.mode].name}. ${input.touch ? 'Use the stick to take over for a moment; Auto to stop.' : 'Move to take over for a moment; P or the Auto button stops it. Esc pauses. V: first person, or behind him.'}`, 5);
       if (this.mode === 'quests' && this.brain.allQuestsDone()) this.askGrind();
+      this.showSay(this.sayWant || this.brain.said || '');
     } else {
       this.brain?.stop();
       this.critter.set(false);
@@ -276,13 +292,40 @@ export class AutoPlay {
     }
   }
 
+  // What it's about, from its head (src/ui/autobrain.js say): held to be read (settleSay), unless it's off, or it's said at once.
   status(text) {
-    this.statusEl.querySelector('b').textContent = text || '';
+    this.sayWant = text || '';
+    if (!this.on || !this.sayShown || SAY_NOW.test(this.sayWant)) this.showSay(this.sayWant);
+  }
+
+  // Each frame: the line it wants shown, once it's held long enough, and the last has been up long enough.
+  settleSay() {
+    const w = this.sayWant, now = performance.now();
+    if (w === this.sayShown) { this.sayPend = ''; return; }
+    if (w !== this.sayPend) { this.sayPend = w; this.sayPendAt = now; }
+    const back = w === this.sayPrev && now - this.sayAt < SAY_BACK * 1000;
+    if (now - this.sayAt >= SAY_HOLD * 1000 && now - this.sayPendAt >= (back ? SAY_BACK : SAY_SETTLE) * 1000) this.showSay(w);
+  }
+
+  showSay(text) {
+    if (text !== this.sayShown) this.sayPrev = this.sayShown;
+    this.sayShown = text; this.sayAt = performance.now(); this.sayPend = '';
+    const b = this.statusEl.querySelector('b');
+    if (b.textContent !== text) { b.textContent = text; b.classList.remove('as-new'); void b.offsetWidth; b.classList.add('as-new'); }
     const Q = this.o.townUI.quests, all = Object.keys(RULES), n = all.filter((id) => Q.done(id)).length;
     this.statusEl.classList.toggle('live', this.on);
+    const head = this.statusEl.querySelector('.as-head span');
+    if (head) head.innerHTML = this.on ? `Auto-play · <span class="as-mode">${MODES[this.mode]?.name || ''}</span>` : 'Auto-play';
     const small = this.statusEl.querySelector('small');
-    small.textContent = this.on ? `Level ${this.o.pack.level} · quests ${n} of ${all.length} done · click to change` : '';
+    small.textContent = this.on ? `Level ${this.o.pack.level} · quests ${n} of ${all.length} done${this.o.input.touch ? ' · click to change' : ''}` : '';
     small.insertAdjacentHTML('beforeend', '<u>log</u>');
+  }
+
+  // Something it has to tell: on a desk in its card's list (src/ui/autoshow.js note), on a phone, where the card has no list,
+  // among the notices.
+  tell(text, label = 'Note') {
+    if (this.o.input.touch) { this.o.townUI.note(text, 'hint'); return; }
+    this.show.note(label, String(text).replace(/^Auto-play: /, ''));
   }
 
   // Every frame of play.
@@ -297,6 +340,7 @@ export class AutoPlay {
     }
     if (this.asking && !input.enabled) this.cancel();
     this.bareStep();
+    if (this.on) this.settleSay();
     // The view behind him while it plays, and the director's shots over that (src/ui/autocam.js): eased out when it stops. Or
     // through his eyes (Settings' Camera in auto-play: First person; V or the eye while it plays: src/ui/view.js).
     const vs = this.o.game.viewSwitch;
@@ -316,7 +360,7 @@ export class AutoPlay {
       input.auto = null;
       return;
     }
-    if (this.yieldT > 0) { this.yieldT -= dt; if (this.yieldT > 0) return; input.auto = this.brain.auto; this.brain.goal = null; this.brain.sub = null; this.brain.fightHere = null; }
+    if (this.yieldT > 0) { this.yieldT -= dt; if (this.yieldT > 0) return; input.auto = this.brain.auto; this.brain.goal = null; this.brain.sub = null; this.brain.fightHere = null; this.showSay(this.brain.said || ''); }
     try { this.brain.step(dt, snap); } catch (err) { console.error('auto-play', err); this.brain.halt(); }
     this.show.frame(dt, snap, this.brain, this.brain.me(snap));
   }

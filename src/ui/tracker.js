@@ -21,6 +21,17 @@ export class Tracker {
     this.el.addEventListener('click', (e) => { const q = e.target.closest('[data-q], .qt-more'); if (q) this.open?.(q.dataset.q || null); });
   }
 
+  /** A quest's count went up (src/ui/folk.js note, through src/main.js tracked): its line lights for a moment, if it's on the
+   *  screen. True if it is, and the notices needn't say it again. */
+  bump(id) {
+    if (!this.shown || !this.el.classList.contains('on') || !this.el.getClientRects().length || getComputedStyle(this.el).visibility === 'hidden') return false;
+    this.next = 0; this.update();
+    const q = this.el.querySelector(`.qt-q[data-q="${CSS.escape(id)}"]:not([hidden])`);
+    if (!q) return false;
+    q.classList.remove('bump'); void q.offsetWidth; q.classList.add('bump');
+    return true;
+  }
+
   setOn(on) { this.shown = on; this.el.classList.toggle('on', on); this.drawn = null; this.next = 0; this.update(); if (!on) this.capChat(null); }
 
   /** Each frame: drawn again when what it shows, or the room it has, has changed (looked at twice a second, by the clock on
@@ -100,13 +111,16 @@ export class Tracker {
     const Q = this.quests, mats = this.pack.mats, day = this.day(), lvl = this.pack.level || 1, on = Q.followed();
     const ids = Q.watch.filter((id) => Q.state(id) && !Q.done(id)).sort((a, b) => (b === on) - (a === on));
     if (!ids.length) return '';
-    return `<div class="qt-head">Quests</div>${ids.map((id) => {
+    return `<div class="qt-head"><span>Quests</span><small>${ids.length}</small></div>${ids.map((id) => {
       const stand = standOf(id, Q, mats, day), o = objectivesOf(id, Q, mats, day).at(-1);
-      // (What's under way, in a few words where it can be, and its count kept apart, so cutting the words never cuts the count.)
-      const count = !stand && o?.need > 1 ? `<em>${Math.min(o.have, o.need)}/${o.need}</em>` : '';
+      // (What's under way, in a few words where it can be, and its count kept apart, so cutting the words never cuts the count;
+      // and the count's bar under it.)
+      const counted = !stand && o?.need > 1, have = counted ? Math.min(o.have, o.need) : 0;
+      const count = counted ? `<em>${have}/${o.need}</em>` : '';
       const words = stand ? shortOf(id, Q, mats, day) : (count && tallyOf(id, Q)) || o?.text || Q.journalLine(id);
-      return `<div class="qt-q${id === on ? ' focus' : ''}" data-q="${id}" style="--lv:var(--m-lv-${levelTone(questLevel(id), lvl)})" title="Open it in the quest log">`
-        + `<b>${esc(QUESTS[id].title)}</b><span class="qt-o${stand === 'ready' ? ' ready' : ''}"><i>${esc(words)}</i>${count}</span></div>`;
+      const bar = counted ? `<u><s style="width:${Math.round((100 * have) / o.need)}%"></s></u>` : '';
+      return `<div class="qt-q${id === on ? ' focus' : ''}${stand === 'ready' ? ' ready' : ''}" data-q="${id}" style="--lv:var(--m-lv-${levelTone(questLevel(id), lvl)})" title="Open it in the quest log">`
+        + `<b>${esc(QUESTS[id].title)}</b><span class="qt-o${stand === 'ready' ? ' ready' : ''}"><i>${esc(words)}</i>${count}</span>${bar}</div>`;
     }).join('')}<div class="qt-more" hidden title="Open the quest log"></div>`;
   }
 }
