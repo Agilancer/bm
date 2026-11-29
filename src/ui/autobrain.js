@@ -275,7 +275,7 @@ export const FIGHT_AREA = 70;
 // With none that near: anything out to FIGHT_FAR, within twice FIGHT_AREA of where it began; and with none of those, a round
 // of the ground (FIGHT_ROUND metres out from where it began), never a stand. On a hunt: one within HUNT_SEEK of it and of one
 // of the hunt's spots is gone after at once, rather than the next spot looked round first.
-const FIGHT_FAR = 110, FIGHT_ROUND = [18, 50], HUNT_SEEK = 60;
+const FIGHT_FAR = 110, FIGHT_ROUND = [18, 50], HUNT_SEEK = 60, SEEK_SLACK = 25;
 
 // The dungeons it runs: the party dungeons, each behind a portal out in the land (src/core/dungeon.js DELVES), easiest first,
 // and only those whose portal the player has found: seen on the map (its fog cleared there, src/ui/map.js isSeen), or been
@@ -3287,13 +3287,17 @@ export class Brain {
   // of, and within `reach` of it and `area` of one of `homes` (Auto Fight's: FIGHT_SEEK of it, FIGHT_AREA of where it began).
   // The nearest.
   fightMark(m, foes, reach = FIGHT_SEEK, homes = this.fightHere ? [[this.fightHere.x, this.fightHere.z]] : null, area = FIGHT_AREA) {
-    const lvl = m.lvl + (this.partyStrong(m) ? 2 : 0), below = inDungeon(m.x, m.z);
-    let best = null;
+    const lvl = m.lvl + (this.partyStrong(m) ? 2 : 0), below = inDungeon(m.x, m.z), on = this.seekOn?.id;
+    let best = null, bw = Infinity;
     for (const f of foes) {
-      if (f.d > reach || (homes && !homes.some(([hx, hz]) => dist(f.x, f.z, hx, hz) <= area))) continue;
+      // (The one it's after already is kept to SEEK_SLACK further out, and before one a little nearer: an ogre stood on the
+      // edge of its reach was in it one moment and out the next, and it turned to it and away, a dozen times on the spot.)
+      const more = f.id === on ? SEEK_SLACK : 0;
+      if (f.d > reach + more || (homes && !homes.some(([hx, hz]) => dist(f.x, f.z, hx, hz) <= area + more))) continue;
       if (this.skipping(`foe:${f.id}`) || this.skipping(`seek:${f.id}`)) continue;
       if (!below && (!fightableAt(f.kind, f.kind === 0 || f.kind === 3 ? m.lvl : lvl, f.maxHp, f.slime) || inTown(f.x, f.z, 4) || this.kept(m, f.x, f.z))) continue;
-      if (!best || f.d < best.d) best = f;
+      const w = f.d - (more ? 10 : 0);
+      if (w < bw) { bw = w; best = f; }
     }
     return best;
   }
@@ -3405,6 +3409,7 @@ export class Brain {
     if (!j.below) {
       const f = this.fightMark(m, foes, HUNT_SEEK, j.spots, HUNT_SEEK);
       if (f && this.chase(m, f, j.say.replace(/[.:]\s*$/, '').split(':')[0])) return;
+      if (!f) this.seekOn = null;
     }
     this.say(j.say);
     if (!this.patrol || !spots.some(([x, z]) => x === this.patrol[0] && z === this.patrol[1])) {
