@@ -2399,16 +2399,24 @@ export class Brain {
     const F = this.flips ||= [];
     // (Two jobs, not one job whose place moved: what it's after, without where.)
     const base = (k) => k.split(':').slice(0, -1).join(':');
-    if (key !== prev && prev && this.job && job && base(key) !== base(prev)) {
-      F.push({ from: prev, to: key, t: this.t });
-      while (F.length && this.t - F[0].t > FLIP_WINDOW) F.shift();
-      const back = F.filter((f) => (f.from === key && f.to === prev) || (f.from === prev && f.to === key)).length;
-      if (back >= 2 && !this.fighting) { this.flipHold = { key: prev, until: this.t + FLIP_HOLD }; F.length = 0; }
+    const turn = key !== prev && prev && this.job && job && base(key) !== base(prev);
+    while (F.length && this.t - F[0].t > FLIP_WINDOW) F.shift();
+    // (Only turns it made count, this one with them: one held off isn't a turn. Counted as they were held off, every think
+    // of a hold renewed it, for good: it stood seven and a half minutes pressed into a wall on its way to Jory Pell, held
+    // to him while it wanted to be off to someone else.)
+    if (turn && !this.fighting && !(this.flipHold && this.t < this.flipHold.until)) {
+      const back = 1 + F.filter((f) => (f.from === key && f.to === prev) || (f.from === prev && f.to === key)).length;
+      if (back >= 2) { this.flipHold = { key: prev, until: this.t + FLIP_HOLD, mx: m.x, mz: m.z, mt: this.t }; F.length = 0; }
     }
     const H = this.flipHold;
+    // (Held, and getting nowhere at it: let go. A hold is to keep it going one way, not to keep it stood.)
+    if (H && H.mt !== undefined && dist(m.x, m.z, H.mx, H.mz) > 3) { H.mx = m.x; H.mz = m.z; H.mt = this.t; }
+    const stuck = H?.mt !== undefined && this.t - H.mt > 10;
     // (Held over a seal, the quest it went through for moving on to its next step isn't a turn away from it.)
     const onward = H?.seal && job?.quest && job.quest === this.job?.quest;
-    if (H && this.t < H.until && H.key === prev && this.job && key !== prev && job?.kind !== 'boss' && !onward && !/^(sell|town|bed|mend)$/.test(job?.why || '')) return;
+    if (H && this.t < H.until && !stuck && H.key === prev && this.job && key !== prev && job?.kind !== 'boss' && !onward && !/^(sell|town|bed|mend)$/.test(job?.why || '')) return;
+    if (stuck) this.flipHold = null;
+    if (turn) F.push({ from: prev, to: key, t: this.t });
     if (key !== prev || !this.job) { this.job = job; this.jobKey = key; this.patrol = null; this.jobT = this.t; }
     else if (job && this.job) { delete this.job.quest; delete this.job.offer; Object.assign(this.job, job); }
   }

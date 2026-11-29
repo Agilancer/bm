@@ -874,7 +874,10 @@ the casts, jump, dodge and E. Nothing is moved or handed to it.
     out to 140 m: inside the Drawbridge Gate the way to the Barbican's seal went round the gatehouse, out past 90 m, and it
     turned to a hunt whose way brought it back inside, and turned again, for fifteen minutes. And whenever its job flips
     back to one it left within forty seconds, it keeps to the one it has for thirty (`FLIP_WINDOW`; it used to take three
-    turns about in twenty seconds, and the owner watched the "back and forth thinking" in between).
+    turns about in twenty seconds, and the owner watched the "back and forth thinking" in between). Only turns it makes
+    count: a turn held off isn't one. (They were counted as they were held off, so a hold renewed itself every think, and
+    in a watched run it stood seven and a half minutes pressed into a wall on its way to Jory Pell, held to him.) And a hold
+    that's getting it nowhere, ten seconds without three metres gone, is let go.
   - **Not stood talking in circles.** An option it's taken three times on the same line in one talk isn't taken again:
     one that changed nothing, chosen over and over, ran a talk to its forty turns, a minute and a half stood before Nan Dray
     at the Forkstone with things to sell.
