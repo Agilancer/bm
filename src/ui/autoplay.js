@@ -38,6 +38,8 @@ const MENU_WAIT = 12;   // seconds the menu waits for a choice before it keeps t
 // jobs it weighed in turn took turns on the line.) These are said at once: SAY_NOW.
 const SAY_HOLD = 2.4, SAY_SETTLE = 0.8, SAY_BACK = 5;
 const SAY_NOW = /^(You have the controls|Auto-play off|Fallen|Beaten back)/;
+/** Two lines of its that say the same but for their numbers. (Pure: tests/desk-hud.test.mjs.) */
+export const sameThought = (a, b) => !!a && !!b && a !== b && a.replace(/\d+(\.\d+)?/g, '#') === b.replace(/\d+(\.\d+)?/g, '#');
 const BARE_AFTER = 4;   // seconds left be before the interface is put away, with Settings' Interface in auto-play: Hidden until you tap
 // Each school's colour on the menu's Build focus (Best: gold).
 const FOCUS_COLOR = { best: '#ffd27a', fire: '#ff7a3a', ice: '#8fd8ff', earth: '#d6a460', arcane: '#c48bff', lightning: '#a9a4ff' };
@@ -302,16 +304,19 @@ export class AutoPlay {
   settleSay() {
     const w = this.sayWant, now = performance.now();
     if (w === this.sayShown) { this.sayPend = ''; return; }
+    // (The same thought with its numbers moved on, "Fighting 21 foes." to "Fighting 24 foes.", "4 more to put down" to 3: its
+    // numbers changed where it stands, not held back, nor lit as a new thought.)
+    if (sameThought(w, this.sayShown)) { this.showSay(w, true); return; }
     if (w !== this.sayPend) { this.sayPend = w; this.sayPendAt = now; }
     const back = w === this.sayPrev && now - this.sayAt < SAY_BACK * 1000;
     if (now - this.sayAt >= SAY_HOLD * 1000 && now - this.sayPendAt >= (back ? SAY_BACK : SAY_SETTLE) * 1000) this.showSay(w);
   }
 
-  showSay(text) {
-    if (text !== this.sayShown) this.sayPrev = this.sayShown;
-    this.sayShown = text; this.sayAt = performance.now(); this.sayPend = '';
+  showSay(text, same = false) {
+    if (!same && text !== this.sayShown) { this.sayPrev = this.sayShown; this.sayAt = performance.now(); }
+    this.sayShown = text; this.sayPend = '';
     const b = this.statusEl.querySelector('b');
-    if (b.textContent !== text) { b.textContent = text; b.classList.remove('as-new'); void b.offsetWidth; b.classList.add('as-new'); }
+    if (b.textContent !== text) { b.textContent = text; if (!same) { b.classList.remove('as-new'); void b.offsetWidth; b.classList.add('as-new'); } }
     const Q = this.o.townUI.quests, all = Object.keys(RULES), n = all.filter((id) => Q.done(id)).length;
     this.statusEl.classList.toggle('live', this.on);
     const head = this.statusEl.querySelector('.as-head span');

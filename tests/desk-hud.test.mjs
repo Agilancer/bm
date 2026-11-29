@@ -8,6 +8,7 @@ import { QuestBook, RULES } from '../src/folk/quests.js';
 import { Tracker } from '../src/ui/tracker.js';
 import { zoneHere, zoneOf } from '../src/ui/questlog.js';
 import { DESK_PLACES, clean } from '../src/ui/arrange.js';
+import { sameThought } from '../src/ui/autoplay.js';
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
 const css = read('../src/ui/hud.css');
@@ -44,6 +45,11 @@ test('auto-play\'s line holds still to be read', () => {
   const [, hold, settle, back] = /const SAY_HOLD = ([\d.]+), SAY_SETTLE = ([\d.]+), SAY_BACK = ([\d.]+);/.exec(auto).map(Number);
   assert.ok(hold >= 2 && settle >= 0.5 && back > hold, 'a new line waits, and one going back to the last waits longer');
   assert.match(auto, /if \(this\.on\) this\.settleSay\(\);/);
+  // (Its numbers moving on is the same thought: changed in place, not held back as a new one.)
+  assert.ok(sameThought('Fighting 21 foes.', 'Fighting 24 foes.'));
+  assert.ok(sameThought('Pines: 4 more to put down.', 'Pines: 3 more to put down.'));
+  assert.ok(!sameThought('Fighting 2 foes.', 'Backing away from 2 foes, shooting.'));
+  assert.ok(!sameThought('Mending.', 'Mending.'));
 });
 
 test('a quest\'s count isn\'t a notice while the tracker shows it, and its card there has the count\'s bar', () => {
