@@ -17,8 +17,11 @@ export const SCALE_MIN = 0.6, SCALE_MAX = 1.8, SCALE_STEP = 0.1;
 const FAR = 4000;   // (no shift is further than this, in units: anything more is junk)
 // Which of the phone's own places a touch layout was moved from (src/ui/thumbs.js). A layout is kept as shifts from those
 // places, so when the places themselves change, an older phone layout would be shifted twice over: it's let go, and the
-// new places are what's put up. (A desk's is kept.) Up this whenever the table moves anything.
+// new places are what's put up. Up this whenever the table moves anything.
 export const TOUCH_PLACES = 2;
+// The same for a desk's (src/ui/hud.css, "a desk"): 1 since your frame and party went to the top left, Auto to the end of the
+// spell bar and auto-play's card to the bottom right (a layout moved from the old places would be moved twice over).
+export const DESK_PLACES = 1;
 
 // What can be moved. touch / desk: the elements that make it on that screen (none: it isn't there).
 // (The twelve slots of src/ui/spellbar.js: 1 to 9, then the Utility three on 0, - and +.)
@@ -58,10 +61,11 @@ const r2 = (v) => Math.round(v * 100) / 100;
 /** What's kept, made safe: only pieces there are, shifts and sizes in bounds, nothing else. (A layout from an older or a
  * tampered save loses what doesn't fit and keeps the rest.) */
 export function clean(raw) {
-  const out = { v: 1, t: TOUCH_PLACES, touch: {}, desk: {} };
+  const out = { v: 1, t: TOUCH_PLACES, d: DESK_PLACES, touch: {}, desk: {} };
   if (!raw || typeof raw !== 'object') return out;
   for (const mode of ['touch', 'desk']) {
     if (mode === 'touch' && raw.t !== TOUCH_PLACES) continue;
+    if (mode === 'desk' && raw.d !== DESK_PLACES) continue;
     const m = raw[mode];
     if (!m || typeof m !== 'object') continue;
     for (const [key, e] of Object.entries(m)) {

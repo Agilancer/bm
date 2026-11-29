@@ -790,6 +790,8 @@ async function boot(plan, poolSize) {
       },
       // (Abandoning a quest: asked first, in the title's "are you sure" box.)
       confirm: (o) => title.confirm(o),
+      // (A quest's count, shown in the tracker under the map: its line there lights, and no notice says it again.)
+      tracked: (id) => !!game.tracker?.bump(id),
     },
   });
   game.townUI = townUI;
@@ -1523,6 +1525,7 @@ class Hud {
     this.frames = 0; this.fps = 0; this.lastFpsT = performance.now();
     this.worst = 0; this.worstShown = 0;
     $('debug').style.display = this.debug ? 'block' : 'none';
+    document.body.classList.toggle('debug-on', !!this.debug);
     this.msgShown = 0;
     this.tips = [];
     this.tipT = 0;
@@ -1535,7 +1538,7 @@ class Hud {
 
   reset() { this.msgShown = 0; $('msg').style.opacity = 0; $('msg').innerHTML = ''; }
 
-  setDebug(on) { this.debug = on; $('debug').style.display = on ? 'block' : 'none'; }
+  setDebug(on) { this.debug = on; $('debug').style.display = on ? 'block' : 'none'; document.body.classList.toggle('debug-on', !!on); }
 
   toggleDebug() { this.setDebug(!this.debug); }
 
@@ -1617,13 +1620,20 @@ class Hud {
     if (this.debug) {
       const k = this.gpu.tier;
       const fv = this.gpu.fresh;
-      $('debug').textContent = `${this.fps.toFixed(0)} fps   worst ${this.worstShown.toFixed(0)} ms (${(this.worst20 || 0).toFixed(0)} in 20 s)   gpu busy ${stats.busyMs.toFixed(1)} ms${stats.gpuMs > 0 ? `   timer ${stats.gpuMs.toFixed(1)} ms` : ''}
-${this.gpu.info.vendor || ''} ${this.gpu.info.architecture || ''}  tier ${k.name}${fv ? `  views made fresh: ${fv.on ? `${fv.rounds} rounds` : `off (${fv.why})`}` : ''}
-render ${stats.W}x${stats.H}  scale ${stats.scale.toFixed(2)}  msaa ${stats.msaa}  effects -${stats.demoted}  refresh ${stats.vsync.toFixed(1)} ms
+      // (Short lines, in the bottom left corner on a desk, the chat stepped up over them: src/ui/hud.css. They used to be long
+      // lines down the right, across the quests you track.)
+      const dbg = $('debug');
+      dbg.textContent = `${this.fps.toFixed(0)} fps   worst ${this.worstShown.toFixed(0)} ms (${(this.worst20 || 0).toFixed(0)} in 20 s)
+gpu busy ${stats.busyMs.toFixed(1)} ms${stats.gpuMs > 0 ? `   timer ${stats.gpuMs.toFixed(1)} ms` : ''}
+${this.gpu.info.vendor || ''} ${this.gpu.info.architecture || ''}  tier ${k.name}${fv ? `\nviews made fresh: ${fv.on ? `${fv.rounds} rounds` : `off (${fv.why})`}` : ''}
+render ${stats.W}x${stats.H}  scale ${stats.scale.toFixed(2)}  msaa ${stats.msaa}
+effects -${stats.demoted}  refresh ${stats.vsync.toFixed(1)} ms
 threads ${this.plan.cores} logical, ${this.poolSize + 2} used, shared ${this.isolated ? 'yes' : 'no'}
-sim ${stats.sim ? `${stats.sim.ms.toFixed(1)} ms a tick, worst ${stats.sim.worst.toFixed(1)}, ${stats.sim.rate.toFixed(0)} a second${stats.sim.paced ? ', by the frames' : ` (own clock, ${k.sim} Hz)`}` : `${k.sim} Hz`}${stats.sim?.town ? `  town ${stats.sim.town.ms.toFixed(1)} ms, ${stats.sim.town.rate.toFixed(0)} a second` : ''}  planner rollouts ${(snap[H.ROLLOUTS] / 1000).toFixed(0)}k
+sim ${stats.sim ? `${stats.sim.ms.toFixed(1)} ms a tick, worst ${stats.sim.worst.toFixed(1)}, ${stats.sim.rate.toFixed(0)} a second${stats.sim.paced ? ', by the frames' : ` (own clock, ${k.sim} Hz)`}` : `${k.sim} Hz`}${stats.sim?.town ? `\ntown ${stats.sim.town.ms.toFixed(1)} ms, ${stats.sim.town.rate.toFixed(0)} a second` : ''}  rollouts ${(snap[H.ROLLOUTS] / 1000).toFixed(0)}k
 knight ${STATE_NAMES[snap[co + C.STATE]]}  tactic ${TACTICS[snap[H.TACTIC]]}
 hp ${snap[co + C.HP].toFixed(0)}  stam ${snap[co + C.STAM].toFixed(0)}  gashes ${snap[co + C.GASH_COUNT]}  bleeds ${bleeds}`;
+      const dh = dbg.offsetHeight;
+      if (dh !== this.debugH) { this.debugH = dh; document.body.style.setProperty('--debug-h', `${dh}px`); }
     }
   }
 }
@@ -1926,7 +1936,7 @@ class GameView {
     this.drops.dry = snap[H.MANA] / (snap[H.MAX_MANA] || 1) < 0.3;
     this.drops.onGrab ||= (g) => {
       if (g.coins) this.pack.gold += g.item.amount;
-      else if (g.item.type === 'mat') { this.pack.addMat(g.item.kind, g.item.n); this.townUI?.note(`${g.item.n} ${matName(g.item.kind, g.item.n)}  (${this.pack.mats[g.item.kind]})`, 'mat'); }
+      else if (g.item.type === 'mat') { this.pack.addMat(g.item.kind, g.item.n); this.townUI?.noteMat(g.item.kind, g.item.n, this.pack.mats[g.item.kind]); }
       // (A life orb is worth more the more life you have to lose; a mana orb is a third of the plain pool.)
       else this.shared.input[g.item.kind === 'life' ? INPUT.HEAL : INPUT.MANA_UP] += g.item.kind === 'life' ? Math.round(20 + 0.1 * (this.currentSnap()?.[H.MAX_HP] || 160)) : 25;
     };

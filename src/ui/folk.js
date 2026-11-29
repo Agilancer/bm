@@ -30,7 +30,7 @@ import { MAX_EXTRA, slotPrice } from '../items/pack.js';
 import { SPELLS } from '../sim/spells.js';
 import { CLOSE_X } from './menu-x.js';
 import { art } from './skin.js';
-import { giverOf, hintOf, levelTone, nameOf as whoName, objectivesOf, placeOf, questLevel, rewardsOf, shortOf, standOf, zoneOf, zoneRank } from './questlog.js';
+import { giverOf, hintOf, levelTone, nameOf as whoName, objectivesOf, placeOf, questLevel, rewardsOf, shortOf, standOf, zoneHere, zoneOf, zoneRank } from './questlog.js';
 import { icon, paintIcons } from './icons.js';
 
 const LINES = { ...LA, ...LB, ...LC, ...LBEY, ...LLAND, ...LLIS, ...LPHOBOS, ...LHUBS, ...LFV, ...LROAD };
@@ -54,6 +54,8 @@ export const ONE_MORE = 'One more pocket';
 // Unlearn button, B, does it anywhere, for more: src/sim/skills.js respecCost.)
 export const UNBIND = "Could you undo what I've learned?";
 export const unbindFee = (level) => 5 + 2 * level;
+// The notices top and centre (note): how many at once, and how long before the same words are said again, seconds (a hint's).
+const NOTE_MAX = 3, NOTE_AGAIN = 30, NOTE_AGAIN_HINT = 120;
 const SEEN = 19;               // balloons further off than this aren't shown
 const MARK_SEEN = 70;          // nor quest marks further off than this (the Bellwright's tower, out on its knoll, further)
 const FOV = 64;                // the camera's, top to bottom (src/gfx/renderer.js)
@@ -119,6 +121,8 @@ body.noted #wildTrack.on { opacity: 0; }
 .fn.mat { font-size: 14px; }
 .fn.drop { color: #f3c4b6; border-color: rgba(238,141,117,.6); }
 .fn.gone { opacity: 0; transform: translateY(-6px); }
+.fn.fn-bump { animation: fnBump .5s ease-out; }
+@keyframes fnBump { 0% { filter: brightness(1.7); } 100% { filter: none; } }
 #folkMarks { position: fixed; left: 0; top: 0; width: 0; height: 0; overflow: visible; pointer-events: none; z-index: 5; }
 body:not(.playing) #folkMarks, body.cinematic #folkMarks { display: none; }
 .qm { position: absolute; transform: translate(-50%, -100%); font: 900 var(--s, 44px)/1 BmNum, Georgia, "Times New Roman", serif; color: #ffd21f;
@@ -177,9 +181,10 @@ export class TownUI {
     this.papers = [];               // letters and pages kept: { title, text }
     // The quest log: its tab, the one picked in each, the parts of the world folded away, what's searched for.
     this.qTab = 'active'; this.qPick = { active: null, done: null, journal: null }; this.qShut = new Set(); this.qFind = '';
+    this.qShow = 'all';   // the Active tab's filter: all, tracked, ready (to hand in), here (where you are)
     this.quests = new QuestBook({
       change: () => { this.marksStale = true; this.town.setFlags(this.quests.flags); if (this.book) this.drawBook(); },
-      toast: (t, kind) => this.note(t, kind),
+      toast: (t, kind, o) => this.note(t, kind, o),
       done: (id) => this.act.triumph?.(id),
       // (Silas hands over the Sexton's Door's key with this one: src/main.js locked.)
       begun: (id) => { if (id === 'dead_cant_wait') this.act.sound?.('keys'); },
@@ -1044,12 +1049,19 @@ export class TownUI {
     // (A button whose words change as it's pressed, kept as wide as the longer of the two, so the row never jumps.)
     const two = (now, other) => `<span class="m-two"><span>${now}</span><span aria-hidden="true">${other}</span></span>`;
 
-    // ---- the list: the quests of this tab, by the part of the world they're in
+    // ---- the list: the quests of this tab, by the part of the world they're in (where you are first), and on the Active tab
+    // only those of its filter: tracked, ready to hand in, or where you are. (The owner: "make the quest journal nicer and
+    // easier to navigate", with forty and more under way.)
+    const here = snap ? zoneHere(snap[H.PX], snap[H.PZ]) : null;
     const hit = (id) => !find || `${QUESTS[id].title} ${whoName(QUESTS[id].giver)} ${zoneOf(id)}`.toLowerCase().includes(find);
-    const ids = tab === 'active' ? live.filter(hit) : tab === 'done' ? done.filter(hit) : [];
+    const ready = (id) => standOf(id, Q, mats, day) === 'ready';
+    const SHOW = { all: () => true, tracked: (id) => Q.watching(id), ready, here: (id) => zoneOf(id) === here };
+    const show = tab === 'active' && SHOW[this.qShow] ? this.qShow : 'all';
+    const counts = tab === 'active' ? Object.fromEntries(Object.entries(SHOW).map(([k, f]) => [k, live.filter((id) => hit(id) && f(id)).length])) : null;
+    const ids = tab === 'active' ? live.filter((id) => hit(id) && SHOW[show](id)) : tab === 'done' ? done.filter(hit) : [];
     const zones = new Map();
     for (const id of ids) { const z = zoneOf(id); if (!zones.has(z)) zones.set(z, []); zones.get(z).push(id); }
-    const order = [...zones.keys()].sort((a, b) => zoneRank(a) - zoneRank(b));
+    const order = [...zones.keys()].sort((a, b) => (b === here) - (a === here) || zoneRank(a) - zoneRank(b));
     if (tab === 'active') for (const z of order) zones.get(z).sort((a, b) => questLevel(a) - questLevel(b));
     const flat = order.flatMap((z) => (this.qShut.has(z) && !find ? [] : zones.get(z)));
     let sel = null;
@@ -1084,13 +1096,20 @@ export class TownUI {
     } else if (!ids.length) {
       list = find ? `<div class="m-empty">${ic('quest')}<span>Nothing here matches &ldquo;${esc(this.qFind.trim())}&rdquo;.</span></div>`
         : tab === 'done' ? `<div class="m-empty">${ic('quest_ready', 'quest')}<span>Nothing done yet. The quests you finish are kept here.</span></div>`
-          : `<div class="m-empty">${ic('quest_offer', 'quest')}<span>No quests under way.</span></div>`;
+          : show !== 'all' && live.length ? `<div class="m-empty">${ic('quest_offer', 'quest')}<span>${{ tracked: 'None tracked. Track a quest to see it under the map.', ready: 'Nothing is ready to hand in yet.', here: `Nothing under way in ${esc(here || 'these parts')}.` }[show]}</span></div>`
+            : `<div class="m-empty">${ic('quest_offer', 'quest')}<span>No quests under way.</span></div>`;
     } else {
       list = order.map((z) => {
-        const shut = this.qShut.has(z) && !find;
-        return `<button type="button" class="ql-zone${shut ? ' shut' : ''}" data-zone="${esc(z)}" aria-expanded="${!shut}">${esc(z)}<span>${zones.get(z).length}</span></button>${shut ? '' : zones.get(z).map(row).join('')}`;
+        const shut = this.qShut.has(z) && !find, inZ = zones.get(z), n = tab === 'active' ? inZ.filter(ready).length : 0;
+        return `<button type="button" class="ql-zone${shut ? ' shut' : ''}${z === here ? ' here' : ''}" data-zone="${esc(z)}" aria-expanded="${!shut}">${esc(z)}${z === here ? '<em class="ql-here">You are here</em>' : ''}`
+          + `<span>${n ? `<b class="ql-zready" title="${n} ready to hand in">${n} ready</b>` : ''}${inZ.length}</span></button>${shut ? '' : inZ.map(row).join('')}`;
       }).join('');
     }
+    // (Over the list: the filters, and a fold of every part at once, while there's more than one.)
+    const allShut = order.length > 1 && order.every((z) => this.qShut.has(z));
+    const tools = tab === 'journal' ? '' : `<div class="ql-tools">${tab === 'active' ? [['all', 'All'], ['tracked', 'Tracked'], ['ready', 'Ready'], ['here', 'Here']].map(([k, w]) =>
+      `<button type="button" class="ql-chip${show === k ? ' on' : ''}" data-show="${k}"${k === 'here' && here ? ` title="Quests in ${esc(here)}"` : ''}>${w}<b>${counts[k]}</b></button>`).join('') : ''}`
+      + `${order.length > 1 && !find ? `<button type="button" class="ql-fold" data-fold="${allShut ? 'open' : 'shut'}" title="${allShut ? 'Open every part of the world' : 'Fold every part of the world away'}">${allShut ? 'Open' : 'Fold'}</button>` : ''}</div>`;
     // Auto-play, over the list, while it's on: what it's working on.
     const autoLine = tab === 'active' && auto.on
       ? `<div class="ql-autoline"><b>AUTO-PLAY</b><span>${auto.quest && live.includes(auto.quest) ? `On <i>${esc(QUESTS[auto.quest].title)}</i>${doing(auto.quest) ? `: ${esc(doing(auto.quest))}` : ''}`
@@ -1166,7 +1185,7 @@ export class TownUI {
         <div class="m-tabs" role="tablist">${tabs.map(([k, w, n]) => `<button type="button" role="tab" data-tab="${k}" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}">${w}${n ? `<b>${n}</b>` : ''}</button>`).join('')}</div>
         <div class="m-end">${tab === 'journal' ? '' : `<label class="m-search"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 10l4.2 4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input type="search" placeholder="Search quests" aria-label="Search quests" value="${esc(this.qFind).replace(/"/g, '&quot;')}"></label>`}
           <span class="m-count" title="Quests in the tracker under the map"><b>${Q.watch.length} / ${WATCH_MAX}</b> tracked</span>${CLOSE_X}</div></div>
-      <div class="m-body"><div class="ql-list m-scroll">${autoLine}${list}</div>
+      <div class="m-body"><div class="ql-list m-scroll">${autoLine}${tools}${list}</div>
         <div class="ql-page${tab === 'done' ? ' past' : ''}"><div class="ql-doc m-scroll">${doc}</div>${acts ? `<div class="ql-acts">${acts}</div>` : ''}</div></div>`;
     paintIcons(this.bookEl);
     // (Drawn again as things change: kept where it was scrolled to, and the search box kept as it was being written in.)
@@ -1188,6 +1207,8 @@ export class TownUI {
     this.bookEl.querySelector('.menu-x').onclick = (e) => { e.stopPropagation(); this.closeBook(); };
     for (const b of this.bookEl.querySelectorAll('[data-tab]')) b.onclick = () => { click(); this.qTab = b.dataset.tab; this.drawBook(); };
     for (const b of this.bookEl.querySelectorAll('[data-zone]')) b.onclick = () => { click(); const z = b.dataset.zone; if (this.qShut.has(z)) this.qShut.delete(z); else this.qShut.add(z); this.drawBook(); };
+    for (const b of this.bookEl.querySelectorAll('[data-show]')) b.onclick = () => { click(); this.qShow = b.dataset.show; this.drawBook(); };
+    for (const b of this.bookEl.querySelectorAll('[data-fold]')) b.onclick = () => { click(); for (const z of order) { if (b.dataset.fold === 'shut') this.qShut.add(z); else this.qShut.delete(z); } this.drawBook(); };
     for (const b of this.bookEl.querySelectorAll('[data-sel]')) b.onclick = (e) => {
       if (e.target.closest('[data-track]')) return;
       click(); this.qPick[tab] = b.dataset.sel; this.drawBook();
@@ -1239,8 +1260,8 @@ export class TownUI {
     this.bookEl.querySelector('.ql-list')?.focus?.();
   }
 
-  // The keys while the log is open: up and down the list, left and right through the tabs, F follow, M map, T track, Delete
-  // abandon, J or Esc to shut it.
+  // The keys while the log is open: up and down the list, Page Up and Down a part of the world at a time, left and right through
+  // the tabs, 1 to 4 the Active tab's filters, F follow, M map, T track, Delete abandon, J or Esc to shut it.
   bookKey(e) {
     if (e.target?.closest?.('#folkBook input')) return false;
     const c = e.code;
@@ -1253,7 +1274,25 @@ export class TownUI {
       this.bookEl.querySelector('.ql-row.sel, .ql-paper.sel')?.scrollIntoView({ block: 'nearest' });
       return true;
     }
+    // (Page Up and Page Down: to the first quest of the part of the world before or after; Home and End, the first and last.)
+    if (c === 'PageUp' || c === 'PageDown' || c === 'Home' || c === 'End') {
+      const L = this.qFlat || [], i = Math.max(0, L.indexOf(this.qCur));
+      if (!L.length || this.qTab === 'journal') return true;
+      let next = c === 'Home' ? L[0] : c === 'End' ? L[L.length - 1] : null;
+      if (!next) {
+        const starts = L.map((_, k) => k).filter((k) => k === 0 || zoneOf(L[k]) !== zoneOf(L[k - 1]));
+        const s0 = Math.max(...starts.filter((k) => k <= i));
+        const k = c === 'PageDown' ? starts.find((q) => q > i) ?? L.length - 1 : i > s0 ? s0 : Math.max(0, ...starts.filter((q) => q < s0));
+        next = L[k];
+      }
+      this.qPick[this.qTab] = next; this.drawBook();
+      this.bookEl.querySelector('.ql-row.sel')?.scrollIntoView({ block: 'nearest' });
+      return true;
+    }
     if (e.repeat) return true;
+    // (1 to 4: the Active tab's filters, All, Tracked, Ready and Here.)
+    const f = { Digit1: 'all', Digit2: 'tracked', Digit3: 'ready', Digit4: 'here' }[c];
+    if (f && this.qTab === 'active') { this.qShow = f; this.act.click?.(); this.drawBook(); return true; }
     if (c === 'ArrowLeft' || c === 'ArrowRight') {
       const T = ['active', 'done', 'journal'], i = T.indexOf(this.qTab);
       this.qTab = T[(i + (c === 'ArrowLeft' ? 2 : 1)) % 3]; this.act.click?.(); this.drawBook(); return true;
@@ -1272,18 +1311,66 @@ export class TownUI {
 
   // ---- notes as things happen ----
 
-  note(text, kind = '') {
-    if (hushed()) { afterHush(() => this.note(text, kind)); return; }
+  // The notices, top and centre: only what's worth reading, and once. (The owner: "not just constantly screaming stuff. Put
+  // useful information on there only. Not every last little detail, and don't repeat things unless it's needed.") So:
+  //  - a quest's count (3 of 8) isn't told while that quest is in the tracker under the map, which counts it already: its
+  //    line there lights instead (src/ui/tracker.js bump). Untracked, it's one notice a quest, its count changed in place.
+  //  - goods picked up are one notice a kind, added up while it's up (noteMat): "+7 iron (52)", not a notice a pickup.
+  //  - the same words again within NOTE_AGAIN seconds (a hint, NOTE_AGAIN_HINT) aren't said again.
+  //  - NOTE_MAX at once at most; the oldest goes first. A step, a quest begun or done, stays up longest.
+  // o: { quest: a count's quest id, key: notices with the same key are one notice, its words changed in place }.
+  note(text, kind = '', o = null) {
+    if (hushed()) { afterHush(() => this.note(text, kind, o)); return; }
+    if (kind === 'count' && o?.quest && this.act.tracked?.(o.quest)) return;
+    const now = performance.now(), U = (this.noteUp ||= new Map()), said = (this.noteSaid ||= new Map());
+    const key = o?.key || (kind === 'count' && o?.quest ? `count:${o.quest}` : `${kind}|${text}`);
+    const long = kind === 'quest' || kind === 'done' || kind === 'step';
+    const up = U.get(key);
+    // (Up already: the same notice, its words as they are now, and its time begun again.)
+    if (up?.el.isConnected && !up.el.classList.contains('gone')) {
+      up.el.textContent = text;
+      up.el.classList.remove('fn-bump'); void up.el.offsetWidth; up.el.classList.add('fn-bump');
+      this.noteTimes(up, long);
+      return;
+    }
+    if (!o?.key && kind !== 'count') {
+      const last = said.get(key);
+      if (last && now - last < (kind === 'hint' ? NOTE_AGAIN_HINT : NOTE_AGAIN) * 1000) return;
+      said.set(key, now);
+      if (said.size > 200) for (const [k, t] of said) if (now - t > NOTE_AGAIN_HINT * 1000) said.delete(k);
+    }
     const d = document.createElement('div');
     d.className = `fn ${kind}`;
     d.textContent = text;
     this.notes.appendChild(d);
-    while (this.notes.children.length > 4) this.notes.firstChild.remove();
+    const rec = { el: d, key };
+    U.set(key, rec);
+    while (this.notes.children.length > NOTE_MAX) this.notes.firstChild.remove();
     // (The land's bounty line stands in the same place, top and centre, src/ui/wilds.js: it steps aside while a note's up.
     // "Lisandra has a door to show you" came up under "BOUNTY · SILK DELL" and neither could be read.)
     document.body.classList.add('noted');
-    setTimeout(() => d.classList.add('gone'), kind === 'quest' || kind === 'done' ? 4800 : 3200);
-    setTimeout(() => { d.remove(); if (!this.notes.children.length) document.body.classList.remove('noted'); }, kind === 'quest' || kind === 'done' ? 5500 : 3900);
+    this.noteTimes(rec, long);
+  }
+
+  // A notice's fade and its going, from now.
+  noteTimes(rec, long) {
+    clearTimeout(rec.fade); clearTimeout(rec.gone);
+    rec.el.classList.remove('gone');
+    rec.fade = setTimeout(() => rec.el.classList.add('gone'), long ? 4800 : 3200);
+    rec.gone = setTimeout(() => {
+      rec.el.remove();
+      if (this.noteUp?.get(rec.key) === rec) this.noteUp.delete(rec.key);
+      if (!this.notes.children.length) document.body.classList.remove('noted');
+    }, long ? 5500 : 3900);
+  }
+
+  // Goods picked up (src/main.js onGrab): one notice for each kind, added up while it's up. total: what's in the satchel now.
+  noteMat(kind, n, total) {
+    const U = (this.noteUp ||= new Map()), up = U.get(`mat:${kind}`);
+    const sum = (up?.el.isConnected && !up.el.classList.contains('gone') ? up.sum || 0 : 0) + n;
+    this.note(`+${sum} ${matName(kind, sum)}  (${total})`, 'mat', { key: `mat:${kind}` });
+    const rec = U.get(`mat:${kind}`);
+    if (rec) rec.sum = sum;
   }
 
   // Something put down, somewhere: for the quests' counts.

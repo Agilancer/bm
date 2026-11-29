@@ -312,6 +312,11 @@ A gold dotted line on the ground leads to whatever the quest you follow wants of
   the road, follow her down; in town, see her where the road comes in, or Bram at the inn; after that, everyone with work to
   give you, the work that suits your level first, each with a Map (and the woods, for a level or two, when it's all beyond
   you yet); and once every quest is done, the Warrens and the knight on the cathedral steps.
+- **Finding your way in it** (the owner: "make the quest journal nicer and easier to navigate"). Over the Active list, four
+  filters, each with its count: **All**, **Tracked**, **Ready** (to hand in) and **Here** (the part of the world you're
+  in), and the keys 1 to 4 for them. The part of the world you're standing in comes first, marked *You are here*, and each
+  part's heading counts what's ready to hand in there. **Fold all** folds every part away (and **Open all** back); Page Up
+  and Page Down go a part at a time, Home and End to the first and last (`zoneHere` in `src/ui/questlog.js`).
 - Then the quests done, the papers kept, and the satchel.
 - **On a phone** (held sideways, as the game wants) it takes nearly the whole screen inside the notch, a little tighter,
   with buttons a thumb can hit; its head (and the ×) stays put while the rest scrolls under a finger. It's opaque, and the
@@ -593,8 +598,31 @@ Everything shown over the picture is laid out by `src/ui/hud.css`, after the pag
 game draws every piece of it itself, in lines (`src/ui/icons.js` for buttons and menus, `src/ui/spellglyphs.js` for the
 sixty spells), so it needs nothing downloaded; painted pieces go over the drawn ones when they've been made (below).
 
-**On a desk** the layout is as it was, with your level in a medal at the bottom left, ringed by how far it is to the
-next, and life (with its number), the well and breath beside it.
+**On a desk** (the owner's is 3440 × 1360: "clean up the interface on PC a bit"), everything grows with the screen's height
+(`--du` in the desk part of `src/ui/hud.css`: a pixel on a screen 860 high or less, half as much again from about 1290 up):
+
+- **Top left:** your frame, the level in its medal ringed by how far it is to the next, and beside it life (with its
+  number), the well, breath and experience, bigger than they were. Under it your party under a heading, each frame with
+  its ▶, and under the frames the four **orders** under their own heading, two by two, each a plate with its key on a cap:
+  Go! (Z), To me! (X), Wait! (C) and Help! (G), with what each does on the pointer (`placeCalls` in
+  `src/ui/heroplay.js` keeps them under the frames, however many). They used to lie along the foot of the screen, across
+  your life bar.
+- **Top right:** the corner map, bigger (212 units), the clock beside it with the time of day under it. On the map's
+  frame, each with its middle on the frame's foot as a stone set in it: Velscour's skull on the lower right corner, and on
+  the lower left, while auto-play plays, the Critter camera's button (a lens, gold-rimmed like the others; it was a blue C).
+  Under them, the quests you track.
+- **Bottom middle:** the spell bar, now in the middle, and at its end **Auto**, big, with P on its cap.
+- **Bottom right**, while auto-play plays: its card (see "Auto-play"). On a screen twice as wide as it is high or wider it
+  sits beside the bar, down in the corner; on a narrower one, over the bar's line. The tracked quests stop short of it.
+- **Bottom left:** the chat, and under it, when they're on, the diagnostics, in short lines (they were long lines down the
+  right, across the tracked quests). On a narrower screen these two stand over the bar's line too, and the chat's lines go
+  out of sight at the top before they'd reach the orders.
+
+When a boss fight's calls drop the red bar along the top (`src/ui/ticker.js`), your frame and party come down out of its
+way with the map, the skull and the lens, as the clock always did (`MAKE_ROOM`).
+
+Seen headless at 1280 × 720, 1720 × 680, 1920 × 1080, 2560 × 1080 and 3440 × 1360, with a party, auto-play and the
+diagnostics up, and a phone's 844 × 390 to see it's as it was; not looked at by the owner yet.
 
 **On a phone** (`body.touch`: `src/input.js` decides) the screen is laid out for two thumbs, and everything scales with
 the screen's height, so a small phone and a tablet get the same picture:
@@ -620,6 +648,14 @@ the screen's height, so a small phone and a tablet get the same picture:
   are. Menus and panels keep the safe area.
 - **Top middle, one under the other:** the bar of whoever means you harm, a great foe's own bar, what's just happened
   ("Quest begun"), and what the game has to tell you.
+
+**The notices** (the plates over the middle, top: `note` in `src/ui/folk.js`) say only what's worth reading, and once (the
+owner: "not just constantly screaming stuff... don't repeat things unless it's needed"). A quest's count (2 of 3) isn't a
+notice while that quest is in the tracker, which counts it already: its card there lights instead (`bump` in
+`src/ui/tracker.js`); untracked, it's one notice a quest with its count changed in place. Goods picked up are one notice
+a kind, added up while it's up ("+7 iron (52)", `noteMat`), not one a pickup. The same words aren't said again within 30
+seconds (a hint, two minutes), and three are up at most. Auto-play's own news, on a desk, goes in its card, not here. While
+one of auto-play's banners is up, the notices stand under it and the bounty line steps out of its way.
 - **A menu, the pause or the big map** has the whole screen: the thumbs and the frame are put away while it's up
   (`body.menu-up`, `body.paused`, `body.map-open`). A word with someone lays what you can say out as rows a thumb can't
   miss, with no key names; the pack's cells are as big as the height allows, with the charm pouch in its heading and
@@ -645,7 +681,9 @@ shield, the party, Auto's line) shown so it can be placed. Save keeps it in `loc
 for a touch screen and one for a desk), and it's put up every time the game starts. Put the stick on the right half of the
 screen and a thumb on the right takes up the stick instead (`input.stickRight`); a button wherever it's put still answers
 its own thumb. A layout is kept as shifts from the table's places, so when the table moves (`TOUCH_PLACES` in
-`src/ui/arrange.js`, put up by one each time), a phone's older layout is let go and the new places are put up.
+`src/ui/arrange.js`, put up by one each time), a phone's older layout is let go and the new places are put up. A desk's the
+same, by `DESK_PLACES`: put up to 1 when your frame and party went to the top left, so a desk layout from before is let go
+once.
 
 How it moves things (`src/ui/arrange.js`): each piece keeps its place from the table and the stylesheet, and is shifted from
 there by CSS's own `translate` and `scale` properties, written to one sheet (`#arrangeCss`), so the transforms the game's rules
@@ -718,13 +756,14 @@ Under a roof both maps show the place's own chart instead, as Bellmourn's map do
 
 ### Auto-play
 
-The **Auto** button sits under Velscour's Skull whenever you're playing, taken from Velscour (`assets/ui/btn_auto.webp`,
+The **Auto** button sits at the end of the spell bar on a desk (bigger than the slots, P on its cap), and under Velscour's
+Skull on a phone, whenever you're playing, taken from Velscour (`assets/ui/btn_auto.webp`,
 and its blue glow from Velscour's `css/style.css`). The button, or **P**, brings up a menu asking what it should do, and
 stops it once it's on; it needs no word. With the mouse held by the game, press P, or free the mouse (Tab, or hold Alt) and click
 it. Its nav thread takes a few seconds to come up, so it isn't started until auto-play is first wanted (the pointer over the
 button is enough to start it).
 
-The menu (`MODES` in `src/ui/autobrain.js`) has three choices, and starts on the one picked last time:
+The menu (`MODES` in `src/ui/autobrain.js`) has four choices, and starts on the one picked last time:
 
 - **Complete Quests.** The whole game, as below: the quests in order, the black knight, the party and the Warrens. A party
   dungeon waits for the quest that sends it down (`delveOwed` in `src/ui/autobrain.js`): it used to go down the first it
@@ -740,6 +779,9 @@ The menu (`MODES` in `src/ui/autobrain.js`) has three choices, and starts on the
   seconds at most to reach a spot); a run of the Warrens goes through to Venomaw and out by the far portal, or on to the
   next dungeon if it's beaten back three times. Without a party fit for the Warrens it hires one if it can pay, else
   skips them that lap. With nothing finished the choice is greyed out.
+- **Auto Fight.** Right where it's begun: at the nearest monster, then the next (`fightJob`, `seek`), out to 45 m, then out
+  to 110 m within twice its ground. With none of those it goes round the ground it fights over, a short way each time, till
+  more come (`FIGHT_ROUND`): it used to go back to where it began and stand there, "waiting for more to come".
 
 Clicking its status line while it plays brings the menu back, to change what it's at. Esc, P or Cancel shuts the menu
 without starting anything.
@@ -831,7 +873,11 @@ the casts, jump, dodge and E. Nothing is moved or handed to it.
   - **Not torn between two jobs** (`SEAL_NEAR`, `SEAL_KEEP`, `FLIP_HOLD`). A seal it sets out to wake within 90 m it keeps to
     out to 140 m: inside the Drawbridge Gate the way to the Barbican's seal went round the gatehouse, out past 90 m, and it
     turned to a hunt whose way brought it back inside, and turned again, for fifteen minutes. And whenever its job flips
-    back and forth between the same two three times in twenty seconds, it keeps to the one it has for twenty.
+    back to one it left within forty seconds, it keeps to the one it has for thirty (`FLIP_WINDOW`; it used to take three
+    turns about in twenty seconds, and the owner watched the "back and forth thinking" in between). Only turns it makes
+    count: a turn held off isn't one. (They were counted as they were held off, so a hold renewed itself every think, and
+    in a watched run it stood seven and a half minutes pressed into a wall on its way to Jory Pell, held to him.) And a hold
+    that's getting it nowhere, ten seconds without three metres gone, is let go.
   - **Not stood talking in circles.** An option it's taken three times on the same line in one talk isn't taken again:
     one that changed nothing, chosen over and over, ran a talk to its forty turns, a minute and a half stood before Nan Dray
     at the Forkstone with things to sell.
@@ -988,9 +1034,17 @@ the casts, jump, dodge and E. Nothing is moved or handed to it.
     comes, comes onto him.
   - What the tank's holding stands still with the rest about it: that's where its Meteor, Blizzard, Gravity Well and
     Plague Flask go. Nothing it casts hurts its own party.
-  - One of them down, it stays by them till they're up again, a few seconds after the fight (ten seconds at most).
-  - Down the Warrens it goes on to the next room only with the party up and with it (up to twenty seconds' wait), and
-    in a boss fight it takes the rank and file off the healer after the adds.
+  - One of them down, it stays by them till they're up again, a few seconds after the fight (six seconds at most).
+  - Down the Warrens it goes on to the next room only with the party up and with it (up to eight seconds' wait: it was
+    twenty, every room), and in a boss fight it takes the rank and file off the healer after the adds.
+  - **No standing about between fights** (the owner: "make sure the player isn't just standing around waiting for events
+    to happen after clearing enemies"). On a hunt (a quest's, a lair's, a tear's waves, a world boss's ground) it goes at
+    once after anything it can take within 60 m of it and of the hunt's ground (`HUNT_SEEK`, `chase`), before it goes on
+    round the hunt's spots; it used to stand a moment at each spot, and at a hunt with one spot, a tear's, till the next
+    came to it. Before a boss's door it gathers the party only till they're up enough (life seven-tenths, its well half
+    full) and ten seconds at most (`GATHER_MOST` in `src/ui/autowarrens.js`): it used to wait for everyone all but whole
+    and its well four-fifths full, a minute and more after a hard room. The tank's catch-up before a pull is two and a
+    half seconds at most.
 
   It reads who each monster is after, and what each of its party is on, from the snapshot (`C.AFTER`, written by
   `writeAfter` in `src/sim/sim.worker.js`).
@@ -1037,7 +1091,15 @@ the casts, jump, dodge and E. Nothing is moved or handed to it.
 - **The Test Dungeon.** It fights whatever's been summoned, going in after it once the door's up, and otherwise waits in the
   hall, mended. It never summons anything itself (`hallRun`).
 
-Its status shows under the button, with its level and how many quests are done. On the quests, when every quest is done
+Its status shows under the button on a phone, with its level and how many quests are done. On a desk it's a card of its own
+in the bottom right corner while it plays: a heading with what it's set to and **log**; what it's about, large; what that
+amounts to; the last few things worth telling, its own news among them (beaten back, a dungeon done, the party's new gear:
+these used to be notices over the middle of the screen); and its level and quests. A click on it brings the menu back.
+**Its line holds still to be read** (`settleSay` in `src/ui/autoplay.js`): a new line is shown once it has been wanted most
+of a second and the last has been up a couple of seconds, and one that goes back to the line just shown waits five. A
+thought that came and went in a moment, a Mend between two shots, used to flash up and away, and two jobs it weighed in
+turn took turns on the line (the owner: "the stupid back and forth thinking"). Being stopped, handing over the controls,
+falling and being beaten back are said at once. On the quests, when every quest is done
 and there's nothing left but grinding, a menu asks where (the same grounds Grind monsters for XP offers):
 
 - the woods round Bellmourn
@@ -1062,9 +1124,10 @@ That menu keeps the last choice after 12 seconds.
   is looked at again a few times a second, and is let go when something's between; out of doors it's kept off the
   ground. In third person the X is the camera's, a step to his right, so the head turns its look that much
   (`thirdLead`) to put the X on its mark.
-- **The Critter camera** (`src/ui/crittercam.js`). While it plays a small **C** sits on the Auto button's left, under the
-  map, on a desk and a phone (`CRIT` in `src/ui/thumbs.js`). Pressed, the whole interface goes (`body.critter-cam`: every
-  layer of the page but the picture, the C and the words a catch is worth) and the C moves to the top left corner. The view
+- **The Critter camera** (`src/ui/crittercam.js`). While it plays a small lens button (the kit's painted lens, `plus`; it
+  was a blue C) sits on the corner map's frame, its lower left corner, on a desk, and on the Auto button's left under the
+  map on a phone (`CRIT` in `src/ui/thumbs.js`). Pressed, the whole interface goes (`body.critter-cam`: every
+  layer of the page but the picture, the button and the words a catch is worth) and the button moves to the top left corner. The view
   is then yours: drag anywhere, with the mouse or a finger, and it swings round him, up over him and down to the ground;
   the wheel or a pinch brings it nearer or further; a tap or a click catches a gilded critter there. A full-screen pad
   takes every touch, so neither the stick nor a button wakes under it. Where it's left it stays, the same way round him

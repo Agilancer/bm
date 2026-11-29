@@ -182,7 +182,7 @@ export function gatherSpots(id, st) {
 export const WATCH_MAX = 5;
 
 export class QuestBook {
-  // on: { change(), toast(text, kind), done(id) }
+  // on: { change(), toast(text, kind, o: { quest } with a count), done(id) }
   constructor(on) {
     this.on = on;
     this.q = {};            // id -> { stage: 'active' | 'making' | 'done', step, n, ready }
@@ -271,7 +271,7 @@ export class QuestBook {
       if (!fresh.length) continue;
       seen.push(...fresh);
       if (seen.length >= st.start.length) this.advance(k);
-      else if (k !== id) this.on.toast(`${QUESTS[k].title}: ${seen.length} of ${st.start.length}`, 'count');
+      else if (k !== id) this.on.toast(`${QUESTS[k].title}: ${seen.length} of ${st.start.length}`, 'count', { quest: k });
     }
   }
 
@@ -384,7 +384,7 @@ export class QuestBook {
       const s = this.q[id];
       s.n++;
       if (s.n >= st.n) this.advance(id);
-      else { this.on.toast(`${QUESTS[id].title}: ${s.n} of ${st.n}`, 'count'); this.on.change(); }
+      else { this.on.toast(`${QUESTS[id].title}: ${s.n} of ${st.n}`, 'count', { quest: id }); this.on.change(); }
     }
   }
 
@@ -452,7 +452,7 @@ export class QuestBook {
         if (i < 0) continue;
         got.push(i); s.n = got.length;
         if (s.n >= st.n) this.advance(id);
-        else { this.on.toast(`${QUESTS[id].title}: ${s.n} of ${st.n}`, 'count'); this.on.change(); }
+        else { this.on.toast(`${QUESTS[id].title}: ${s.n} of ${st.n}`, 'count', { quest: id }); this.on.change(); }
         this.on.picked?.(id, i);
         continue;
       }
@@ -462,7 +462,7 @@ export class QuestBook {
         if (!k) continue;
         (s.seen = s.seen || []).push(k);
         if (s.seen.length >= st.visit.length) this.advance(id);
-        else { this.on.toast(`${QUESTS[id].title}: ${s.seen.length} of ${st.visit.length}`, 'count'); this.on.change(); }
+        else { this.on.toast(`${QUESTS[id].title}: ${s.seen.length} of ${st.visit.length}`, 'count', { quest: id }); this.on.change(); }
         // (What's heard there, if the quest's words have something: src/folk/lines/phobos-hubs.js asking_around.)
         if (QUESTS[id].heard?.[k]) this.on.toast(QUESTS[id].heard[k], 'hint');
         continue;

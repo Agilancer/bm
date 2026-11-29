@@ -234,6 +234,9 @@ export function warrensJob(b, m, want = null, owed = null) {
   return d ? { kind: 'warrens', why: whyOf(d.key), delve: d.key, say: !ready ? `To ${d.name}, alone.` : `To ${d.name}, with the party.` } : null;
 }
 
+// How long it waits at a boss's door for the party to gather and mend, and between rooms for one fallen or left behind, seconds.
+const GATHER_MOST = 10, PARTY_WAIT = 8;
+
 // Room by room: the next one along the way it hasn't been through, waiting for the party before a boss's door, and out by the
 // far portal once Venomaw's dead.
 export function doWarrens(b, m, foes) {
@@ -318,21 +321,24 @@ export function doWarrens(b, m, foes) {
   const d = dist(m.x, m.z, rx, rz);
   // Through it: on to the next once it's quiet there.
   if (d < R * 0.55 && !hostile && (!boss || down.has(boss.key))) { b.room++; b.roomT = b.t; return; }
-  // A boss's room: the party gathered and up before it goes in.
+  // A boss's room: the party gathered and up before it goes in. (Up enough, not full, and GATHER_MOST seconds at most at a
+  // door: it used to stand there till everyone was all but whole and its well four-fifths full, a minute and more after a
+  // hard room, with nothing to do. The owner: "standing around waiting ... pointless downtime".)
   if (boss && !down.has(boss.key) && d < R + 22 && d > R + 2 && !W?.fight) {
     const party = b.o.game.heroTalk?.heroes.filter((h) => P.member(h.p.slot)) || [];
-    const ready = party.every((h) => !h.dead && dist(h.x, h.z, m.x, m.z) < 14 && h.hp > 0.85);
-    if (!ready || m.hpf < 0.9 || m.mana < m.maxMana * 0.8) {
+    const ready = party.every((h) => !h.dead && dist(h.x, h.z, m.x, m.z) < 16 && h.hp > 0.7);
+    if (b.gatherFor !== boss.key) { b.gatherFor = boss.key; b.gatherT = 0; }
+    if ((!ready || m.hpf < 0.75 || m.mana < m.maxMana * 0.5) && (b.gatherT += 0.12) < GATHER_MOST) {
       b.halt(); b.face = Math.atan2(rx - m.x, rz - m.z);
       b.say(`Gathering the party before ${boss.name}.`);
       return;
     }
   }
   // On to the next room only with the party up and with it: the fallen get up once it's quiet, the tank back on his feet.
-  // (Not for ever: twenty seconds, then on.)
+  // (Not for long: PARTY_WAIT seconds, then on. It was twenty, every room.)
   const party = b.party(b.snap);
-  const lagging = !hostile && d > R * 0.7 && party.some((h) => h.dead || dist(h.x, h.z, m.x, m.z) > 16 || (h.role === 'tank' && h.hpf < 0.5));
-  if (lagging && (b.partyWait = (b.partyWait || 0) + 0.12) < 20) { b.halt(); b.face = null; b.say('Waiting for the party.'); return; }
+  const lagging = !hostile && d > R * 0.7 && party.some((h) => h.dead || dist(h.x, h.z, m.x, m.z) > 22 || (h.role === 'tank' && h.hpf < 0.35));
+  if (lagging && (b.partyWait = (b.partyWait || 0) + 0.12) < PARTY_WAIT) { b.halt(); b.face = null; b.say('Waiting for the party.'); return; }
   if (!lagging) b.partyWait = 0;
   b.say(boss && !down.has(boss.key) ? `In to ${boss.name}.` : `Through ${r.name}.`);
   b.goTo(rx, rz, boss ? R * 0.35 : R * 0.4, !hostile);

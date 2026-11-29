@@ -99,8 +99,10 @@ const TOWN_CHEST = 9, TOWN_CHEST_GAP = 90;
 const PATROL_LOOK = 1.2;
 // A seal that hasn't woken, this near: a step onto it on the way (choose); once set out for it, kept to this far.
 const SEAL_NEAR = 90, SEAL_KEEP = 140;
-// Flipping between the same two jobs (plan): how long it keeps to the one it has, seconds.
-const FLIP_HOLD = 20;
+// Flipping between the same two jobs (plan): how long it keeps to the one it has, seconds, once it has turned back to a job
+// it left within FLIP_WINDOW seconds. (It used to take three turns about in twenty seconds: the owner watched the "back and
+// forth thinking" in between, its line and its feet going one way and the other.)
+const FLIP_HOLD = 30, FLIP_WINDOW = 40;
 // Through a seal for a job: that job kept to on the far side this long, seconds, not chosen afresh as it steps off (think).
 // And stepped through HOPS seals inside HOPS_IN seconds, it's going round them: on foot for NO_SEALS seconds (travelling).
 const SEAL_HOLD = 45, HOPS = 5, HOPS_IN = 300, NO_SEALS = 600;
@@ -263,13 +265,17 @@ export const MODES = {
   quests: { name: 'Complete Quests', line: 'Every quest the town has, in an order that suits its level: taken, worked through and handed in.' },
   grind: { name: 'Grind monsters for XP', line: 'No quests: only levels, wherever you send it.' },
   dungeons: { name: 'Dungeon Runs', line: 'Through every dungeon whose portal you have found, easiest first, one after another and round again, until you stop it.' },
-  fight: { name: 'Auto Fight', line: 'Right here: runs at the nearest monster, then the next, and waits about for more when none are near. No quests, no town.' },
+  fight: { name: 'Auto Fight', line: 'Right here: runs at the nearest monster, then the next, and goes round looking for more when none are near. No quests, no town.' },
 };
 
 // Auto Fight (fightJob): how far off the next monster may be before it waits instead, and how far from where it was begun
 // it'll go after one (so a string of them doesn't lead it off across the land).
 export const FIGHT_SEEK = 45;
 export const FIGHT_AREA = 70;
+// With none that near: anything out to FIGHT_FAR, within twice FIGHT_AREA of where it began; and with none of those, a round
+// of the ground (FIGHT_ROUND metres out from where it began), never a stand. On a hunt: one within HUNT_SEEK of it and of one
+// of the hunt's spots is gone after at once, rather than the next spot looked round first.
+const FIGHT_FAR = 110, FIGHT_ROUND = [18, 50], HUNT_SEEK = 60, SEEK_SLACK = 25;
 
 // The dungeons it runs: the party dungeons, each behind a portal out in the land (src/core/dungeon.js DELVES), easiest first,
 // and only those whose portal the player has found: seen on the map (its fog cleared there, src/ui/map.js isSeen), or been
@@ -1289,7 +1295,7 @@ export class Brain {
     // One of its party down: they get up a few seconds after the fight's over (src/sim/hero.js stepCompany), so it stays by
     // them till they do rather than leave them behind. (Ten seconds at most.)
     const fallen = m.town ? null : this.party(snap).find((h) => h.dead && dist(h.x, h.z, m.x, m.z) < 40);
-    if (fallen && (this.fallenWait = (this.fallenWait || 0) + 0.12) < 10) { this.halt(); this.face = Math.atan2(fallen.x - m.x, fallen.z - m.z); this.say('Waiting for the party to get up.'); return; }
+    if (fallen && (this.fallenWait = (this.fallenWait || 0) + 0.12) < 6) { this.halt(); this.face = Math.atan2(fallen.x - m.x, fallen.z - m.z); this.say('Waiting for the party to get up.'); return; }
     if (!fallen) this.fallenWait = 0;
     // What's underfoot, and the chests near by: out in the land, and in the town's houses.
     if (this.loot(m, foes)) return;
@@ -1995,7 +2001,7 @@ export class Brain {
     // With a tank of its own: it lets him get up with it before it starts on something that hasn't seen them, so what
     // comes, comes onto him. (A few seconds at most.)
     const tank = company.find((h) => h.role === 'tank' && h.hpf > 0.3);
-    if (!T.hostile && tank && dist(tank.x, tank.z, m.x, m.z) > 9 && d > 10 && (this.pullWait += 0.12) < 4) {
+    if (!T.hostile && tank && dist(tank.x, tank.z, m.x, m.z) > 9 && d > 10 && (this.pullWait += 0.12) < 2.5) {
       this.face = Math.atan2(T.x - m.x, T.z - m.z);
       this.halt();
       this.say('Waiting for the tank before starting on them.');
@@ -2391,16 +2397,26 @@ export class Brain {
     // chosen. It keeps to the one it has for FLIP_HOLD seconds. A seal and a hunt's yard inside the Drawbridge Gate held it
     // fifteen minutes so: SEAL_KEEP.)
     const F = this.flips ||= [];
-    if (key !== prev && prev && this.job && job) {
-      F.push({ from: prev, to: key, t: this.t });
-      while (F.length && this.t - F[0].t > 20) F.shift();
-      const back = F.filter((f) => (f.from === key && f.to === prev) || (f.from === prev && f.to === key)).length;
-      if (back >= 3 && !this.fighting) { this.flipHold = { key: prev, until: this.t + FLIP_HOLD }; F.length = 0; }
+    // (Two jobs, not one job whose place moved: what it's after, without where.)
+    const base = (k) => k.split(':').slice(0, -1).join(':');
+    const turn = key !== prev && prev && this.job && job && base(key) !== base(prev);
+    while (F.length && this.t - F[0].t > FLIP_WINDOW) F.shift();
+    // (Only turns it made count, this one with them: one held off isn't a turn. Counted as they were held off, every think
+    // of a hold renewed it, for good: it stood seven and a half minutes pressed into a wall on its way to Jory Pell, held
+    // to him while it wanted to be off to someone else.)
+    if (turn && !this.fighting && !(this.flipHold && this.t < this.flipHold.until)) {
+      const back = 1 + F.filter((f) => (f.from === key && f.to === prev) || (f.from === prev && f.to === key)).length;
+      if (back >= 2) { this.flipHold = { key: prev, until: this.t + FLIP_HOLD, mx: m.x, mz: m.z, mt: this.t }; F.length = 0; }
     }
     const H = this.flipHold;
+    // (Held, and getting nowhere at it: let go. A hold is to keep it going one way, not to keep it stood.)
+    if (H && H.mt !== undefined && dist(m.x, m.z, H.mx, H.mz) > 3) { H.mx = m.x; H.mz = m.z; H.mt = this.t; }
+    const stuck = H?.mt !== undefined && this.t - H.mt > 10;
     // (Held over a seal, the quest it went through for moving on to its next step isn't a turn away from it.)
     const onward = H?.seal && job?.quest && job.quest === this.job?.quest;
-    if (H && this.t < H.until && H.key === prev && this.job && key !== prev && job?.kind !== 'boss' && !onward && !/^(sell|town|bed|mend)$/.test(job?.why || '')) return;
+    if (H && this.t < H.until && !stuck && H.key === prev && this.job && key !== prev && job?.kind !== 'boss' && !onward && !/^(sell|town|bed|mend)$/.test(job?.why || '')) return;
+    if (stuck) this.flipHold = null;
+    if (turn) F.push({ from: prev, to: key, t: this.t });
     if (key !== prev || !this.job) { this.job = job; this.jobKey = key; this.patrol = null; this.jobT = this.t; }
     else if (job && this.job) { delete this.job.quest; delete this.job.offer; Object.assign(this.job, job); }
   }
@@ -3275,45 +3291,53 @@ export class Brain {
     return { kind: 'fight', why: 'fight', say: 'Auto fight: looking for the next one.' };
   }
 
-  // What it'll go after: alive, something it can take (all of it, down a dungeon), on its own level of the ground, not in the
-  // town nor somewhere it keeps clear of, and within FIGHT_SEEK of it and FIGHT_AREA of where it began. The nearest.
-  fightMark(m, foes) {
-    const H0 = this.fightHere, lvl = m.lvl + (this.partyStrong(m) ? 2 : 0), below = inDungeon(m.x, m.z);
-    let best = null;
+  // What it'll go after: alive, something it can take (all of it, down a dungeon), not in the town nor somewhere it keeps clear
+  // of, and within `reach` of it and `area` of one of `homes` (Auto Fight's: FIGHT_SEEK of it, FIGHT_AREA of where it began).
+  // The nearest.
+  fightMark(m, foes, reach = FIGHT_SEEK, homes = this.fightHere ? [[this.fightHere.x, this.fightHere.z]] : null, area = FIGHT_AREA) {
+    const lvl = m.lvl + (this.partyStrong(m) ? 2 : 0), below = inDungeon(m.x, m.z), on = this.seekOn?.id;
+    let best = null, bw = Infinity;
     for (const f of foes) {
-      if (f.d > FIGHT_SEEK || (H0 && dist(f.x, f.z, H0.x, H0.z) > FIGHT_AREA)) continue;
+      // (The one it's after already is kept to SEEK_SLACK further out, and before one a little nearer: an ogre stood on the
+      // edge of its reach was in it one moment and out the next, and it turned to it and away, a dozen times on the spot.)
+      const more = f.id === on ? SEEK_SLACK : 0;
+      if (f.d > reach + more || (homes && !homes.some(([hx, hz]) => dist(f.x, f.z, hx, hz) <= area + more))) continue;
       if (this.skipping(`foe:${f.id}`) || this.skipping(`seek:${f.id}`)) continue;
       if (!below && (!fightableAt(f.kind, f.kind === 0 || f.kind === 3 ? m.lvl : lvl, f.maxHp, f.slime) || inTown(f.x, f.z, 4) || this.kept(m, f.x, f.z))) continue;
-      if (!best || f.d < best.d) best = f;
+      const w = f.d - (more ? 10 : 0);
+      if (w < bw) { bw = w; best = f; }
     }
     return best;
   }
 
-  // From one to the next: up to the nearest (the fight itself is combat()'s, which takes it on once it's in sight), and with
-  // none near enough, back to where it began and a look about till more come.
+  // Up to one it's going after (the fight itself is combat()'s, which takes it on once it's in sight). One it gets no nearer
+  // to in a while, round a wall or up a cliff, is let be for a minute. False when it's let that one be.
+  chase(m, f, what) {
+    const S = this.seekOn;
+    if (!S || S.id !== f.id) this.seekOn = { id: f.id, best: f.d, t: this.t };
+    else if (f.d < S.best - 1.5) { S.best = f.d; S.t = this.t; }
+    else if (this.t - S.t > 12 || this.noWay) { this.noWay = null; this.giveUp(`seek:${f.id}`, 60); this.seekOn = null; this.halt(); return false; }
+    this.say(`${what}: after ${this.foeName(f)}.`);
+    this.goTo(f.x, f.z, 2, true);
+    return true;
+  }
+
+  // From one to the next, and on at once: the nearest, else one further off, else a round of the ground it fights over till
+  // more come. (It used to go back to where it began and stand there "waiting for more to come".)
   seek(m, j, foes) {
-    const f = this.fightMark(m, foes);
-    if (f) {
-      // (One it gets no nearer to in a while, round a wall or up a cliff: let be for a minute, and the next.)
-      const S = this.seekOn;
-      if (!S || S.id !== f.id) this.seekOn = { id: f.id, best: f.d, t: this.t };
-      else if (f.d < S.best - 1.5) { S.best = f.d; S.t = this.t; }
-      else if (this.t - S.t > 12 || this.noWay) { this.noWay = null; this.giveUp(`seek:${f.id}`, 60); this.seekOn = null; this.halt(); return; }
-      this.say(`Auto fight: after ${this.foeName(f)}.`);
-      this.goTo(f.x, f.z, 2, true);
-      return;
-    }
-    this.seekOn = null;
     const H0 = this.fightHere;
-    if (H0 && dist(m.x, m.z, H0.x, H0.z) > 12) {
-      this.say('Auto fight: back to where it began, to wait for more.');
-      this.goTo(H0.x, H0.z, 4, dist(m.x, m.z, H0.x, H0.z) > 30);
-      return;
+    const f = this.fightMark(m, foes) || this.fightMark(m, foes, FIGHT_FAR, H0 ? [[H0.x, H0.z]] : null, FIGHT_AREA * 2);
+    if (f) { this.roundAt = null; if (this.chase(m, f, 'Auto fight')) return; }
+    this.seekOn = null;
+    if (!H0) { this.halt(); return; }
+    // A round: somewhere new on the ground it fights over each time it gets to the last, a short way off.
+    const R = this.roundAt;
+    if (!R || dist(m.x, m.z, R[0], R[1]) < 4 || this.t - R[2] > 25) {
+      const a = Math.random() * TAU, r = FIGHT_ROUND[0] + Math.random() * (FIGHT_ROUND[1] - FIGHT_ROUND[0]);
+      this.roundAt = [H0.x + Math.sin(a) * r, H0.z + Math.cos(a) * r, this.t];
     }
-    // Waiting about: a turn now and then, to look round.
-    this.halt();
-    if (this.t - (this.lookT ?? -99) > 3) { this.lookT = this.t; this.face = this.o.input.yaw + (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 0.9); }
-    this.say('Auto fight: nothing near. Waiting for more to come.');
+    this.say('Auto fight: nothing near. Going round for more.');
+    this.goTo(this.roundAt[0], this.roundAt[1], 3, false);
   }
 
   // ---- dungeon runs (the menu's Dungeon Runs: MODES, DUNGEONS)
@@ -3384,9 +3408,18 @@ export class Brain {
   }
 
   hunt(m, j, foes) {
-    this.say(j.say);
     const spots = j.spots.filter(([x, z]) => !this.skipping(`s:${x},${z}`));
-    if (!spots.length) { for (const [x, z] of j.spots) this.skip.delete(`s:${x},${z}`); this.halt(); return; }
+    if (!spots.length) { this.say(j.say); for (const [x, z] of j.spots) this.skip.delete(`s:${x},${z}`); this.halt(); return; }
+    // One in sight on the hunt's ground, not yet come for it: after it now, not the next spot looked round first. (It used to
+    // stand a moment at each spot and go on round them, while what it had come for stood further off; and at a hunt with
+    // one spot, a tear's or a world boss's, it stood there till the next came to it. Not below: what's near through the
+    // rock is a floor away.)
+    if (!j.below) {
+      const f = this.fightMark(m, foes, HUNT_SEEK, j.spots, HUNT_SEEK);
+      if (f && this.chase(m, f, j.say.replace(/[.:]\s*$/, '').split(':')[0])) return;
+      if (!f) this.seekOn = null;
+    }
+    this.say(j.say);
     if (!this.patrol || !spots.some(([x, z]) => x === this.patrol[0] && z === this.patrol[1])) {
       // The nearest first, then round the rest.
       const fresh = spots.filter((p) => !(this.lastSpots || []).includes(`${p[0]},${p[1]}`));

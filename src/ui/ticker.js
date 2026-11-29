@@ -11,8 +11,10 @@ const SPEED = 13.5; // em a second, about eighteen letters a second in Cinzel's 
 const GAP = 3.4; // em between the end of one call and the start of the next
 const RUSH = 2.6; // the most the belt speeds up by while a call waits to come on
 // What sits along the top of the screen, which slides down out of the bar's way while it's out: the clock, the foe's bar,
-// the corner map, the boss's bar, the bounty tracker, the calm words and the test hall's word.
-const MAKE_ROOM = ['clock', 'foe', 'mapMini', 'mapRing', 'bossFrame', 'wildTrack', 'raidWarn', 'hallStatus'];
+// the corner map, the boss's bar, the bounty tracker, the calm words and the test hall's word; and on a desk your frame and
+// your party at the top left (the party's orders follow its frames: src/ui/heroplay.js placeCalls), and the skull and the
+// Critter camera's button on the map's frame, which go with it (src/ui/hud.css, "a desk").
+const MAKE_ROOM = ['clock', 'foe', 'mapMini', 'mapRing', 'bossFrame', 'wildTrack', 'raidWarn', 'hallStatus', 'levelBox', 'vitals', 'partyFrames', 'vskull', 'vskullTag', 'critCam'];
 // On a phone everything along the top is set down from the screen's top inset, --st (src/ui/hud.css): the bar adds its
 // own height to that, --tk-dy, so the whole top band (level, life, dock, map, boss, party) comes down together. These
 // are the topmost of it, to measure how far.

@@ -608,3 +608,28 @@ body.touch .m-card .m-del { min-height: 44px; font-size: 12px; }
 #qTrack .qt-o em { font-variant-numeric: lining-nums tabular-nums !important; }
 /* under a party on a phone the chat is cut off at the top (src/ui/tracker.js capChat): its oldest line fades out there, not sliced */
 body.touch.has-party #heroChat:not(:empty) { -webkit-mask-image: linear-gradient(transparent, #000 12px); mask-image: linear-gradient(transparent, #000 12px); }
+
+/* ---------------------------------------------------------------- the quest log's list: its filters, and where you are */
+/* (src/ui/folk.js drawBook: All, Tracked, Ready and Here over the list, each with its count, keys 1 to 4; Fold all; the part of
+   the world you're in first, marked, and each part's quests ready to hand in counted on its heading.) */
+.ql-tools { position: sticky; top: -8px; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: -8px -6px 6px -2px; padding: 8px 6px 7px 4px;
+  background: #120e09; box-shadow: 0 6px 8px -4px rgba(0, 0, 0, .7); border-bottom: 1px solid var(--m-line); }
+.ql-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px; border-radius: 13px; cursor: pointer; outline: none;
+  font: 700 10px Cinzel, BmNum, Georgia, serif; letter-spacing: .08em; text-transform: uppercase; color: var(--m-soft);
+  background: rgba(6, 4, 3, .45); border: 1px solid var(--m-line); transition: color .12s, border-color .12s, background .12s; }
+.ql-chip b { font: 700 12px 'Alegreya Sans', BmNum, Georgia, serif; letter-spacing: 0; color: var(--m-mute); }
+.ql-chip.on { color: var(--m-gold-hi); border-color: var(--m-gold); background: linear-gradient(#4a3618, #241a0e); box-shadow: 0 0 10px rgba(236, 202, 126, .18); }
+.ql-chip.on b { color: var(--m-gold); }
+.ql-chip:focus-visible { border-color: var(--m-gold-hi); }
+@media (hover: hover) { .ql-chip:hover { color: var(--m-gold-hi); border-color: var(--m-line-hi); } }
+.ql-fold { margin-left: auto; height: 26px; padding: 0 2px 0 4px; white-space: nowrap; cursor: pointer; outline: none; background: none; border: 0;
+  font: 600 12.5px 'Alegreya Sans', BmNum, Georgia, serif; color: var(--m-mute); text-decoration: underline dotted rgba(176, 136, 64, .5); text-underline-offset: 3px; }
+@media (hover: hover) { .ql-fold:hover { color: var(--m-gold); } }
+.ql-zone { border-bottom: 1px solid var(--m-line); border-radius: 0; }
+.ql-zone.here { color: var(--m-gold); }
+.ql-zone .ql-here { flex: none; padding: 1px 7px; border-radius: 8px; font: 700 9.5px 'Alegreya Sans', BmNum, Georgia, serif; font-style: normal; letter-spacing: .08em; text-transform: uppercase;
+  color: #1c1408; background: linear-gradient(#f3dc9c, #c49a48); }
+.ql-zone span { display: inline-flex; align-items: center; gap: 8px; }
+.ql-zone .ql-zready { font: 700 11px 'Alegreya Sans', BmNum, Georgia, serif; letter-spacing: .02em; text-transform: none; color: var(--m-lv-green); }
+body.touch .ql-tools { gap: 4px; padding: 4px 4px 6px 2px; margin: -4px -4px 6px 0; }
+body.touch .ql-chip { height: 32px; padding: 0 9px; font-size: 9.5px; }

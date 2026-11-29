@@ -23,23 +23,25 @@ const TURN = 0.0065, LOW = -0.45, HIGH = 1.45, NEAR = 1.6, FAR = 40;
 const TAP = { px: 10, ms: 350 };   // a tap, not a drag: up again this soon, having moved less than this
 const CHEST = 1.2;                 // what it looks at: so far over his feet
 
+const LENS = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="10" cy="10" r="6"/><path d="M14.5 14.5 20.5 20.5"/><path d="M7.4 8.6a3 3 0 0 1 2.4-1.9" opacity=".6"/></g></svg>';
+
 const CSS = `
 #critCam { position: fixed; display: none; z-index: 46; width: 30px; height: 30px; padding: 0; border-radius: 50%; cursor: pointer;
-  border: 1px solid #2a6a8a; background: radial-gradient(circle at 40% 35%, #18323e, #050d12 75%); color: #8fe0ff;
-  font: 700 16px/28px Cinzel, Georgia, serif; text-align: center; text-shadow: 0 0 4px #000; box-shadow: 0 2px 4px #000a;
+  border: 0; background: radial-gradient(circle at 50% 35%, #2c2318, #0d0b08 72%); color: #ecd9a8;
+  box-shadow: inset 0 0 0 1.5px rgba(201,163,92,.78), inset 0 0 0 3.5px rgba(8,6,4,.85), inset 0 0 0 4.5px rgba(201,163,92,.3), 0 2px 6px #000a; --ic-size: 64%;
   transition: box-shadow .12s, transform .12s; -webkit-tap-highlight-color: transparent; user-select: none; touch-action: none; }
-#critCam:hover { box-shadow: 0 0 8px rgba(79,208,255,.6), 0 2px 4px #000a; }
+#critCam > svg { display: block; width: 56%; height: 56%; margin: auto; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.9)); }
+#critCam:hover { filter: brightness(1.3); }
+html.art-btn_round #critCam { background: var(--art-btn_round) center / 100% 100% no-repeat; box-shadow: 0 2px 6px #000a; }
 #critCam:active { transform: scale(.92); }
-body.playing.auto-on #critCam { display: block; }
-body:not(.touch) #critCam { top: 284px; right: 82px; }
+body.playing.auto-on #critCam { display: grid; place-items: center; }
 body.touch.menu-up #critCam, body.touch.paused #critCam, body.touch.map-open #critCam, body.ui-bare #critCam, body.upright #critCam, body.firstsight #critCam { visibility: hidden; }
 #critPad { position: fixed; inset: 0; z-index: 2147483000; display: none; touch-action: none; cursor: grab; }
 body.critter-cam #critPad { display: block; }
 body.critter-cam.crit-drag #critPad { cursor: grabbing; }
-html body.critter-cam #critCam { display: block; visibility: visible !important; position: fixed; z-index: 2147483001;
+html body.critter-cam #critCam { display: grid; place-items: center; visibility: visible !important; position: fixed; z-index: 2147483001;
   top: calc(10px + env(safe-area-inset-top, 0px)); left: calc(10px + env(safe-area-inset-left, 0px)); right: auto;
-  width: 40px; height: 40px; font-size: 20px; line-height: 38px; color: #04131b; background: #8fe0ff; border-color: #bff0ff;
-  box-shadow: 0 0 10px #4fd0ff, 0 2px 4px #000a; opacity: .85; }
+  width: 40px; height: 40px; box-shadow: inset 0 0 0 2px #f1d68a, 0 0 12px rgba(241,214,138,.6), 0 2px 4px #000a; opacity: .9; }
 body.critter-cam > :not(#view, #critCam, #critPad, #critterWords, script, style, link) { visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
 `;
 
@@ -66,7 +68,11 @@ export class CritterCam {
     this.yaw = 0; this.pitch = 0.35; this.dist = 6;
     const style = document.createElement('style'); style.textContent = CSS; document.head.append(style);
     this.btn = document.createElement('button');
-    this.btn.id = 'critCam'; this.btn.type = 'button'; this.btn.textContent = 'C';
+    this.btn.id = 'critCam'; this.btn.type = 'button';
+    // (Its picture: a lens, to look closer at what's about him. The art kit's painted lens goes over the drawn one, data-ic
+    // "plus": src/ui/skin.js. It was a C in blue, which the owner saw didn't belong by the map and the other buttons.)
+    this.btn.dataset.ic = 'plus';
+    this.btn.innerHTML = LENS;
     this.btn.title = 'Critter camera: just the picture, to look about him and catch critters (again to come back)';
     this.btn.setAttribute('aria-label', 'Critter camera');
     this.pad = document.createElement('div'); this.pad.id = 'critPad';

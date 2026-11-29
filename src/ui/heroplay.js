@@ -14,6 +14,8 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
 const CALL_KEY = { KeyZ: 'go', KeyX: 'come', KeyC: 'wait', KeyG: 'help' };
 const CALL_TEXT = { go: ['Z', 'Go!'], come: ['X', 'To me!'], wait: ['C', 'Wait!'], help: ['G', 'Help!'] };
 // What you shout for each (the chat log has it under your name).
+// (What each does, said on the button.)
+const CALL_TIP = { go: 'Send the party at what you are fighting', come: 'Call the party back to you', wait: 'Have the party hold where they stand', help: 'Have the party come to your aid' };
 const CALL_SAY = { go: 'Go! Take it down!', come: 'To me! Fall back to me!', wait: 'Wait here.', help: 'Help me!' };
 // Each class's colour on the bar.
 const TINT = { paladin: '#f3d27a', lancer: '#8fc8ff', archer: '#a4ec7a', rogue: '#ff7d8a', ninja: '#c49bff', dragoon: '#7bebff', boomerang: '#ffbd6a', bard: '#ffa6e0' };
@@ -136,7 +138,7 @@ export class HeroPlayUI {
     this.barEl = mk('heroBar'); this.vitEl = mk('heroVit'); this.chainEl = mk('heroChain'); this.targetEl = mk('heroTarget'); this.markEl = mk('heroMark'); this.callsEl = mk('heroCalls');
     this.vitEl.innerHTML = '<div class="who"></div><div class="bar"><i></i></div>';
     this.targetEl.innerHTML = '<div class="n"></div><div class="bar"><i></i></div>';
-    this.callsEl.innerHTML = CALLS.map((k) => `<span data-c="${k}"><b>${CALL_TEXT[k][0]}</b>${CALL_TEXT[k][1]}</span>`).join('');
+    this.callsEl.innerHTML = CALLS.map((k) => `<span data-c="${k}" title="${CALL_TIP[k]} (${CALL_TEXT[k][0]})"><b>${CALL_TEXT[k][0]}</b>${CALL_TEXT[k][1]}</span>`).join('');
     // (On a phone they're buttons, under the party's frames and over the stick's layer: src/ui/hud.css, PARTY in thumbs.js.
     // A tap is the call, and goes no further, so it never takes up the stick.)
     for (const s of this.callsEl.children) {
@@ -177,21 +179,23 @@ export class HeroPlayUI {
     this.sim.postMessage({ type: 'heroPlay', op: 'held', on });
   }
 
-  // On a phone, the calls sit just under the party's frames, however many there are (and wherever Move Buttons put them).
+  // The calls sit just under the party's frames, however many there are (and wherever Move Buttons put them): on a phone, and
+  // on a desk (under their heading, src/ui/hud.css), where they used to lie along the foot of the screen across your life.
   placeCalls() {
     const f = this.party.frames?.getBoundingClientRect();
     if (!f || !f.height) return;
-    const at = `${Math.round(f.left)},${Math.round(f.bottom)},${innerHeight}`;
+    const chat = document.getElementById('heroChat'), foot = chat ? getComputedStyle(chat).bottom : '';
+    const at = `${Math.round(f.left)},${Math.round(f.bottom)},${innerHeight},${foot}`;
     if (at === this.callsAt) return;
     this.callsAt = at;
     this.callsEl.style.left = `${Math.round(f.left)}px`;
     this.callsEl.style.top = `${Math.round(f.bottom + 6)}px`;
-    // (The chat's lines, under them, grow up only so far as the calls, or the quest tracker under those (src/ui/tracker.js
-    // capChat, by the same rule): the oldest go out of sight at the top.)
-    const chat = document.getElementById('heroChat');
+    // (The chat's lines, under them, grow up only so far as the calls (on a phone, or the quest tracker under those:
+    // src/ui/tracker.js capChat, by the same rule): the oldest go out of sight at the top. On a desk the chat's in the
+    // bottom left corner and the calls are under your frame at the top, and a short screen brings the two together.)
     if (chat) {
-      const c = this.callsEl.getBoundingClientRect(), bottom = innerHeight - (parseFloat(getComputedStyle(chat).bottom) || 0);
-      const t = document.getElementById('qTrack')?.getBoundingClientRect(), over = t?.height && t.top >= c.top ? t.bottom + 2 : 0;
+      const c = this.callsEl.getBoundingClientRect(), bottom = innerHeight - (parseFloat(foot) || 0);
+      const t = this.input.touch ? document.getElementById('qTrack')?.getBoundingClientRect() : null, over = t?.height && t.top >= c.top ? t.bottom + 2 : 0;
       chat.style.maxHeight = `${Math.max(40, Math.round(bottom - Math.max(c.bottom, over) - 4))}px`;
     }
   }
@@ -274,7 +278,8 @@ export class HeroPlayUI {
     if (!snap) return;
     const o = H.PLAY, who = (snap[o] | 0) - 1;
     document.body.classList.toggle('has-party', this.party.members.length > 0);
-    if (this.input.touch && this.party.members.length) this.placeCalls();
+    if (this.party.members.length) this.placeCalls();
+    else if (this.callsAt && !this.input.touch) { this.callsAt = null; const chat = document.getElementById('heroChat'); if (chat) chat.style.maxHeight = ''; }
     // Auto-play on or off, told as it changes.
     const auto = !!this.autoplay?.on;
     if (auto !== this.autoSent && who >= 0) { this.autoSent = auto; this.sim.postMessage({ type: 'heroPlay', op: 'auto', on: auto }); }
