@@ -618,8 +618,11 @@ sixty spells), so it needs nothing downloaded; painted pieces go over the drawn 
   right, across the tracked quests). On a narrower screen these two stand over the bar's line too, and the chat's lines go
   out of sight at the top before they'd reach the orders.
 
+When a boss fight's calls drop the red bar along the top (`src/ui/ticker.js`), your frame and party come down out of its
+way with the map, the skull and the lens, as the clock always did (`MAKE_ROOM`).
+
 Seen headless at 1280 × 720, 1720 × 680, 1920 × 1080, 2560 × 1080 and 3440 × 1360, with a party, auto-play and the
-diagnostics up; not looked at by the owner yet.
+diagnostics up, and a phone's 844 × 390 to see it's as it was; not looked at by the owner yet.
 
 **On a phone** (`body.touch`: `src/input.js` decides) the screen is laid out for two thumbs, and everything scales with
 the screen's height, so a small phone and a tablet get the same picture:
