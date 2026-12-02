@@ -5,6 +5,16 @@ socket only. Nothing else is attached, so the numbers are a player's browser's. 
 
     PHONE=pixel node tools/memory/raw.mjs steps.json
 
+On Linux with no GPU (a cloud container) it runs too, headless on the software GPU, with Chrome at `/usr/bin/google-chrome`
+(or `CHROME`). The process sizes are then each process's resident size from `ps`, not Windows' private bytes, so compare a
+Linux run only with another Linux run:
+
+    PHONE=iphone Q="&soft=1" FLAGS="--headless=new --no-sandbox --enable-unsafe-swiftshader --use-vulkan=swiftshader --enable-features=Vulkan --use-angle=vulkan" node tools/memory/raw.mjs steps.json
+
+All three Vulkan flags are needed. Without them a headless Chrome there loses its WebGPU device ("Device was destroyed",
+reason `destroyed`) two frames after any page first shows a WebGPU canvas, a bare test page as much as the game: that is
+that Chrome's compositor, not the game, and the game then shows "The graphics reset" and reloads.
+
 `steps.json` is a list of steps, each one object: `{"wait": ms}`, `{"eval": "page code"}`, `{"log": "page code that
 returns"}`, `{"shot": "name"}`, `{"mem": "label"}` (the page's and the GPU's processes, and what's been asked of the GPU),
 `{"threads": "label"}` (each thread's heap and buffers; needs `ATTACH=1`), `{"gc": 1}`, `{"dump": "label"}` (Chrome's own
