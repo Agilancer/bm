@@ -99,6 +99,8 @@ function orderFor(kind) {
   return seenOrder?.key === key ? now : seenOrder?.last ?? null;
 }
 
+// Whether the ground five metres on that way is still about where it stands: nothing rolled off a cliff.
+const flat = (wx, wz) => { const l = Math.hypot(wx, wz) || 1; for (const r of [2.5, 5]) if (sim.world.height(p.x + wx / l * r, p.z + wz / l * r) < p.y - 1.5) return false; return true; };
 function play(kind, lairKey, home) {
   const react = kind === 'slow' ? 0.5 : 0.12, still = kind === 'still';
   const live = T.slots().filter((k) => k instanceof TripoMonster && !k.dead && !k.buried && k.aggro && Math.hypot(k.x - p.x, k.z - p.z) < 34);
@@ -149,12 +151,12 @@ function play(kind, lairKey, home) {
     // A blow being wound up by something in reach of it: a roll back out of it, when there's breath for one; else a step.
     if (!told?.still && !run) {
       const sw = live.find((k) => k.state === 3 && !k.used && k.t > react * 0.8 && Math.hypot(k.x - p.x, k.z - p.z) < (k.opts.reach || 2) + 1.2);
-      if (sw) { wx = p.x - sw.x; wz = p.z - sw.z; if (!(p.dodgeCd > 0) && p.stamina > 30) { inp[INPUT.DODGE]++; dodges++; } }
+      if (sw) { wx = p.x - sw.x; wz = p.z - sw.z; if (!(p.dodgeCd > 0) && p.stamina > 30 && flat(wx, wz)) { inp[INPUT.DODGE]++; dodges++; } }
     }
     // A mark about to land with the player still in it: a roll, the way it's going.
     if (!told?.still && kind !== 'slow' && Math.hypot(wx, wz) > 0.1) {
       const late = P.marks.find((m) => !m.jump && !m.soak && m.dmg > 0 && !m.landed && m.fuse - m.t < 0.22 && m.fuse - m.t > 0.05 && edge(m, p.x, p.z) < 0.2);
-      if (late && !(p.dodgeCd > 0) && p.stamina > 20) { inp[INPUT.DODGE]++; dodges++; }
+      if (late && !(p.dodgeCd > 0) && p.stamina > 20 && flat(wx, wz)) { inp[INPUT.DODGE]++; dodges++; }
     }
   }
   // Walking and getting nowhere (a fence, a wall, a rock between): round it, one way and then the other.
@@ -213,7 +215,7 @@ async function fight(Sp, kind) {
       return false; };
     let found = false;
     for (const R0 of [46, 34, 24, 16, 11]) { for (let i = 0; i < 16 && !found; i++) { const q = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.39; if (walks(q, R0)) { a = q; R = R0; found = true; } } if (found) break; }
-    if (process.env.POS) console.log(`   in from ${R} m, ${found ? 'by a clear way' : 'NO WAY FOUND'}`); }
+  }
   p.x = base.x + Math.sin(a) * R; p.z = base.z + Math.cos(a) * R; p.y = sim.world.height(p.x, p.z); p.vx = p.vz = 0; p.yaw = a + Math.PI;
   for (let i = 0; i < 5; i++) tick();
   p.hp = p.maxHp; sim.casting.mana = sim.casting.maxMana; p.stamina = 100;
@@ -255,7 +257,6 @@ async function fight(Sp, kind) {
       if (now < lastHp - 0.5) { idle = 0; if (shotAt < 0) shotAt = t - began; } else { idle += DT; worstIdle = Math.max(worstIdle, idle); }
       lastHp = now;
     }
-    if (process.env.POS && (sim.tick % 300) === 0) console.log(`   pos ${p.x.toFixed(1)},${p.z.toFixed(1)} y ${p.y.toFixed(1)} v ${Math.hypot(p.vx,p.vz).toFixed(1)} in ${inp[INPUT.MOVE_X].toFixed(2)},${inp[INPUT.MOVE_Z].toFixed(2)} yaw ${p.yaw.toFixed(2)}/${inp[INPUT.YAW].toFixed(2)} inside ${sim.world.inside(p.x,p.z,0.5)} gs ${sim.gameState} began ${began} lair ${base.x},${base.z}`);
     if (process.env.TRACE && (sim.tick % 600) === 0) console.log(`  t ${t.toFixed(0)} p ${(p.hp / p.maxHp * 100).toFixed(0)}% mana ${sim.casting.mana.toFixed(0)} | ${bodies().map((m) => `${m.dead ? 'x' : (m.hp / m.maxHp * 100).toFixed(0)}${m.openT > 0 ? '*' : ''}${m.buried ? 'u' : ''}@${Math.hypot(m.x - p.x, m.z - p.z).toFixed(0)}`).join(' ')} | marks ${P.marks.length}`);
     if (p.dead) { end = 'died'; if (process.env.TRACE) console.log(`  last blows (of ${p.maxHp.toFixed(0)}): ${blows.join(', ')}`); break; }
     if (down) { end = 'won'; break; }

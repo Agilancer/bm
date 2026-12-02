@@ -199,10 +199,9 @@ export const FIGHTS = {
   // Not knowing: three quick children to kill first and then one that stands waiting. They're level 1.
   lantern_child: {
     life: [1, 4],
-    bite: 0.45,
     begin(T, F) {
       const b = F.bearer = F.own[0], p = T.p;
-      for (const m of F.own) { m.baseSpeed = m.opts.speed; if (m !== b) m.opts.speed = m.baseSpeed * 1.1; }
+      for (const m of F.own) { m.baseSpeed = m.opts.speed; if (m !== b) m.opts.speed = m.baseSpeed * 1.2; }
       b.opts.speed = 3.6; b.opts.damage *= 0.5; b.maxHp *= 0.6; b.hp = b.maxHp;
       F.light = T.mark(F, { ride: b, r: 1.5, fuse: 0, life: 1e6, dmg: 0, elem: FIRE, soak: true, quiet: true, tag: 'sp_light' });
       // (Away from you inside seven metres, never out of its own glade; and nowhere at all once it's the last.)
@@ -232,7 +231,6 @@ export const FIGHTS = {
   // with time to walk out of it.
   powder_cache: {
     life: [1, 3],
-    bite: 0.7,
     begin(T, F) {
       const p = T.p, s = F.thrower = F.own[0];
       F.cache = { x: F.lair.x, z: F.lair.z, live: true };
@@ -279,9 +277,10 @@ export const FIGHTS = {
   // 3. The Little Choir (dark_children_s). They sing in turn: a ring out to fifteen metres, too wide to run out of, with one
   // still place, at the singer's feet. Run in, and it's sung itself hoarse beside you. With one of them down, the singer
   // walks as it sings.
-  // Not knowing: the ring is drawn on the ground with its hole in it; what a song costs is half a life.
+  // Not knowing: the ring is drawn on the ground with its hole in it; what a song costs is two fifths of a life.
   little_choir: {
-    life: [1, 11],
+    life: [1, 9],
+    bite: 0.6,
     begin(T, F) { F.next = 5; F.turn = 0; },
     step(T, F, dt) {
       // (A singer killed mid-song takes its ring with it.)
@@ -291,11 +290,11 @@ export const FIGHTS = {
       if (!live.length) return;
       const s = live[F.turn++ % live.length], p = T.p;
       if (T.busy(s) || gap(s, p) > 11) { F.next = 0.4; return; }
-      const walks = live.length < F.own.length, fuse = 2.4;
+      const walks = live.length < F.own.length, fuse = 3;
       T.call(F, walks ? 'walks' : 'sings', walks ? 20 : 8);
       T.sim.event(EV.ROAR, s.x, s.y + 1, s.z, 0.8);
       s.state = STATE.MOVE; s.act = null;
-      F.song = T.mark(F, { shape: 'ring', x: s.x, z: s.z, ride: walks ? s : null, r: 15, r0: 2.8, fuse, dmg: K(s, 13), knock: 2, elem: SPIRIT, from: s, tag: 'sp_choir',
+      F.song = T.mark(F, { shape: 'ring', x: s.x, z: s.z, ride: walks ? s : null, r: 15, r0: 2.8, fuse, dmg: K(s, 30), knock: 2, elem: SPIRIT, from: s, tag: 'sp_choir',
         then: (q, P, inside, struck) => { F.song = null; F.next = rnd(7, 9); if (struck.includes(p)) T.call(F, 'sings', 1e9, true); if (!s.dead) { T.open(F, s, 3.2, 1.7); T.stun(s, 2); T.call(F, 'hoarse', 20); } } });
       F.singer = s;
       if (walks) T.walk(s, () => [p.x, p.z], 1.4, () => F.song && !F.song.landed, { away: true, leash: 18, home: [F.lair.x, F.lair.z] });
@@ -439,16 +438,16 @@ export const FIGHTS = {
   },
 
   // 7. The Keeper of the Cairns (cairn_keepers). Every dozen seconds, with you inside fourteen metres, he stops to chant:
-  // a ring fills at his feet over four seconds. Three blows on him before it's full (each throws a light, and the count's
+  // a ring fills at his feet over five seconds. Three blows on him before it's full (each throws a light, and the count's
   // called), or a stun or a freeze, and the word breaks: stunned and open four seconds. If it fills, two more of the dead
   // come up out of the cairns and he mends.
   // Not knowing: more children to kill each time, four at most at once, and three raisings in all.
   cairn_keeper: {
     life: [8, 4],
-    bite: 1.3,
+    bite: 1.4,
     begin(T, F) {
       const m = F.boss;
-      m.onSpell = (sim, dealt, elem, fx, fz, x, z) => { const c = F.chant; if (!c || dealt < m.maxHp * 0.004 || sim.time - c.last < 0.2 || Math.hypot(x - m.x, z - m.z) > 2.6 + (m.opts.radius || 0.5)) return; c.last = sim.time; c.hits++; T.spark(m); if (c.hits === 1) T.call(F, 'twice', 0); else if (c.hits === 2) T.call(F, 'once', 0); };
+      m.onSpell = (sim, dealt, elem, fx, fz, x, z) => { const c = F.chant; if (!c || dealt < m.maxHp * 0.004 || sim.time - c.last < 0.2 || Math.hypot(x - m.x, z - m.z) > 3.4 + (m.opts.radius || 0.5)) return; c.last = sim.time; c.hits++; T.spark(m); if (c.hits === 1) T.call(F, 'twice', 0); else if (c.hits === 2) T.call(F, 'once', 0); };
       F.next = 6; F.raised = 0;
     },
     step(T, F, dt) {
@@ -473,7 +472,7 @@ export const FIGHTS = {
       }
       if (!m.aggro || T.isOpen(m) || (F.next -= dt) > 0) return;
       if (T.busy(m) || gap(m, T.p) > 14) { F.next = 0.4; return; }
-      const secs = 4;
+      const secs = 5;
       if (!T.act(m, { clip: 'roar', secs, at: 1e9 })) { F.next = 0.3; return; }
       F.chant = { t: 0, secs, hits: 0, last: -9, mark: T.mark(F, { ride: m, r: 2.3, fuse: secs, dmg: 0, elem: BONE, soak: true, quiet: true, tag: 'sp_chant' }) };
       T.call(F, 'chants', 0);
@@ -597,7 +596,7 @@ export const FIGHTS = {
   // comes up the shore herself, where she takes three fifths of a blow.
   drowned_bride: {
     life: [7, 3.5],
-    bite: 1.5,
+    bite: 1.2,
     REACH: 15,
     wet(x, z) { return Math.hypot(x - SALLOW.x, z - SALLOW.z) < SALLOW.r; },
     // A place `inn` metres in from the shore (out of it, under nothing), toward (x, z) from the lake's middle.
@@ -986,7 +985,9 @@ export const FIGHTS = {
     },
   },
 
-  // 17. The Sitters (crown_sitters). Three alike, and two of them aren't there. They sit in a row before you and sway,
+  // 17. The Three Who Sway (gallows_demons; called `sitters` here, for the three on the Crown's shelf it was first made
+  // for: that shelf has a twenty-metre drop off its east side, and every scripted player who moved in the fight went
+  // over it, so it's in the Gallowswood now, on flat ground). Three alike, and two of them aren't there. They sit in a row across their own ground, facing you, and sway,
   // side to side, together: all but the real one, which sways the other way. Strike it and it bleeds, and is open three
   // seconds for having been found. Strike a shade and it answers with two lights that come after you, and is gone ten
   // seconds. They sit seven seconds, or until one's struck (unstruck, each sends a light after you), and then the real one comes for you; at two thirds and a third of the real
@@ -1021,7 +1022,9 @@ export const FIGHTS = {
       const p = T.p, live = F.own.filter((m) => !m.dead).sort(() => Math.random() - 0.5), n = live.length;
       const sit = F.sit = F.seat = { t: 0, at: new Map() };
       live.forEach((m, i) => {
-        const a = p.yaw + (i - (n - 1) / 2) * 0.75, [x, z] = T.spot(p.x, p.z, 9, a);
+        // (In a row across their own ground, facing you.)
+        const face = Math.atan2(p.x - F.lair.x, p.z - F.lair.z), u = (i - (n - 1) / 2) * 5.6;
+        const [x, z] = T.spot(F.lair.x + Math.cos(face) * u, F.lair.z - Math.sin(face) * u, 0, 0);
         T.sim.casting.burst(FX.PUFF, ELEM.VOID, m.x, m.y + 1.4, m.z, 0.6, 2.6, 0.7, { alpha: 0.9 });
         m.gone = 0; m.buried = false; m.state = STATE.MOVE; m.act = null;
         T.place(m, x, z); m.aggro = true;
@@ -1067,8 +1070,8 @@ export const FIGHTS = {
   // Three spells wasted on a warded one and she turns them back: two lights that come after you. The last has no ward.
   // Not knowing: a third of your blows tell, on whoever you happen to be at, and the rest come back at you.
   maiden_coven: {
-    life: [1, 4],
-    bite: 0.4,
+    life: [1, 3],
+    bite: 0.45,
     begin(T, F) {
       F.bare = null; F.n = F.own.length;
       FIGHTS.maiden_coven.pass(T, F, F.own[0]);
@@ -1259,7 +1262,8 @@ export class SetPieces {
       m.setPiece = F; m.rest = 1;
       const x = m === F.boss && own.some((q) => q.boss) ? chief : rest;
       m.maxHp *= x; m.hp = m.maxHp;
-      if (F.spec.bite) m.opts.damage *= F.spec.bite;
+      // (What it throws as well as its blows: a necromancer's bolt bites by opts.bite, src/sim/tripo.js loose.)
+      if (F.spec.bite) { m.opts.damage *= F.spec.bite; m.opts.bite = (m.opts.bite || 1) * F.spec.bite; }
     }
     this.fights.set(lair, F);
     F.spec.begin?.(this.T, F);

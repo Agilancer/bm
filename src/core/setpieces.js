@@ -78,7 +78,7 @@ export const SETPIECES = [
     rule: 'Her brood guards and feeds her inside her ring. Lead them out of it before you kill them.',
     tell: 'Whatever of her brood dies inside her ring, she eats. Lead them out of the ring, then kill them.',
     calls: { feeds: 'It died in her ring. She eats it, and mends.', starved: 'It died out of her reach. She reels, cheated: strike her!', births: 'She drops more of them.', guarded: 'Her brood is about her: your spells barely reach her.' } },
-  { key: 'sitters', lair: 'crown_sitters', name: 'The Sitters', verb: 'odd',
+  { key: 'sitters', lair: 'gallows_demons', name: 'The Three Who Sway', verb: 'odd',
     rule: 'Two of the three are not there. They sway together: strike the one that sways the other way.',
     tell: 'Three sway before you, and two are not there. Strike the one that sways the other way from the rest.',
     calls: { shade: 'That one was never there. It answers with fire.', real: 'That one bleeds. Strike it!', shuffle: 'They sit again, somewhere else. Find the one out of step.' } },
@@ -142,7 +142,8 @@ export const SET_LAIRS = {
   rust_bat: { boss: ['sp_blindbat'], n: 2, tricks: false },
   moor_golem: { boss: ['sp_moorwalker'], n: 2, tricks: false },
   fungal_brood: { boss: ['sp_fungalmother'], n: 4, tricks: false },
-  crown_sitters: { n: 3, tricks: false },
+  // (Three, where two stood: the fight wants two that aren't there and one that is.)
+  gallows_demons: { n: 3, tricks: false },
   maiden_coven: { n: 3, tricks: false },
   waste_lancers: { n: 3, tricks: false },
   fen_worm: { boss: ['sp_gulper'], n: 0, tricks: false },

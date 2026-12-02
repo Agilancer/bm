@@ -38,7 +38,7 @@ scripted player has perfect aim, never panics, and reads the fight's mind; `slow
    times their kind's life or there's no fight to have a rule in (`life` on each fight).
 2. **Two critics, reading the designs cold** (an encounter designer, and a playtester speaking for a new player, a phone
    and the fifth time through). Between them:
-   - *Three to rebuild.* The Sitters (the rule was "watch which one creeps", and the three stood all round you, so the
+   - *Three to rebuild.* The Sitters, now the Three Who Sway (the rule was "watch which one creeps", and the three stood all round you, so the
      camera defeated the rule): now they sit in a row before you and sway, and the real one sways the other way. The
      Drowned Bride (the rule was "stand back and wait", with hurt ones running home to mend): now she reaches, and being
      out of her reach hauls her ashore. The Lancers' Line (they turned faster than you can walk round them, so the
@@ -55,11 +55,69 @@ scripted player has perfect aim, never panics, and reads the fight's mind; `slow
 3. **Splash.** The scripted player who knew the Toll-Taker's rule was still paid back: its bolts burst on his company
    beside him and caught him in the edge. The same set off the Sitters' shades and the Coven's wards. A blow now counts
    against you only if it landed on the body itself (`onSpell` is told where).
-4. **Tuned by the judge** (below).
+4. **Eleven rounds against the judge** (below): what it found is at the end of the next part.
 
 ## Where each stands
 
-(Filled in from the last run of `tools/setpieces/judge.mjs`: see the end of this file.)
+Two runs of each fight for each of the four players, at the lair's level, in decent gear (the last round: eleven were
+run in all). Time is the median; "took" is the share of a life lost.
+
+| Level | Fight | Knows the rule | Doesn't | Slow wins | Still wins | The judge |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | The Lantern-Child | 21 s, took 0%, won 2/2 | 26 s, took 0%, won 2/2 | 2/2 | 0/2 | short of: worth, tension, rhythm |
+| 2 | The Powder Cache | 28 s, took 0%, won 2/2 | 24 s, took 0%, won 2/2 | 2/2 | 2/2 | short of: worth |
+| 4 | The Little Choir | 31 s, took 0%, won 2/2 | 33 s, took 44%, won 2/2 | 2/2 | 2/2 | good |
+| 5 | The Miller's Company | 42 s, took 0%, won 2/2 | 48 s, took 43%, won 1/2 | 2/2 | 0/2 | short of: tension |
+| 6 | Greymuzzle | 61 s, took 0%, won 2/2 | 55 s, took 0%, won 2/2 | 1/2 | 0/2 | short of: humane, worth, tension |
+| 6 | The Keeper of the Cairns | 54 s, took 37%, won 2/2 | 65 s, took 31%, won 2/2 | 2/2 | 1/2 | good |
+| 6 | The Ring of Horns | 61 s, took 0%, won 2/2 | 50 s, took 0%, won 2/2 | 2/2 | 0/2 | short of: worth, tension |
+| 8 | Cindermaw | 45 s, took 0%, won 2/2 | 52 s, took 0%, won 2/2 | 2/2 | 0/2 | short of: worth, tension |
+| 9 | The Drowned Bride | 56 s, took 0%, won 2/2 | 77 s, took 9%, won 2/2 | 2/2 | 2/2 | good |
+| 9 | The Stragglers' Fever | 38 s, took 4%, won 2/2 | 69 s, took 100%, won 2/2 | 2/2 | 0/2 | short of: tension |
+| 9 | The Wayhouse Dead | 48 s, took 39%, won 2/2 | 52 s, took 39%, won 2/2 | 2/2 | 2/2 | short of: worth, rhythm |
+| 10 | The Two Who Share a Grave | 50 s, took 46%, won 2/2 | 63 s, took 100%, won 0/2 | 2/2 | 1/2 | short of: rhythm |
+| 11 | The Blind Bat | 52 s, took 29%, won 2/2 | 58 s, took 12%, won 2/2 | 2/2 | 1/2 | short of: worth |
+| 11 | The Toll-Taker | 48 s, took 0%, won 2/2 | 50 s, took 0%, won 2/2 | 2/2 | 0/2 | short of: worth |
+| 12 | The Moor-Walker | 61 s, took 0%, won 2/2 | 75 s, took 0%, won 2/2 | 2/2 | 0/2 | short of: tension |
+| 13 | The Fungal Mother | 96 s, took 3%, won 2/2 | 79 s, took 14%, won 2/2 | 2/2 | 0/2 | short of: worth, tension |
+| 13 | The Three Who Sway | 50 s, took 0%, won 2/2 | 58 s, took 0%, won 2/2 | 2/2 | 2/2 | short of: worth, tension |
+| 14 | The Maiden Coven | 32 s, took 50%, won 2/2 | 50 s, took 100%, won 0/2 | 2/2 | 0/2 | good |
+| 15 | The Lancers' Line | 86 s, took 17%, won 2/2 | 129 s, took 17%, won 2/2 | 2/2 | 0/2 | good |
+| 16 | Old Gulper | 72 s, took 3%, won 2/2 | 72 s, took 5%, won 2/2 | 2/2 | 0/2 | short of: worth |
+
+**5 good, 15 short of something, none broken** (unfair, toothless or able to lock). Read with these in mind:
+
+- **Two runs each is a small sample.** A fight that went 2 for 2 may be 7 in 10.
+- **`worth` fails for eleven, and for most of them that's the test player, not the fight.** Naive and knows both step out
+  of every mark perfectly and roll with perfect timing, so a rule that's read off the ground (Greymuzzle's pounce, the
+  Moor-Walker's ring, Cindermaw's cone, the Bat's dive) costs the naive one nothing. `slow` is the nearer thing to a
+  person, and it pays where they don't: 100% of a life or more at Greymuzzle, 69% at the Ring of Horns, 14 to 40% at
+  Cindermaw. Where `worth` passes, the rule isn't on the ground at all: the Fever (4% against 100%), the Coven and the
+  shared grave (naive lost both, both times), the Lancers (86 s against 129 s), the Bride, the Keeper, the Choir.
+- **`tension` fails for eight for the same reason:** the one who knows takes nothing, because it never errs.
+- **Three where knowing looked no better and may truly not be:** the Fungal Mother (the one who knows took 96 s, the one
+  who didn't 79: leading her brood out of an eleven-metre ring costs more time than her mending does), the Wayhouse Dead
+  (finishing the fallen saved four seconds) and the Toll-Taker (a third of a life is the whole price of not knowing).
+  These three are the first to look at with a hand on the controls.
+- **Still wins at the Bride, the Wayhouse, the Powder Cache and the Three Who Sway**, each time ending under two fifths
+  of a life: the judge passes that as teeth, narrowly.
+
+What the last rounds found that no critic could have, by playing:
+
+- **The woods' own dead.** Every fight near Bellmourn was killing the test player in some runs and not others. It wasn't
+  the fight: `stepWoods` was raising its packs and their necromancers in the middle of it. The woods now hold their packs
+  and graves back within eighty metres of a set piece that stands (`SetPieces.near`).
+- **Greymuzzle and the goats stood and bit.** A wolf as quick as you are, on you for a minute, is a slog with a rule
+  somewhere in it. Now neither bites at all: they go round you and charge, and the fight is the charge.
+- **The Three Who Sway were on a cliff.** They were made for the three that sit on the Crown's north shelf, which has
+  a twenty-metre drop off one side; every player who moved in the fight went over it. They're in the Gallowswood now
+  (`gallows_demons`), on flat ground, and the Crown's three are a plain lair again.
+- **The Keeper's chant couldn't be broken** once blows had to land on him himself: three in four seconds through his
+  dead. Five seconds, and a blow that bursts within three metres of him counts.
+- **The test player was the bug four times** (walked into a fence at the mill, up a bank at the Cairnfield, off the
+  Crown, and counted a fall as a blow). `BIG=all` on `play.mjs` prints every hit and where in the code it came from; it
+  was what found the woods' dead.
+
 
 ## What to look at, the first time someone plays one
 

@@ -482,7 +482,7 @@ the land moved for them: each stands at a lair that was there, with the same que
 | 11 | `rust_bat` | The Blind Bat | Stand still and cast nothing as its shriek goes over you |
 | 12 | `moor_golem` | The Moor-Walker | Jump the ring its stamp sends out |
 | 13 | `fungal_brood` | The Fungal Mother | Lead her brood out of her ring before you kill them |
-| 14 | `crown_sitters` | The Sitters | Three sway together, two aren't there: strike the one out of step |
+| 13 | `gallows_demons` | The Three Who Sway | Three sway together, two aren't there: strike the one out of step |
 | 14 | `maiden_coven` | The Maiden Coven | One ward between three: strike the one with the gold ring, and follow it |
 | 15 | `waste_lancers` | The Lancers' Line | Walk round behind a lancer: his shield only faces front |
 | 16 | `fen_worm` | Old Gulper | When it dives, throw a spell at the ground away from you: it comes up there |
@@ -521,11 +521,15 @@ page, four ways: a wizard who **knows** the rule (does what `order` says), one w
 one who's **slow** (knows, but sees everything half a second late, as a person does) and one who stands **still**. All
 keep out of what's marked except the last. `node tools/setpieces/judge.mjs` reads its numbers and holds each fight to
 nine things a fight that's any good has: *fair* (knowing wins), *humane* (so does slow), *teeth* (still dies), *worth*
-(naive pays for it in time, blood or losses), *no lock* (everyone finishes), *length* (35 to 120 s), *tension* (life
+(naive pays for it in time, blood or losses), *no lock* (everyone finishes), *length* (30 to 120 s), *tension* (life
 goes under 85% and not under 15%), *rhythm* (the rule comes round four to fourteen times a minute, never twelve seconds
 without hurting something) and *payoff* (open a tenth to a half of the fight). The first three failing means broken;
 the rest mean dull. Two critics read the designs cold before any of that, and their notes rebuilt three fights and
-changed something in every one of the other seventeen (the end of `docs/SET-PIECES.md`).
+changed something in every one of the other seventeen. After eleven rounds: 5 pass all nine, 15 fall short of one to
+three, none is broken. Most of the shortfall is `worth` and `tension`, which a test player with perfect reflexes can't
+help passing wherever the rule is drawn on the ground (`docs/SET-PIECES.md` has each fight's numbers, and the three to
+doubt first). The woods' own dead hold off from a set piece while it stands (`stepWoods` in `src/sim/undead.js`): they
+were killing whoever fought Greymuzzle.
 
 **Checked:** `node --test tests/setpieces.test.mjs` (each whole, at its lair, words short enough, no two alike, enough
 bodies for every quest that counts kills there, Velscour's own only in his country), the two tools above, and
