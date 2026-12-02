@@ -1811,6 +1811,15 @@ export class Brain {
   delve(snap, m, foes) {
     const t = tactics(this, m, foes);
     if (t.why === 'Out of the circle!' || t.wipe) this.o.log?.cast?.('dodge');
+    // (A set piece's order with nowhere to be: whom to strike, or nobody, and which way to look. src/sim/setpieces.js.)
+    if (!t.to && t.set) {
+      const T = t.target;
+      if (t.face !== undefined && !T) { this.halt(); this.face = t.face; this.say(t.why); return true; }
+      if (t.hold && !T) { this.halt(); this.face = null; this.say(t.why); return true; }
+      // (Whom it says, where auto-play would have stood anyway: combat() fights, on that one.)
+      this.setTarget = T ? T.id : null;
+      return false;
+    }
     if (!t.to) return false;
     // (Told not to take a step: stood where it is, hands down, till the fight says otherwise.)
     if (t.still) { this.halt(); this.face = t.target ? Math.atan2(t.target.x - m.x, t.target.z - m.z) : null; this.say(t.why); return true; }
@@ -1829,7 +1838,7 @@ export class Brain {
       const near = live.reduce((a, b) => (a.d < b.d ? a : b), T);
       this.shoot(snap, m, { ...this.scene(m, live.length ? live : [T], T, near, live.filter((f) => f.d < 5.5).length, aimed, this.party(snap).filter((h) => !h.dead)), fresh: false, bladesUp: true });
     } else {
-      this.face = null;
+      this.face = t.face ?? null;
       if (d > 0.5) this.steer(t.to[0] - m.x, t.to[1] - m.z, t.run && d > 2); else this.halt();
     }
     this.say(t.why);
@@ -1879,6 +1888,8 @@ export class Brain {
     // (A fight begun: the first throw of it is its opener.)
     if (this.t - (this.foughtT ?? -99) > 3) this.fightSince = this.t;
     this.foughtT = this.t;
+    // (A set piece has said which of them to strike: that one's its mark. delve(), src/sim/setpieces.js order.)
+    if (this.setTarget != null) { const q = live.find((f) => f.id === this.setTarget); if (q) this.target = q; this.setTarget = null; }
     // What it has a clean line to, of all of them (the answer's a moment behind: sees(), clean()).
     this.watch(m, live);
     const near = live.reduce((a, b) => (a.d < b.d ? a : b)), dn = near.d;

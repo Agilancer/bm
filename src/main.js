@@ -475,7 +475,7 @@ async function boot(plan, poolSize) {
       else if (m.type === 'heroState') { const c = calls.get(m.id); calls.delete(m.id); c?.resolve(m.heroes); }
       else if (m.type === 'warrens') { game?.party?.onWarrens(m); renderer?.setScenery?.(m.flipped); }
       // (What monsters have marked on the ground and thrown, near you: src/sim/perils.js. Auto-play steps out of it.)
-      else if (m.type === 'perils') { if (game) game.perils = { marks: m.marks, shots: m.shots, at: performance.now() }; }
+      else if (m.type === 'perils') { if (game) game.perils = { marks: m.marks, shots: m.shots, order: m.order || null, at: performance.now() }; }
       else if (m.type === 'hall') game?.hallUI?.onHall(m);
       else if (m.type === 'hallSummoned') game?.hallUI?.onSummoned(m);
       else if (m.type === 'restart') { input.yaw = m.yaw ?? Math.PI; input.pitch = 0; hud.reset(); renderer.clearBlood(); game?.drops.clear(); }

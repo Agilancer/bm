@@ -6,6 +6,7 @@ import { SITES } from '../core/lands.js';
 import { inDungeon } from '../core/dungeon.js';
 import { BOSS, BOSS_MOVES, BOSS_MOVE_KEYS, FACTIONS, FACTION_KEYS, MEETINGS, RAID_TOWNS, TEARS_KINDS, TEAR, WILD, WILD_VARIANTS, WORLD_BOSSES } from '../core/wilds.js';
 import { FIND_KINDS, FINDS, OUTPOSTS } from '../core/wilds-data.js';
+import { SETPIECES, setCalls } from '../core/setpieces.js';
 
 const SIDES = { goblin: 'goblins', kobold: 'kobolds', dead: 'the dead', brood: 'spiders', herd: 'goat men', pack: 'wolfkin', flock: 'harpies', wyrm: 'drakes',
   night: 'the things of the night', plague: 'the plague', cult: 'a cult', velscour: "Velscour's knights" };
@@ -73,8 +74,8 @@ export class WildsUI {
     setInterval(() => this.tick(), 250);
   }
 
-  save() { return { found: [...this.found], taken: [...this.taken], counts: this.counts, bounty: this.bounty }; }
-  load(d) { this.found = new Set(d?.found || []); this.taken = new Set(d?.taken || []); this.counts = { tears: 0, cleared: 0, meetings: 0, raids: 0, bounties: 0, ...(d?.counts || {}) }; this.bounty = OUTPOSTS.some((o) => o.key === d?.bounty?.key) ? d.bounty : null; this.show(null); }
+  save() { return { found: [...this.found], taken: [...this.taken], counts: this.counts, bounty: this.bounty, sets: [...(this.sets || [])] }; }
+  load(d) { this.sets = new Set((d?.sets || []).filter((k) => SETPIECES.some((S) => S.key === k))); this.found = new Set(d?.found || []); this.taken = new Set(d?.taken || []); this.counts = { tears: 0, cleared: 0, meetings: 0, raids: 0, bounties: 0, ...(d?.counts || {}) }; this.bounty = OUTPOSTS.some((o) => o.key === d?.bounty?.key) ? d.bounty : null; this.show(null); }
 
   say(title, sub = '', secs = 4.5) {
     const b = this.banner;
@@ -325,6 +326,25 @@ export class WildsUI {
         break;
       }
       case WILD.BOSS_CALL: { const key = BOSS_MOVE_KEYS[b | 0]; if (key && BOSS_MOVES[key]) o.call?.(BOSS_MOVES[key].call); break; }
+      // The set pieces (src/core/setpieces.js): its name and what's odd about it as you come on it; each call as the fight
+      // makes it; and its fall, paid once in full and after that as any lair's chief is.
+      case WILD.SET_NEAR: { const S = SETPIECES[a | 0]; if (S) { this.setOn = S.key; this.say(S.name.toUpperCase(), S.tell, 7); } break; }
+      case WILD.SET_CALL: { const S = SETPIECES[a | 0], line = S && S.calls[setCalls(S)[b | 0]]; if (line) o.call?.(line); break; }
+      case WILD.SET_DOWN: {
+        const S = SETPIECES[a | 0], lvl = e | 0, yours = (f | 0) === 1;
+        this.setOn = null;
+        if (!S || !yours) break;
+        this.sets = this.sets || new Set();
+        const first = !this.sets.has(S.key), xp = Math.round((first ? 220 : 60) + lvl * (first ? 45 : 12));
+        this.sets.add(S.key);
+        this.counts.sets = this.sets.size;
+        o.stinger?.(first ? 'triumph' : 'found');
+        o.xp(xp);
+        for (const k of first ? [8, 6, 6] : [6]) o.drop(b, c, d, k);
+        this.say(`${S.name.toUpperCase()}: DONE`, first ? `${S.rule} ${xp} experience, and what it kept. (${this.sets.size} of ${SETPIECES.length} of the land's set pieces.)` : `${xp} experience.`, first ? 8 : 4);
+        o.setDown?.(S.key, first);
+        break;
+      }
       case WILD.BOSS_DOWN: {
         const B = WORLD_BOSSES[a | 0], lvl = e | 0, yours = (f | 0) === 1;
         this.bossOn = null; o.bossBar?.(null); o.bossMark?.(null);

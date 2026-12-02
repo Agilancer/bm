@@ -183,7 +183,7 @@ export const MOVES = {
 // ---- the body's part in them ------------------------------------------------------------------------------------------
 
 // Along a line after a wait: the body is carried down it, whatever it was doing (its script: src/sim/tripo.js).
-function dash(m, yaw, far, wait, secs) {
+export function dash(m, yaw, far, wait, secs) {
   if (!m.rig?.clips) return;
   let t = 0;
   const run = m.rig.clips.run ? 'run' : 'walk';

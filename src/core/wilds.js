@@ -414,6 +414,10 @@ export const WILD = {
   BOSS_DOWN: 20,    // (boss, x, y, z, level, 1 with your hand in it / 0 without)
   BOSS_GONE: 21,    // (boss, 0 it went back into the ground unfought / 1 you left it / 2 it beat you all)
   HEROES: 22,       // (how many of the others are in the fight on the road)
+  // The set pieces (src/core/setpieces.js, src/sim/setpieces.js).
+  SET_NEAR: 23,     // (its place in SETPIECES): you've come on it, and it's stood
+  SET_CALL: 24,     // (set piece, the call's place among its calls)
+  SET_DOWN: 25,     // (set piece, x, y, z, level, 1 with your hand in it / 0 without)
 };
 
 // How each kind of outpost's own ground is dressed (src/core/lair-dress.js lairKind), under what's built there.

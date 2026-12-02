@@ -416,11 +416,13 @@ export class Perils {
   post(dt) {
     if ((this.postT -= dt) > 0) return;
     this.postT = 0.1;
-    if (!this.marks.length && !this.shots.length && !this.posted) return;
+    // (And what a set piece's fight wants of you just now, for auto-play: src/sim/setpieces.js order.)
+    const order = this.sim.wilds?.sets?.order(this.sim.player) || null;
+    if (!this.marks.length && !this.shots.length && !this.posted && !order) return;
     const p = this.sim.player;
     const marks = this.marks.filter((m) => Math.hypot(m.x - p.x, m.z - p.z) < reachOf(m) + 30).map(markOut);
     const shots = this.shots.filter((s) => Math.hypot(s.x - p.x, s.z - p.z) < 30).slice(0, 60).map((s) => ({ x: s.x, y: s.y, z: s.z, vx: s.vx, vz: s.vz, r: s.size }));
-    this.posted = marks.length + shots.length;
-    self.postMessage({ type: 'perils', marks, shots });
+    this.posted = marks.length + shots.length + (order ? 1 : 0);
+    self.postMessage({ type: 'perils', marks, shots, order });
   }
 }
