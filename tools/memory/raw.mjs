@@ -30,7 +30,7 @@ const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bm-raw-'));
 const tag = path.basename(profile);
 const MB = (x) => Math.round(x / 1048576);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const chromePath = process.env.CHROME || ['C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find((p) => fs.existsSync(p));
+const chromePath = process.env.CHROME || ['/usr/bin/google-chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe'].find((p) => fs.existsSync(p));
 
 const INIT = fs.readFileSync(path.join(here, 'init.js'), 'utf8');
 
@@ -98,10 +98,14 @@ const ev = async (expr, awaitPromise = true) => {
   return r.result.value;
 };
 const ps = (file) => execSync(`powershell -NoProfile -ExecutionPolicy Bypass -File "${path.join(here, file)}" -tag ${tag}`, { encoding: 'utf8' }).trim();
+// (Not on Windows: each of this Chrome's processes from ps, its resident size standing for both figures.)
+const psLines = () => (process.platform === 'win32' ? ps('procs.ps1')
+  : execSync('ps -eo rss=,args=', { encoding: 'utf8', maxBuffer: 1 << 26 }).split(/\n/).filter((l) => l.includes(tag) && /--type=/.test(l))
+    .map((l) => { const kb = +l.trim().split(/\s+/)[0]; return `${/--type=([\w-]+)/.exec(l)[1]} ${Math.round(kb / 1024)} ${Math.round(kb / 1024)}`; }).join('\n'));
 const processes = () => {
   try {
     const by = {};
-    for (const l of ps('procs.ps1').split(/\n/)) { const [t, ws_, pv] = l.trim().split(' '); if (!by[t] || +pv > by[t][1]) by[t] = [+ws_, +pv]; }
+    for (const l of psLines().split(/\n/)) { const [t, ws_, pv] = l.trim().split(' '); if (!by[t] || +pv > by[t][1]) by[t] = [+ws_, +pv]; }
     return { page: by.renderer?.[1] || 0, gpu: by['gpu-process']?.[1] || 0, text: `page ${by.renderer?.[1]} MB, GPU process ${by['gpu-process']?.[1]} MB` };
   } catch (e) { return { page: 0, gpu: 0, text: String(e.message).slice(0, 100) }; }
 };
