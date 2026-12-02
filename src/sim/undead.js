@@ -1372,6 +1372,7 @@ export function stepGraves(sim) {
   if (sim.time < (sim.graveAt || 0)) return;
   sim.graveAt = sim.time + 0.4;
   const p = sim.player;
+  if (sim.wilds?.sets?.near(p)) return;
   for (const k of sim.knights) {
     const g = k.opts?.grave;
     if (!g || !(k instanceof Zombie) || !k.dormant || k.graveUp || heroBusy(k, sim)) continue;
@@ -1395,6 +1396,9 @@ export function stepWoods(sim) {
   }
   if (p.dead || sim.time < sim.packAt) return;
   sim.packAt = sim.time + 1;
+  // (Nor while one of the land's set pieces stands within eighty metres: its fight has a rule, and a pack out of the
+  // ground in the middle of it is noise over the rule. They were killing whoever fought Greymuzzle. src/sim/setpieces.js.)
+  if (sim.wilds?.sets?.near(p)) return;
   // (On the way down from Lisandra's cave the woods are hers to stage: src/sim/opening.js.)
   if (sim.opening?.onRoad) return;
   const out = Math.hypot(p.x, p.z);

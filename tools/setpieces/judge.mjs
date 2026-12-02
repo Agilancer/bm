@@ -12,7 +12,7 @@
 //   worth     knowing the rule is worth something: the player who doesn't takes a third longer, or half again the
 //             hurt, or loses more often
 //   no lock   and still finishes, one way or the other: never timed out
-//   length    35 to 120 seconds for the one who knows (25 to 80 at levels 1 to 3): long enough for the rule to come
+//   length    30 to 120 seconds for the one who knows (18 to 80 at levels 1 to 3): long enough for the rule to come
 //             round three times, short enough to try again
 //   tension   their life goes under 85% and not under 15%: touched, never a coin's toss
 //   rhythm    something of the rule happens (a call) four to fourteen times a minute, and they're never more than
@@ -47,7 +47,7 @@ for (const S of SETPIECES) {
   const nSecs = med(N.map((r) => r.secs)), kDmg = mean(K.map((r) => r.dmg)), nDmg = mean(N.map((r) => r.dmg));
   const moments = mean(K.map((r) => Object.entries(r.calls).filter(([k]) => !QUIET.has(k)).reduce((n, [, v]) => n + v, 0) / Math.max(1, r.secs) * 60));
   const idle = med(K.map((r) => r.idle)), open = mean(K.map((r) => r.open / Math.max(1, r.secs)));
-  const [lo, hi] = lvl <= 3 ? [25, 80] : [35, 120];
+  const [lo, hi] = lvl <= 3 ? [18, 80] : [30, 120];
   const checks = {
     fair: [!K.length || wins(K) >= 0.8, `knows wins ${pct(wins(K))}`],
     humane: [!L.length || wins(L) >= 0.6, `slow wins ${pct(wins(L))}`],

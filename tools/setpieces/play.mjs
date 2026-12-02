@@ -79,6 +79,10 @@ sim.event = (type, ...a) => {
   return ev0(type, ...a);
 };
 const blows = [];
+// (BIG=1: every loss of a fifth of a life or more at once, and what it came by.)
+if (process.env.BIG) { const d0 = p.damage.bind(p); let inMark = false; const h1 = P.hurt.bind(P); P.hurt = (...a) => { inMark = true; try { return h1(...a); } finally { inMark = false; } };
+  p.damage = (sm, amount, ...r) => { const was = p.hp, out = d0(sm, amount, ...r); if (process.env.BIG === 'all' && was > p.hp) { const st = new Error().stack.split('\n').slice(2, 5).map((l) => l.trim().replace(/^at /, '').replace(/\(file:.*\/src\//, '(').slice(0, 60)).join(' < '); console.log(`   hit ${(was - p.hp).toFixed(0)} ${inMark ? 'mark' : 'blow'} ${st}`); } if (was - p.hp > p.maxHp * 0.2) console.log(`   BIG ${(was - p.hp).toFixed(0)} of ${p.maxHp.toFixed(0)} asked ${amount.toFixed(0)} ${inMark ? 'by a mark' : 'by a blow'} vy ${p.vy?.toFixed(1)}`); return out; };
+  let last = p.hp; setInterval(() => {}, 1e9); globalThis.__fall = () => { if (last - p.hp > p.maxHp * 0.2) console.log(`   DROP ${(last - p.hp).toFixed(0)} y ${p.y.toFixed(1)}`); last = p.hp; }; }
 { const h0 = P.hurt.bind(P); P.hurt = (v, dmg, x, z, knock, blockable, tag) => { const was = v.hp, r = h0(v, dmg, x, z, knock, blockable, tag); if (v === p && p.hp < was) { blows.push(`${sim.time.toFixed(1)} ${tag || '?'} ${(was - p.hp).toFixed(0)}`); if (blows.length > 8) blows.shift(); } return r; }; }
 
 // ---- the player ---------------------------------------------------------------------------------------------------------
@@ -159,7 +163,7 @@ function play(kind, lairKey, home) {
     if (u.t > 0.6) { if (Math.hypot(wx, wz) > 0.3 && Math.hypot(p.x - u.x, p.z - u.z) < 0.5 && !told?.still) { u.slide = 1.3; u.side = -u.side; } u.x = p.x; u.z = p.z; u.t = 0; }
     if (u.slide > 0) { u.slide -= DT; const l = Math.hypot(wx, wz) || 1, sx = -wz / l * u.side, sz = wx / l * u.side; wx = wx / l * 0.25 + sx; wz = wz / l * 0.25 + sz; faceGo = true; } }
   // (Not backward off a drop: the Crown's shelf and the cliff-top are both lairs, and a fall is no part of the fight.)
-  { const l = Math.hypot(wx, wz); if (l > 0.05 && !still) { const ax = p.x + wx / l * 1.6, az = p.z + wz / l * 1.6; if (sim.world.height(ax, az) < p.y - 1.4) { const sx = -wz, sz = wx; wx = sx; wz = sz; if (sim.world.height(p.x + wx / l * 1.6, p.z + wz / l * 1.6) < p.y - 1.4) { wx = -wx; wz = -wz; } } } }
+  { const l = Math.hypot(wx, wz); if (l > 0.05 && !still) { const ax = p.x + wx / l * 1.6, az = p.z + wz / l * 1.6; if (sim.world.height(ax, az) < p.y - 1.4 || sim.world.height(p.x + wx / l * 4.5, p.z + wz / l * 4.5) < p.y - 3) { const sx = -wz, sz = wx; wx = sx; wz = sz; if (sim.world.height(p.x + wx / l * 1.6, p.z + wz / l * 1.6) < p.y - 1.4) { wx = -wx; wz = -wz; } } } }
   const L = Math.hypot(wx, wz);
   let yaw = p.yaw;
   if (told?.face !== undefined) yaw = told.face;
@@ -195,6 +199,9 @@ async function fight(Sp, kind) {
   for (const k of T.slots()) if (k instanceof TripoMonster) k.hp = 0;
   S.reset(); Wd.reset(); Wd.nextMeet = 1e9; Wd.boss.nextCall = 1e9; T.reset(); P.clear();
   for (const l of T.lairs) if (l !== lair) { l.state = 'cleared'; l.at = sim.time; }
+  // (And the woods' own dead stay in the ground: they hold off from a set piece once it stands, src/sim/undead.js
+  // stepWoods, but this player is set down forty metres from one before it has.)
+  sim.packAt = 1e12; sim.graveAt = 1e12; sim.wave = null;
   // From the side away from the lake, where there is one; else from the south.
   let a = Sp.key === 'drowned_bride' ? Math.atan2(base.x - SALLOW.x, base.z - SALLOW.z) : Math.PI;
   // (From as far off as there's a clear way in from: no wall, fence or rock between where it starts and the lair's middle.
@@ -234,7 +241,7 @@ async function fight(Sp, kind) {
       play(kind, Sp.lair, home);
     }
     const x0 = p.x, z0 = p.z;
-    tick(); t += DT;
+    tick(); t += DT; globalThis.__fall?.();
     if ((sim.tick & 7) === 0) await breathe();
     if (began >= 0) {
       moved += Math.hypot(p.x - x0, p.z - z0);
