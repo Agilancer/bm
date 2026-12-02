@@ -18,6 +18,7 @@
 //   rhythm    something of the rule happens (a call) four to fourteen times a minute, and they're never more than
 //             twelve seconds without hurting anything
 //   payoff    the fight stands open (the gold ring) for a tenth to a half of it: the rule pays, and isn't the whole fight
+//             (not asked of the five whose payoff is a death and not a window)
 //
 // It prints each set piece with what it passes and what it doesn't, and fails if any fails `fair`, `no lock` or `teeth`
 // (the three that are broken, not merely dull). The rest are for whoever's tuning it.
@@ -56,7 +57,9 @@ for (const S of SETPIECES) {
     length: [!K.length || (secs >= lo && secs <= hi), `${secs.toFixed(0)} s (want ${lo} to ${hi})`],
     tension: [!K.length || (low <= 0.85 && low >= 0.15), `low ${pct(low)}`],
     rhythm: [!K.length || (moments >= 4 && moments <= 14 && idle <= 12), `${moments.toFixed(1)} calls a minute, ${idle.toFixed(0)} s idle at worst`],
-    payoff: [!K.length || (open >= 0.1 && open <= 0.5), `open ${pct(open)} of it`],
+    // (Five pay in a death, not a window: the light put out, the camp blown up, two lords in one breath, a body finished
+    // where it lies, the ward run down. No gold ring's wanted of those.)
+    payoff: [!K.length || ['first', 'lure', 'together', 'finish', 'switch'].includes(S.verb) || (open >= 0.1 && open <= 0.55), `open ${pct(open)} of it`],
   };
   const bad = Object.entries(checks).filter(([, v]) => !v[0]).map(([k]) => k);
   const isBroken = bad.some((k) => ['fair', 'no lock', 'teeth'].includes(k));

@@ -117,6 +117,26 @@ class Kit {
     };
   }
 
+  /** Kept off: round whoever it's after at `r` metres, never closing to bite, while on() holds. (What only charges.) */
+  prowl(m, r, speed, on, side = 1) {
+    const p = this.p;
+    m.script = (k, dt) => {
+      if (k.dead || !on()) { k.script = null; k.vx = k.vz = 0; return false; }
+      const a = Math.atan2(k.x - p.x, k.z - p.z) + side * 0.5, tx = p.x + Math.sin(a) * r, tz = p.z + Math.cos(a) * r;
+      let dx = tx - k.x, dz = tz - k.z;
+      const L = Math.hypot(dx, dz) || 1;
+      dx /= L; dz /= L;
+      const v = Math.min(speed, L * 3);
+      k.vx = dx * v; k.vz = dz * v;
+      // (Its eyes on you as it goes round.)
+      k.yaw += clamp(wrapAngle(Math.atan2(p.x - k.x, p.z - k.z) - k.yaw), -dt * 6, dt * 6);
+      const clip = k.rig.clips.walk ? 'walk' : k.rig.clips.run ? 'run' : k.idleClip;
+      if (k.state === STATE.MOVE) k.setClip(clip);
+      k.t += dt * clamp(v / (k.rig.clips[k.clip]?.speed || 3), 0.5, 1.8);
+      return true;
+    };
+  }
+
   /** Head down a line at t, and then down it: the mark (its `then` is the fight's), and the body carried after. */
   ram(F, m, t, o = {}) {
     const d = gap(m, t), r = Math.min(o.r || 16, d + (o.past ?? 5)), fuse = o.fuse || 1;
@@ -178,10 +198,11 @@ export const FIGHTS = {
   // and they grope: slow, short-sighted, soft.
   // Not knowing: three quick children to kill first and then one that stands waiting. They're level 1.
   lantern_child: {
-    life: [1, 5],
+    life: [1, 3],
+    bite: 0.45,
     begin(T, F) {
       const b = F.bearer = F.own[0], p = T.p;
-      for (const m of F.own) { m.baseSpeed = m.opts.speed; if (m !== b) m.opts.speed = m.baseSpeed * 1.25; }
+      for (const m of F.own) { m.baseSpeed = m.opts.speed; if (m !== b) m.opts.speed = m.baseSpeed * 1.1; }
       b.opts.speed = 3.6; b.opts.damage *= 0.5; b.maxHp *= 0.6; b.hp = b.maxHp;
       F.light = T.mark(F, { ride: b, r: 1.5, fuse: 0, life: 1e6, dmg: 0, elem: FIRE, soak: true, quiet: true, tag: 'sp_light' });
       // (Away from you inside seven metres, never out of its own glade; and nowhere at all once it's the last.)
@@ -210,7 +231,8 @@ export const FIGHTS = {
   // Not knowing: four goblins fought as any; and if a pot finds the powder with you by it, the warning's on the ground
   // with time to walk out of it.
   powder_cache: {
-    life: [1, 4],
+    life: [1, 3],
+    bite: 0.7,
     begin(T, F) {
       const p = T.p, s = F.thrower = F.own[0];
       F.cache = { x: F.lair.x, z: F.lair.z, live: true };
@@ -257,7 +279,7 @@ export const FIGHTS = {
   // 3. The Little Choir (dark_children_s). They sing in turn: a ring out to fifteen metres, too wide to run out of, with one
   // still place, at the singer's feet. Run in, and it's sung itself hoarse beside you. With one of them down, the singer
   // walks as it sings.
-  // Not knowing: the ring is drawn on the ground with its hole in it; what a song costs is a third of a life.
+  // Not knowing: the ring is drawn on the ground with its hole in it; what a song costs is half a life.
   little_choir: {
     life: [1, 9],
     begin(T, F) { F.next = 5; F.turn = 0; },
@@ -273,7 +295,7 @@ export const FIGHTS = {
       T.call(F, walks ? 'walks' : 'sings', walks ? 20 : 8);
       T.sim.event(EV.ROAR, s.x, s.y + 1, s.z, 0.8);
       s.state = STATE.MOVE; s.act = null;
-      F.song = T.mark(F, { shape: 'ring', x: s.x, z: s.z, ride: walks ? s : null, r: 15, r0: 2.8, fuse, dmg: K(s, 6), knock: 2, elem: SPIRIT, from: s, tag: 'sp_choir',
+      F.song = T.mark(F, { shape: 'ring', x: s.x, z: s.z, ride: walks ? s : null, r: 15, r0: 2.8, fuse, dmg: K(s, 11), knock: 2, elem: SPIRIT, from: s, tag: 'sp_choir',
         then: (q, P, inside, struck) => { F.song = null; F.next = rnd(7, 9); if (struck.includes(p)) T.call(F, 'sings', 1e9, true); if (!s.dead) { T.open(F, s, 3.2, 1.7); T.stun(s, 2); T.call(F, 'hoarse', 20); } } });
       F.singer = s;
       if (walks) T.walk(s, () => [p.x, p.z], 1.4, () => F.song && !F.song.landed, { away: true, leash: 18, home: [F.lair.x, F.lair.z] });
@@ -291,10 +313,10 @@ export const FIGHTS = {
   // 4. The Miller's Company (mill_dolls). The dolls only move while you aren't looking (ai stalker, as their kind is), and
   // stood still they're hard: a quarter of a blow. One that's been moving unseen for most of a second and is then looked
   // at is caught mid-step: open three seconds and a half. With three of them you can't watch all, so the fight is turning
-  // on whichever creaks. Stared at for four seconds, one can't hold still: it lurches, and is caught for a second and a half.
+  // on whichever creaks. Stared at for four seconds, one can't hold still: it lurches at you (a blow, if that brings it in reach), and is caught for a second and a half.
   // Not knowing: a quarter of a blow on whatever you stare at, and the windows that come of turning to see what bit you.
   millers_company: {
-    life: [1, 3],
+    life: [1, 4],
     HARD: 0.25,
     begin(T, F) { for (const m of F.own) { m.rest = 0.25; m.shrug = 0.25; m.unseen = 0; m.stare = 0; m.onSpell = () => { if (!T.isOpen(m)) T.call(F, 'rings', 14); }; } F.creakT = 0; },
     step(T, F, dt) {
@@ -312,13 +334,14 @@ export const FIGHTS = {
           if (m.unseen >= 0.8 && !T.isOpen(m)) { T.open(F, m, 3.5, 1.7); T.call(F, 'caught', 10); m.stare = 0; }
           m.unseen = 0;
           // Stared at: it holds as long as it can, and then it can't.
-          if (!T.isOpen(m) && gap(m, p) < 16 && (m.stare += dt) >= 4) {
+          if (!T.isOpen(m) && gap(m, p) < 32 && (m.stare += dt) >= 4) {
             m.stare = 0;
-            const a = yawTo(m, p), far = Math.min(3, Math.max(0, gap(m, p) - 2.2));
+            const a = yawTo(m, p), far = Math.min(4.5, Math.max(0, gap(m, p) - 1.6));
             const [x, z] = [m.x + Math.sin(a) * far, m.z + Math.cos(a) * far];
             if (!T.sim.world.inside(x, z, 0.8)) T.place(m, x, z);
             T.sim.event(EV.GRUNT, m.x, m.y + 1, m.z, 2);
             T.open(F, m, 1.5, 1.7); T.call(F, 'blinks', 15);
+            if (gap(m, p) < (m.opts.reach || 1.6) + 0.9) p.damage(T.sim, K(m, 1.5), m.x, m.z, 2);
           }
         }
         if (!T.isOpen(m)) m.shrug = HARD;
@@ -332,14 +355,20 @@ export const FIGHTS = {
       if (open) return { target: open.id, face: yawTo(b, open) };
       const n = live.reduce((a, c) => (gap(a, b) < gap(c, b) ? a : c)), d = gap(n, b);
       if (n.unseen >= 0.8 && d < 6.5) return { target: n.id, face: yawTo(b, n) };
-      // (None near enough to bait: at it as anyone would be, and it lurches in its time.)
-      if (d > 13) return { target: n.id };
+      // (Baited five seconds and it hasn't come, a fence between perhaps: at it as anyone would be for five, and it
+      // lurches in its time.)
+      const t = T.sim.time;
+      if (t < (F.plainTill || 0)) return { target: n.id };
+      if (!F.baitFrom || t - F.baitSeen > 1) F.baitFrom = t;
+      F.baitSeen = t;
+      if (t - F.baitFrom > 5) { F.plainTill = t + 5; F.baitFrom = 0; return { target: n.id }; }
       return { face: yawTo(n, b), hold: true };
     },
   },
 
-  // 5. Greymuzzle (werewolf). Too quick to hurt while it runs: a third of a blow. It pounces down a line; step (or roll)
-  // out and it lands winded, open three seconds. If the pounce finds you, it mends.
+  // 5. Greymuzzle (werewolf). Too quick to hurt while it runs: a third of a blow. It doesn't stand and bite: it goes round
+  // you at nine metres and pounces down a line, every four seconds or so; step (or roll) out and it lands winded, open
+  // three seconds. If the pounce finds you, it mends.
   // Not knowing: a third of a blow is still a blow, and stepping out of a line on the ground is what anyone does. This
   // is the plain form of the thing, six levels in: the fights after it ask for more than a sidestep.
   greymuzzle: {
@@ -347,37 +376,42 @@ export const FIGHTS = {
     begin(T, F) { const m = F.boss; m.rest = 0.33; m.shrug = 0.33; m.opts.tricks = [{ move: 'howlWave', cd: [11, 15], near: 0, far: 14 }]; F.next = 3; },
     step(T, F, dt) {
       const m = F.boss, p = T.p;
-      if (m.dead || !m.aggro || (F.next -= dt) > 0) return;
+      if (m.dead || !m.aggro) return;
+      // (Between pounces it's round you at nine metres, not at your throat: the fight is the pounce.)
+      if (!m.script && m.state === STATE.MOVE && !T.stunned(m) && !p.dead) T.prowl(m, 9, m.opts.speed, () => m.aggro && !T.stunned(m) && !T.p.dead, F.side = -(F.side || 1));
+      if ((F.next -= dt) > 0) return;
       const d = gap(m, p);
-      if (d < 1.8 || d > 17 || T.busy(m) || !T.sim.world.sees(m.x, m.y + 1, m.z, p.x, p.y + 1, p.z)) { F.next = 0.3; return; }
+      if (d < 1.8 || d > 17 || T.stunned(m) || m.state !== STATE.MOVE || !T.sim.world.sees(m.x, m.y + 1, m.z, p.x, p.y + 1, p.z)) { F.next = 0.3; return; }
       const low = m.hp < m.maxHp * 0.4;
       T.ram(F, m, p, { r: 19, k: 2.3, w: 1.5, past: 6, fuse: low ? 0.8 : 0.95, lock: 0.6, elem: SPIRIT, tag: 'sp_pounce',
         then: (q, P, inside, struck) => {
           if (m.dead) return;
           if (struck.length) { T.mend(m, 0.04); T.call(F, 'fed', 12, true); } else { T.stun(m, 3); T.open(F, m, 3.2, 1.7); T.call(F, 'winded', 9); }
         } });
-      F.next = low ? rnd(3.5, 4.5) : rnd(4.5, 6);
+      F.next = low ? rnd(2.8, 3.6) : rnd(3.6, 4.8);
     },
   },
 
-  // 6. The Ring of Horns (goat_ring). The Ram-Father's hide turns spells: a fifth of a blow. But they all charge, down a
-  // line at you, and a charge that carries on into one of their own fells both: the one struck loses a quarter of its
+  // 6. The Ring of Horns (goat_ring). The Ram-Father's hide turns spells: a fifth of a blow. None of them stands and
+  // butts: they go round you, ten metres off, and charge in turn, every three seconds, down a line at you, and a charge that carries on into one of their own fells both: the one struck loses a quarter of its
   // life, and the Ram-Father, struck or striking, reels open for five seconds. So stand with him behind you.
   // Not knowing: kill the two lesser goats as you'd kill any, and the Ram-Father, with none of his own to butt, is
   // Greymuzzle over again at half a blow: sidestep his charge and he stands blown a while.
   ring_of_horns: {
-    life: [5, 2],
-    bite: 0.75,
+    life: [5, 2.5],
     begin(T, F) { const m = F.boss; m.rest = 0.2; m.shrug = 0.2; m.onSpell = () => { if (m.shrug < 1) T.call(F, 'glance', 14, !F.alone); }; F.next = 4; F.turn = 0; },
     step(T, F, dt) {
       const boss = F.boss, p = T.p, lesser = F.own.filter((m) => m !== boss && !m.dead);
       if (!boss.dead && !lesser.length && !F.alone) { F.alone = true; boss.rest = 0.5; if (!T.isOpen(boss)) boss.shrug = 0.5; T.call(F, 'alone', 0); }
-      if (!F.engaged || (F.next -= dt) > 0) return;
+      if (!F.engaged) return;
+      // (They don't stand and butt: each goes round you, ten metres off, till its turn to put its head down.)
+      F.own.forEach((g, i) => { if (!g.dead && g.aggro && !g.script && g.state === STATE.MOVE && !T.stunned(g)) T.prowl(g, g === boss ? 8 : 11, g.opts.speed * 0.8, () => g.aggro && !T.stunned(g) && !T.p.dead, i % 2 ? 1 : -1); });
+      if ((F.next -= dt) > 0) return;
       const live = F.own.filter((m) => !m.dead && m.aggro && !T.stunned(m));
       const m = live.length ? live[F.turn++ % live.length] : null;
       if (!m) { F.next = 0.5; return; }
       const d = gap(m, p);
-      if (d < 2.5 || d > 16 || T.busy(m)) { F.next = 0.3; return; }
+      if (d < 2.5 || d > 18 || T.stunned(m) || m.state !== STATE.MOVE) { F.next = 0.3; return; }
       T.ram(F, m, p, { r: 18, k: 2.2, past: 8, fuse: 1.4, lock: 0.7, tag: 'sp_ram',
         then: (q, P, inside, struck) => {
           if (m.dead) return;
@@ -389,7 +423,7 @@ export const FIGHTS = {
           if (!boss.dead && (m === boss || hit.includes(boss))) { T.stun(boss, 5); T.open(F, boss, 5, 1.7); T.call(F, 'horns', 6); }
           T.sim.event(EV.GROUND, q.x, q.y, q.z);
         } });
-      F.next = F.alone ? rnd(3.2, 4.2) : rnd(4.2, 5.6);
+      F.next = F.alone ? rnd(3, 4) : rnd(2.6, 3.4);
     },
     // Before the Ram-Father, on the side his nearest goat's on: its line to you runs on into him.
     order(T, F, b) {
@@ -409,9 +443,10 @@ export const FIGHTS = {
   // Not knowing: more children to kill each time, four at most at once, and three raisings in all.
   cairn_keeper: {
     life: [8, 4],
+    bite: 1.3,
     begin(T, F) {
       const m = F.boss;
-      m.onSpell = (sim, dealt) => { const c = F.chant; if (!c || dealt <= 0 || sim.time - c.last < 0.2) return; c.last = sim.time; c.hits++; T.spark(m); if (c.hits === 1) T.call(F, 'twice', 0); else if (c.hits === 2) T.call(F, 'once', 0); };
+      m.onSpell = (sim, dealt, elem, fx, fz, x, z) => { const c = F.chant; if (!c || dealt < m.maxHp * 0.004 || sim.time - c.last < 0.2 || Math.hypot(x - m.x, z - m.z) > 1.6 + (m.opts.radius || 0.5)) return; c.last = sim.time; c.hits++; T.spark(m); if (c.hits === 1) T.call(F, 'twice', 0); else if (c.hits === 2) T.call(F, 'once', 0); };
       F.next = 6; F.raised = 0;
     },
     step(T, F, dt) {
@@ -428,8 +463,10 @@ export const FIGHTS = {
           F.chant = null; F.next = rnd(11, 14);
           T.mend(m, 0.1);
           const alive = F.bodies().filter((q) => !q.dead && q !== m).length;
-          if (alive < 4 && F.raised < 3 && T.adds(F, m.x, m.z, CHILDREN, 2, { r: 4 })) F.raised++;
+          if (alive < 5 && F.raised < 3 && T.adds(F, m.x, m.z, CHILDREN, 3, { r: 4 })) F.raised++;
           T.call(F, 'raised', 0, true);
+          // (And the word itself, finished, comes at you along the ground.)
+          if (!T.p.dead) MOVES.boneMarch(T.P, m, T.p, K(m, 1.4));
         }
         return;
       }
@@ -559,7 +596,7 @@ export const FIGHTS = {
   // comes up the shore herself, where she takes three fifths of a blow.
   drowned_bride: {
     life: [7, 3.5],
-    bite: 1.25,
+    bite: 1.5,
     REACH: 15,
     wet(x, z) { return Math.hypot(x - SALLOW.x, z - SALLOW.z) < SALLOW.r; },
     // A place `inn` metres in from the shore (out of it, under nothing), toward (x, z) from the lake's middle.
@@ -597,7 +634,7 @@ export const FIGHTS = {
       F.reach = true; bride.script = null;
       if (!T.act(bride, { clip: 'atk1', face: p, secs: 1.8, at: 1e9 })) { F.reach = false; F.next = 0.3; return; }
       T.call(F, 'reaches', 0);
-      T.mark(F, { shape: 'cone', x: bride.x, z: bride.z, yaw: yawTo(bride, p), r: D.REACH + 1, half: 0.62, fuse: 1.55, dmg: K(bride, 2), knock: -11, elem: FROST, from: bride, aim: p, lock: 0.8, tag: 'sp_reach',
+      T.mark(F, { shape: 'cone', x: bride.x, z: bride.z, yaw: yawTo(bride, p), r: D.REACH + 1, half: 0.62, fuse: 1.55, dmg: K(bride, 2.4), knock: -11, elem: FROST, from: bride, aim: p, lock: 0.8, tag: 'sp_reach',
         then: (q, P, inside, struck) => {
           F.reach = false; F.next = rnd(6, 8);
           if (bride.dead) return;
@@ -616,7 +653,7 @@ export const FIGHTS = {
       if (!bride.dead && T.isOpen(bride)) return { target: bride.id };
       const mark = F.marks.find((m) => m.tag === 'sp_reach' && !m.landed);
       if (mark && b === T.p) { const a = Math.atan2(b.x - bride.x, b.z - bride.z); return { to: [bride.x + Math.sin(a) * (D.REACH + 4), bride.z + Math.cos(a) * (D.REACH + 4)], urgent: true, run: true }; }
-      const dry = F.own.filter((m) => m !== bride && !m.dead && m.aggro && m.dryT > 3).sort((a, c) => gap(a, b) - gap(c, b))[0];
+      const dry = F.own.filter((m) => (m !== bride || F.ashore) && !m.dead && m.aggro && m.dryT > 3).sort((a, c) => gap(a, b) - gap(c, b))[0];
       if (dry) o.target = dry.id; else o.hold = true;
       // Inside her reach, to draw it, and no nearer the water than that needs.
       if (!bride.dead && !F.ashore && bride.aggro && b === T.p) {
@@ -628,12 +665,13 @@ export const FIGHTS = {
   },
 
   // 11. The Wayhouse Dead (wayhouse_dead). What the Keeper has raised falls and lies there four seconds, a ring filling
-  // under it, then gets up at three fifths of its life and biting a quarter harder. Strike it three times as it lies (or
+  // under it, then gets up at three fifths of its life and biting half again as hard. Strike it three times as it lies (or
   // once with fire) and it's finished. He has four raisings in him; and while any of his three stands or lies, they're
   // between you and him: he takes three tenths of a blow.
   // Not knowing: each of the three killed twice, or so; then he's spent, and they stay down.
   wayhouse_dead: {
-    life: [4, 2],
+    life: [6, 4],
+    bite: 1.8,
     begin(T, F) {
       F.raisings = 4;
       const boss = F.boss;
@@ -654,7 +692,7 @@ export const FIGHTS = {
           };
           T.stun(m, 4);
           m.downMark = T.mark(F, { ride: m, r: 1.3, fuse: 4, dmg: 0, elem: BONE, soak: true, quiet: true, tag: 'sp_rise' });
-          T.call(F, 'falls', 12);
+          T.call(F, 'falls', 5);
           return true;
         };
       }
@@ -669,7 +707,7 @@ export const FIGHTS = {
         if (boss.dead) { m.down = 0; m.lastStand = null; m.take = null; m.onSpell = null; m.hp = 0; continue; }
         if ((m.down -= dt) > 0) continue;
         m.down = 0; m.take = null; m.onSpell = null; m.hitElem = undefined;
-        m.hp = m.maxHp * 0.6; m.opts.damage *= 1.25;
+        m.hp = m.maxHp * 0.6; m.opts.damage *= 1.5;
         F.raisings--;
         if (F.raisings <= 0) { T.call(F, 'spent', 0); for (const q of F.own) q.lastStand = null; } else T.call(F, 'rises', 14, true);
         T.sim.event(EV.GRUNT, m.x, m.y + 1, m.z, 2);
@@ -691,7 +729,7 @@ export const FIGHTS = {
   // that and the second falls inside the first's kneeling.
   shared_grave: {
     life: [4, 1.5],
-    bite: 0.75,
+    bite: 0.55,
     begin(T, F) {
       const lords = F.lords = F.own.filter((m) => /gravelord/.test(m.opts.model));
       // (Both of them of a life: the one that woke first is the lair's chief, and had the chief's share already.)
@@ -802,7 +840,7 @@ export const FIGHTS = {
         if (r > d + 1.1 && w.on && !w.judged) {
           w.judged = true;
           if (w.loud) {
-            T.call(F, 'heard', 0, true);
+            T.call(F, 'heard', 0, true); T.mend(m, 0.06);
             m.state = STATE.MOVE; m.act = null; m.script = null;
             T.ram(F, m, p, { r: 22, k: 2.5, w: 1.5, fuse: 0.9, lock: 0.5, elem: STORM, tag: 'sp_dive' });
           } else { T.stun(m, 4); T.open(F, m, 4.5, 1.7); T.call(F, 'lost', 0); }
@@ -837,6 +875,7 @@ export const FIGHTS = {
   // Not knowing: three tenths of a blow on a great slow thing, and a ring that knocks you down each time.
   moor_walker: {
     life: [2.2, 2],
+    bite: 1.4,
     begin(T, F) { const m = F.boss; m.rest = 0.3; m.shrug = 0.3; F.next = 5; F.waves = []; },
     stamp(T, F, m, last) {
       const r0 = tall(m) * 0.75;
@@ -886,19 +925,19 @@ export const FIGHTS = {
     },
   },
 
-  // 16. The Fungal Mother (fungal_brood). The thin ring round her is her reach, eight metres. While any of her brood is
-  // inside it she takes two fifths of a blow; one that dies inside it she eats: an eighth of her life back, and she bites
+  // 16. The Fungal Mother (fungal_brood). The thin ring round her is her reach, eleven metres, wider than a spell's. While any of her brood is
+  // inside it she takes two fifths of a blow; one that dies inside it she eats: a seventh of her life back, and she bites
   // harder, five times at most. One that dies outside it cheats her: she reels, open three seconds and a half. She's
   // slow. She drops two more every twenty-two seconds, three times.
   // Not knowing: a mother who mends an eighth for every spider killed at her feet and shrugs most of what's thrown at
   // her meanwhile: a long fight, and she ends up biting half again as hard.
   fungal_mother: {
-    life: [7, 3],
+    life: [5, 3],
     bite: 1.25,
-    R: 8,
+    R: 11,
     begin(T, F) {
       const m = F.boss;
-      m.opts.speed = 2.1; F.fed = 0; F.births = 0; F.next = 16; F.was = new Set();
+      m.opts.speed = 3.2; F.fed = 0; F.births = 0; F.next = 16; F.was = new Set();
       m.onSpell = () => { if (m.shrug < 1) T.call(F, 'guarded', 20); };
       T.mark(F, { shape: 'ring', ride: m, r: FIGHTS.fungal_mother.R, r0: FIGHTS.fungal_mother.R - 0.5, fuse: 0, life: 1e6, dmg: 0, elem: POISON, soak: true, quiet: true, tag: 'sp_feed' });
     },
@@ -912,7 +951,7 @@ export const FIGHTS = {
         F.was.add(q);
         if (m.dead) continue;
         if (gap(q, m) <= R) {
-          T.mend(m, 0.125);
+          T.mend(m, 0.15);
           if (F.fed < 5) { F.fed++; m.opts.damage *= 1.08; }
           T.sim.casting.burst(FX.PUFF, POISON, m.x, m.y + tall(m) * 0.5, m.z, 0.8, 3, 0.9, { alpha: 0.9 });
           T.call(F, 'feeds', 6, true);
@@ -949,12 +988,11 @@ export const FIGHTS = {
   // 17. The Sitters (crown_sitters). Three alike, and two of them aren't there. They sit in a row before you and sway,
   // side to side, together: all but the real one, which sways the other way. Strike it and it bleeds, and is open three
   // seconds for having been found. Strike a shade and it answers with two lights that come after you, and is gone ten
-  // seconds. They sit seven seconds, or until one's struck, and then come for you; at two thirds and a third of the real
+  // seconds. They sit seven seconds, or until one's struck (unstruck, each sends a light after you), and then the real one comes for you; at two thirds and a third of the real
   // one's life they sit again, somewhere else.
   // Not knowing: two guesses in three are wrong, and each costs a pair of seekers; a struck shade goes, so it narrows.
   sitters: {
     life: [1, 1],
-    bite: 0.6,
     begin(T, F) {
       F.real = F.own[Math.floor(Math.random() * F.own.length)];
       F.real.maxHp *= 5; F.real.hp = F.real.maxHp;
@@ -1008,7 +1046,13 @@ export const FIGHTS = {
       if (!F.engaged) return;
       if (!F.began) { F.began = true; FIGHTS.sitters.seat(T, F); }
       if (F.seat) F.seat.t += dt;
-      if (F.sit && F.sit.t > 7) FIGHTS.sitters.rise(T, F);
+      if (F.sit && F.sit.t > 7) {
+        // (Nobody chose: they all answer, once each, and the real one gets up.)
+        for (const m of F.own) if (!m.dead && !(m.gone > 0)) MOVES.seekers(T.P, m, p, K(r, 1.2), { n: 1 });
+        FIGHTS.sitters.rise(T, F);
+        // (And it's the angrier for having had to get up unasked.)
+        if (!F.unasked) { F.unasked = true; r.opts.damage *= 1.5; }
+      }
       // (A struck shade is back in its seat ten seconds on.)
       for (const m of F.own) if (m !== r && !m.dead && m.gone > 0 && (m.gone -= dt) <= 0) { const at = F.seat?.at.get(m); if (at) T.place(m, at[0], at[1]); m.buried = false; }
       if (r.hp / r.maxHp < F.next) { F.next -= 0.333; FIGHTS.sitters.seat(T, F); T.call(F, 'shuffle', 0); }
@@ -1024,7 +1068,7 @@ export const FIGHTS = {
   // Not knowing: a third of your blows tell, on whoever you happen to be at, and the rest come back at you.
   maiden_coven: {
     life: [1, 3],
-    bite: 0.7,
+    bite: 0.4,
     begin(T, F) {
       F.bare = null; F.n = F.own.length;
       FIGHTS.maiden_coven.pass(T, F, F.own[0]);
@@ -1123,6 +1167,7 @@ export const FIGHTS = {
   // Not knowing: a circle to run out of every time it goes under, and a worm to fight between.
   old_gulper: {
     life: [2.4, 1],
+    bite: 0.6,
     begin(T, F) { F.st = 'up'; F.upT = 7; F.spitT = 4; },
     step(T, F, dt) {
       const m = F.boss, p = T.p, c = T.sim.casting;

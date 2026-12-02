@@ -145,7 +145,7 @@ function play(kind, lairKey, home) {
     // A blow being wound up by something in reach of it: a roll back out of it, when there's breath for one; else a step.
     if (!told?.still && !run) {
       const sw = live.find((k) => k.state === 3 && !k.used && k.t > react * 0.8 && Math.hypot(k.x - p.x, k.z - p.z) < (k.opts.reach || 2) + 1.2);
-      if (sw) { wx = p.x - sw.x; wz = p.z - sw.z; if (!(p.dodgeCd > 0) && p.stamina > 30 && kind !== 'slow') { inp[INPUT.DODGE]++; dodges++; } }
+      if (sw) { wx = p.x - sw.x; wz = p.z - sw.z; if (!(p.dodgeCd > 0) && p.stamina > 30) { inp[INPUT.DODGE]++; dodges++; } }
     }
     // A mark about to land with the player still in it: a roll, the way it's going.
     if (!told?.still && kind !== 'slow' && Math.hypot(wx, wz) > 0.1) {
@@ -158,6 +158,8 @@ function play(kind, lairKey, home) {
     u.t += DT;
     if (u.t > 0.6) { if (Math.hypot(wx, wz) > 0.3 && Math.hypot(p.x - u.x, p.z - u.z) < 0.5 && !told?.still) { u.slide = 1.3; u.side = -u.side; } u.x = p.x; u.z = p.z; u.t = 0; }
     if (u.slide > 0) { u.slide -= DT; const l = Math.hypot(wx, wz) || 1, sx = -wz / l * u.side, sz = wx / l * u.side; wx = wx / l * 0.25 + sx; wz = wz / l * 0.25 + sz; faceGo = true; } }
+  // (Not backward off a drop: the Crown's shelf and the cliff-top are both lairs, and a fall is no part of the fight.)
+  { const l = Math.hypot(wx, wz); if (l > 0.05 && !still) { const ax = p.x + wx / l * 1.6, az = p.z + wz / l * 1.6; if (sim.world.height(ax, az) < p.y - 1.4) { const sx = -wz, sz = wx; wx = sx; wz = sz; if (sim.world.height(p.x + wx / l * 1.6, p.z + wz / l * 1.6) < p.y - 1.4) { wx = -wx; wz = -wz; } } } }
   const L = Math.hypot(wx, wz);
   let yaw = p.yaw;
   if (told?.face !== undefined) yaw = told.face;
@@ -241,7 +243,7 @@ async function fight(Sp, kind) {
       if (p.hp < hpWas) took += hpWas - p.hp;
       hpWas = p.hp;
       if (sim.casting.mana < 14) dry += DT;
-      if (bodies().some((m) => !m.dead && (m.openT > 0 || m.backRing || f?.bare === m))) openT += DT;
+      if (bodies().some((m) => !m.dead && (m.openT > 0 || m.backRing))) openT += DT;
       const now = total();
       if (now < lastHp - 0.5) { idle = 0; if (shotAt < 0) shotAt = t - began; } else { idle += DT; worstIdle = Math.max(worstIdle, idle); }
       lastHp = now;

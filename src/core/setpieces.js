@@ -143,7 +143,7 @@ export const SET_LAIRS = {
   moor_golem: { boss: ['sp_moorwalker'], n: 2, tricks: false },
   fungal_brood: { boss: ['sp_fungalmother'], n: 4, tricks: false },
   crown_sitters: { n: 3, tricks: false },
-  maiden_coven: { n: 3, tricks: true },
+  maiden_coven: { n: 3, tricks: false },
   waste_lancers: { n: 3, tricks: false },
   fen_worm: { boss: ['sp_gulper'], n: 0, tricks: false },
 };
