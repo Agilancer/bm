@@ -21,6 +21,7 @@ import { SITES, countryAt, routeDist, siteAt, waterAt } from '../core/lands.js';
 import { SEALS } from '../core/sites.js';
 import { COUNTRY_FACTIONS, FACTIONS, FACTION_KEYS, MEET, MEETINGS, RAID, RAID_TOWNS, ROAD, TEAR, TEARS_KINDS, WILD, atWar } from '../core/wilds.js';
 import { WorldBosses } from './worldboss.js';
+import { SetPieces } from './setpieces.js';
 import { FINDS, OUTPOSTS, TEAR_SPOTS } from '../core/wilds-data.js';
 import { ELEM, FX } from './spells.js';
 import { TripoEmpty, TripoMonster } from './tripo.js';
@@ -43,6 +44,8 @@ export class Wilds {
     this.sim = sim;
     this.byKey = new Map();
     this.boss = new WorldBosses(sim, this);
+    // (And the set pieces: twenty lairs with a rule of their own. src/sim/setpieces.js.)
+    this.sets = new SetPieces(sim, this);
     this.reset();
   }
 
@@ -58,6 +61,7 @@ export class Wilds {
     this.glints = [];
     this.log = [];
     this.boss?.reset();
+    this.sets?.reset();
   }
 
   note(s) { this.log.push(`${this.sim.time.toFixed(0)} ${s}`); if (this.log.length > 60) this.log.shift(); }
@@ -74,6 +78,7 @@ export class Wilds {
     if (dt <= 0) return;
     if ((this.half -= dt) <= 0) { this.half = 0.5; this.rivals(); }
     this.boss.step(dt);
+    this.sets.step(dt);
     if ((this.clock -= dt) > 0) { if (this.tear) this.stepTear(dt); if (this.meet && !this.raid) this.stepMeet(dt); return; }
     this.clock = 1;
     this.sim.heroWorld?.stepPassers?.(this);

@@ -12,6 +12,7 @@ import { HAUNTS } from './east.js';
 import { VARIANTS_H } from './delve-highward.js';
 import { VARIANTS_A } from './delve-castle-a.js';
 import { VARIANTS_B } from './delve-castle-b.js';
+import { SET_LAIRS, SET_VARIANTS } from './setpieces.js';
 
 export const TRIPO_BASE = 'assets/monsters/tripo/';
 export const TRIPO_SLOTS = 12;
@@ -155,6 +156,8 @@ export const VARIANTS = {
 Object.assign(VARIANTS, WILD_VARIANTS);
 // And Castle Velscour's later delves' (src/core/delve-highward.js, delve-castle-a.js, delve-castle-b.js).
 Object.assign(VARIANTS, VARIANTS_H, VARIANTS_A, VARIANTS_B);
+// And the land's set pieces' (src/core/setpieces.js): the named ones at twenty of the lairs below.
+Object.assign(VARIANTS, SET_VARIANTS);
 export function withVariants(roster) {
   for (const [id, v] of Object.entries(VARIANTS)) {
     const src = roster[v.src] ? v.src : v.alt;
@@ -422,6 +425,10 @@ export const LAIRS = [
   { key: 'marshal_rd_plague', x: 6303, z: 1076, r: 8, boss: ['plague_giant_1'], pick: ['plague_knight_black', 'plague_knight_red'], n: 2, pal: ['Base', 'Blighted'], tricks: true },
 ];
 
+// The set pieces (src/core/setpieces.js): twenty of the lairs above are a fight with a rule of its own. Who stands at each,
+// and `set`, which the sim looks for (src/sim/setpieces.js).
+for (const l of LAIRS) if (SET_LAIRS[l.key]) Object.assign(l, SET_LAIRS[l.key], { set: true });
+
 // The outposts out in the land and the standing battles (src/core/wilds.js, laid by tools/wilds/place.mjs): lairs like any
 // other, with a side (who they'll fight where two sides meet), a level, and a quicker return.
 for (const o of OUTPOSTS) LAIRS.push(outpostLair(o));
@@ -460,5 +467,6 @@ export const levelTough = (lvl) => { const n = Math.max(1, lvl) - 1; return { hp
 export function lairFor(l, roster) {
   const have = (ids) => (ids || []).filter((id) => roster[id]);
   const boss = have(l.boss), pick = have(l.pick);
-  return { ...l, boss: boss.length ? boss : undefined, pick, n: pick.length ? l.n : 0 };
+  // (all: every body by name, one of each, the first its chief: a set piece's, src/core/setpieces.js.)
+  return { ...l, boss: boss.length ? boss : undefined, pick, n: pick.length ? l.n : 0, all: l.all ? have(l.all) : undefined };
 }

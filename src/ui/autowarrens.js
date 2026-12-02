@@ -379,7 +379,11 @@ export function tactics(b, m, foes) {
   // stopped; a pyre's on it and it's clear of everyone); or somewhere to be at once, whatever's under it (the high rock
   // above the tide, the far side of a pillar, his spotlight, the grave's circle).
   // (Out in the land, a world boss's marks to be stood in: the only such there are out of a delve. src/sim/worldboss.js order.)
-  const told = f?.order || (!inDungeon(m.x, m.z) ? soakNear(b, m) : null);
+  // (And a set piece's: what someone who knew its rule would do just now, posted with the perils. src/sim/setpieces.js
+  // order: somewhere to be, not a step, which of them to strike or none (hold), which way to look (face).)
+  const G0 = b.o.game.perils, so = !f && !inDungeon(m.x, m.z) && G0?.order && performance.now() - G0.at < 700 ? G0.order : null;
+  const told = f?.order || so || (!inDungeon(m.x, m.z) ? soakNear(b, m) : null);
+  const pickTarget = so ? () => (so.target !== undefined ? live.find((q) => q.id === so.target) || null : so.hold ? null : pickOf(live, null, b, m)) : pickOf;
   // (Held to a place, or sent somewhere at once, and burning where it is: a step out of the fire first, as a player would.
   // Not if where it's sent is in the same fire.)
   if (told?.still || (told?.to && told.urgent)) {
@@ -387,13 +391,14 @@ export function tactics(b, m, foes) {
     const out = burning.length ? wayOut(burning, m.x, m.z, 0.6, (x, z) => caveRoom(x, z) > 0.8) : null;
     if (out) return { to: out, run: true, target: pickTarget(live, f, b, m), why: 'Out of the fire.' };
   }
-  if (told?.still) return { to: [m.x, m.z], still: true, target: pickTarget(live, f, b, m), why: 'Not a step.' };
+  if (told?.still) return { to: [m.x, m.z], still: true, target: pickTarget(live, f, b, m), why: so?.say || 'Not a step.' };
   if (told?.to && told.urgent && dist(m.x, m.z, told.to[0], told.to[1]) > 0.7) return { to: told.to, run: true, target: pickTarget(live, f, b, m), why: 'Where the fight wants me, now.' };
   // Out of whatever's marked, falling, burning or flying at it, first.
   const out = told?.to && told.urgent ? null : perilStep(b, m);
   if (out) return { to: out, run: true, target: pickTarget(live, f, b, m), why: out.wheel ? 'Round with the wheel.' : 'Out of the circle!' };
   // (And somewhere to be when it's clear: a pod to tread flat.)
-  if (told?.to) return { to: told.to, run: dist(m.x, m.z, told.to[0], told.to[1]) > 3, target: pickTarget(live, f, b, m), why: 'Where the fight wants me.' };
+  if (told?.to) return { to: told.to, run: !!told.run || dist(m.x, m.z, told.to[0], told.to[1]) > 3, target: pickTarget(live, f, b, m), hold: !!so?.hold, face: so?.face, why: so?.say || 'Where the fight wants me.' };
+  if (so) return { to: null, set: true, target: pickTarget(live, null, b, m), hold: !!so.hold, face: so.face, why: so.say || null };
   if (!f) return { to: null, target: pickTarget(live, null, b, m), why: null };
   const bodies = f.bodies || [];
   const boss = bodies[0];
@@ -442,7 +447,7 @@ export function tactics(b, m, foes) {
 // Whether there's anything marked or flying near it that the sim has told of lately (src/sim/perils.js post).
 export function perilsNear(b) {
   const G = b.o.game.perils;
-  return !!G && performance.now() - G.at < 700 && G.marks.length + G.shots.length > 0;
+  return !!G && performance.now() - G.at < 700 && (G.marks.length + G.shots.length > 0 || !!G.order);
 }
 
 // Out of what monsters mark on the ground and throw, anywhere in the game: where to step to, or null if it's clear where it
@@ -492,7 +497,7 @@ export function perilStep(b, m) {
 
 // The add first (a digger, a whelp); then anything of the rank and file on the healer or the others (helpPick in
 // src/ui/autobrain.js); of the twins, the healthier; else the boss; else what helps the party, else the nearest.
-function pickTarget(live, f, b, m) {
+function pickOf(live, f, b, m) {
   if (!live.length) return null;
   const help = b?.helpPick(live, m);
   if (f) {

@@ -37,7 +37,7 @@ function dungeonLairs(roster) {
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const STATE = { MOVE: 0, ATTACK: 3, BREATH: 4, ROAR: 5, CAST: 6, TRICK: 7, DEAD: 10 };
+export const STATE = { MOVE: 0, ATTACK: 3, BREATH: 4, ROAR: 5, CAST: 6, TRICK: 7, DEAD: 10 };
 // Attacks longer than this are left out: a six-second combo is a dance, not a blow.
 const LONGEST_BLOW = 3.6;
 const HUMAN_SPHERES = [['Hips', 0.13], ['Spine2', 0.14], ['Head', 0.09], ['LeftUpLeg', 0.08], ['RightUpLeg', 0.08], ['LeftLeg', 0.07], ['RightLeg', 0.07],
@@ -761,8 +761,12 @@ export class TripoWorld {
     lair.state = 'awake';
     lair.spawned = 0; lair.killed = 0;
     const who = [];
-    if (lair.boss) who.push([pick(lair.boss), true]);
-    for (let i = 0; i < lair.n; i++) who.push([pick(lair.pick), false]);
+    // (all: each of these, once, the first of them its chief: a set piece's own. src/core/setpieces.js.)
+    if (lair.all?.length) lair.all.forEach((id, i) => who.push([id, i === 0]));
+    else {
+      if (lair.boss) who.push([pick(lair.boss), true]);
+      for (let i = 0; i < lair.n; i++) who.push([pick(lair.pick), false]);
+    }
     this.claimed = this.claimed || new Set();
     this.loading.add(lair);
     let pending = 0;

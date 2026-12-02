@@ -4312,7 +4312,7 @@ export class HeroWorld {
     // What the fight itself wants of them (src/sim/dungeon.js order): not a step taken while the music's stopped; or
     // somewhere to be, once they're out of whatever's marked (the high rock, a pod to tread flat, the far side of a pillar).
     // (Out in the land, a world boss's: into the mark to share it, into the light. src/sim/worldboss.js order.)
-    const told = W?.inside ? W.order(h) : sim.wilds?.boss?.order?.(h) || null;
+    const told = W?.inside ? W.order(h) : sim.wilds?.boss?.order?.(h) || sim.wilds?.sets?.order(h) || null;
     if (told?.still) { h.goal = null; h.hold = Math.max(h.hold, 0.25); h.dodgeT = 0; if (h.role === 'heal') this.mend(h, true); return; }
     // (urgent: it matters more than what's under them: the rock above the tide is through the tide.)
     const out = told?.to && told.urgent ? null : sim.perils.danger(h.x, h.z);

@@ -374,6 +374,7 @@ export class Casting {
     }
     if (p.fired) return;
     p.fired = true;
+    this.castAt = sim.time; this.castN = (this.castN || 0) + 1;
     // (A staff is what you fight with between spells, and when there's no mana for one: it costs little.)
     const cost = (def.mana && !SPELLS.includes(def) ? def.mana * STAFF_THRIFT : STAFF_MANA) * (1 - this.thrift);
     // With no mana for it the shot still goes, for nothing and weaker (DRY_BITE): out of mana is never out of things to do.
@@ -531,6 +532,9 @@ export class Casting {
     if (k.dead || k.keeper) return false;
     // A knight's raised shield takes most of a spell from the front.
     if (k.spellGuard) { const through = k.spellGuard(sim, fromX, fromZ, dmg); dmg *= through; poise *= through; }
+    // (take: a set piece's own say in how much of this gets through, by where it came from and what it's made of: a
+    // lancer's shield, a ward. src/sim/setpieces.js.)
+    if (k.take) { const through = k.take(sim, fromX, fromZ, elem, dmg); dmg *= through; poise *= through; }
     // (A jelly's own make-up: amber shrugs off fire, pitch burns: src/sim/slimes.js SPECIES resist.)
     const res = k.sp?.resist?.[elem];
     if (res !== undefined) { dmg *= res; poise *= res; }
@@ -545,6 +549,9 @@ export class Casting {
     const dealt = dmg * iced * SPELL_BITE * this.power * (1 + (this.buffs.still?.def.sight || 0)) * (k.shrug ?? 1);
     k.hp -= dealt;
     k.playerHitT = sim.time;     // (The player had a hand in it: src/sim/sim.worker.js, whose kill it is.)
+    // (What struck it last, and a fight's own answer to being struck: src/sim/setpieces.js.)
+    k.hitElem = elem;
+    if (k.onSpell) k.onSpell(sim, dealt, elem, fromX, fromZ, x, z);
     // What a blow feels like: a white flash on what it struck, the view kicked a little, and for a heavy one or a kill the
     // world held for a twentieth of a second. (A held spell's bites are small, and don't stop anything.)
     if (dealt > 1 && sim.time > (this.flashT || 0)) {
@@ -734,6 +741,8 @@ export class Casting {
   // ---- casting ----
 
   fire(def, sim) {
+    // (When and where you last loosed a spell: what Old Gulper comes up under. src/sim/setpieces.js.)
+    this.castAt = sim.time; this.castN = (this.castN || 0) + 1;
     this[`cast_${def.cast}`](def, sim);
     sim.event(EV.SPELL_LOOSE, def.elem, def.i, sim.player.x, sim.player.y + EYE, sim.player.z);
   }
@@ -887,6 +896,8 @@ export class Casting {
 
   land(b, sim, foe, dx = 0, dy = 0, dz = 0, struck = true) {
     const { x, y, z, elem, def } = b;
+    // (Where your last bolt came down: what Old Gulper comes up under. src/sim/setpieces.js.)
+    this.landAt = [x, z]; this.landN = (this.landN || 0) + 1;
     // (A staff's shot that found something: mana back for it. STAFF_GIVE in src/sim/spells.js.)
     if (def.staff && foe && !b.gave) { b.gave = true; this.mana = Math.min(this.maxMana, this.mana + (def.give ?? STAFF_GIVE)); }
     const hit = this[`hit_${def.key}`];
@@ -1665,6 +1676,7 @@ export class Casting {
   // ---- what's held ----
 
   channel(def, dt, sim, first) {
+    this.castAt = sim.time; if (first) this.castN = (this.castN || 0) + 1;
     this[`hold_${def.cast}`](def, dt, sim, first);
   }
 
