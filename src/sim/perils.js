@@ -71,7 +71,7 @@ export class Perils {
   // its radius spreads (band: how wide the ring stays). ride: a body it stays on, pointing where that points (turn: off its
   // facing; ahead: metres in front). follow: a body it stays under until `lock` of the fuse has run. aim: a body it keeps
   // pointing at until then. from: who made it (the blow comes from there). spare(body): true for one it leaves alone.
-  // then(mark, perils, inside): called as it lands, with who was in it. soak: one to stand in, not to be out of (nobody
+  // then(mark, perils, inside, struck): called as it lands, with who was in it, and whom of them it hurt. soak: one to stand in, not to be out of (nobody
   // is steered out of it; a fight says who goes in). share: its dmg is split among those in it.
 
   mark(o) {
@@ -116,9 +116,12 @@ export class Perils {
         m.landed = true;
         const inside = vs.filter((v) => covers(m, v.x, v.z, 0.25) && !(m.jump && this.airborne(v)) && !m.spare?.(v));
         const dmg = m.share ? m.dmg / Math.max(1, inside.length) : m.dmg;
-        if (dmg > 0) for (const v of inside) this.hurt(v, dmg, fx, fz, m.knock, false, m.tag);
+        // (struck: those of them it found: not one rolled through it, or behind an Aegis. A mark with nothing to land
+        // strikes nobody; one that only asks who stood there reads `inside`.)
+        const struck = [];
+        if (dmg > 0) for (const v of inside) if (this.hurt(v, dmg, fx, fz, m.knock, false, m.tag)) struck.push(v);
         if (!m.quiet) this.land(m);
-        m.then?.(m, this, inside);
+        m.then?.(m, this, inside, struck);
       }
       if (m.t >= m.fuse + m.life) { if (m.t >= m.fuse + m.life + 0.3) { m.dead = true; gone = true; } continue; }
       if (m.spin) m.yaw += m.spin * dt;

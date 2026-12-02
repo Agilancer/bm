@@ -6,7 +6,7 @@ import { SITES } from '../core/lands.js';
 import { inDungeon } from '../core/dungeon.js';
 import { BOSS, BOSS_MOVES, BOSS_MOVE_KEYS, FACTIONS, FACTION_KEYS, MEETINGS, RAID_TOWNS, TEARS_KINDS, TEAR, WILD, WILD_VARIANTS, WORLD_BOSSES } from '../core/wilds.js';
 import { FIND_KINDS, FINDS, OUTPOSTS } from '../core/wilds-data.js';
-import { SETPIECES, setCalls } from '../core/setpieces.js';
+import { RULE_CALL, SETPIECES, setCalls } from '../core/setpieces.js';
 
 const SIDES = { goblin: 'goblins', kobold: 'kobolds', dead: 'the dead', brood: 'spiders', herd: 'goat men', pack: 'wolfkin', flock: 'harpies', wyrm: 'drakes',
   night: 'the things of the night', plague: 'the plague', cult: 'a cult', velscour: "Velscour's knights" };
@@ -329,7 +329,7 @@ export class WildsUI {
       // The set pieces (src/core/setpieces.js): its name and what's odd about it as you come on it; each call as the fight
       // makes it; and its fall, paid once in full and after that as any lair's chief is.
       case WILD.SET_NEAR: { const S = SETPIECES[a | 0]; if (S) { this.setOn = S.key; this.say(S.name.toUpperCase(), S.tell, 7); } break; }
-      case WILD.SET_CALL: { const S = SETPIECES[a | 0], line = S && S.calls[setCalls(S)[b | 0]]; if (line) o.call?.(line); break; }
+      case WILD.SET_CALL: { const S = SETPIECES[a | 0], line = S && ((b | 0) === RULE_CALL ? S.rule : S.calls[setCalls(S)[b | 0]]); if (line) o.call?.(line); break; }
       case WILD.SET_DOWN: {
         const S = SETPIECES[a | 0], lvl = e | 0, yours = (f | 0) === 1;
         this.setOn = null;

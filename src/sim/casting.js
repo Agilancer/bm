@@ -551,7 +551,7 @@ export class Casting {
     k.playerHitT = sim.time;     // (The player had a hand in it: src/sim/sim.worker.js, whose kill it is.)
     // (What struck it last, and a fight's own answer to being struck: src/sim/setpieces.js.)
     k.hitElem = elem;
-    if (k.onSpell) k.onSpell(sim, dealt, elem, fromX, fromZ);
+    if (k.onSpell) k.onSpell(sim, dealt, elem, fromX, fromZ, x, z);
     // What a blow feels like: a white flash on what it struck, the view kicked a little, and for a heavy one or a kill the
     // world held for a twentieth of a second. (A held spell's bites are small, and don't stop anything.)
     if (dealt > 1 && sim.time > (this.flashT || 0)) {
@@ -896,6 +896,8 @@ export class Casting {
 
   land(b, sim, foe, dx = 0, dy = 0, dz = 0, struck = true) {
     const { x, y, z, elem, def } = b;
+    // (Where your last bolt came down: what Old Gulper comes up under. src/sim/setpieces.js.)
+    this.landAt = [x, z]; this.landN = (this.landN || 0) + 1;
     // (A staff's shot that found something: mana back for it. STAFF_GIVE in src/sim/spells.js.)
     if (def.staff && foe && !b.gave) { b.gave = true; this.mana = Math.min(this.maxMana, this.mana + (def.give ?? STAFF_GIVE)); }
     const hit = this[`hit_${def.key}`];

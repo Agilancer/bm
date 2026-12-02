@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import { EV, INPUT, WEAPONS } from '../../src/core/layout.js';
 import { makeCast } from '../../src/core/heroes.js';
 import { edge, wayOut } from '../../src/core/perils.js';
-import { SETPIECES, setCalls } from '../../src/core/setpieces.js';
+import { RULE_CALL, SETPIECES, setCalls } from '../../src/core/setpieces.js';
 import { LAIRS, lairLevel } from '../../src/core/tripo-monsters.js';
 import { WATERS } from '../../src/core/lands.js';
 import { WILD } from '../../src/core/wilds.js';
@@ -74,7 +74,7 @@ function level(lvl) {
 let calls = {}, down = null;
 const ev0 = sim.event.bind(sim);
 sim.event = (type, ...a) => {
-  if (type === EV.WILD && a[0] === WILD.SET_CALL) { const name = setCalls(SETPIECES[a[1]])[a[2]]; calls[name] = (calls[name] || 0) + 1; if (process.env.TRACE) console.log(`  [${sim.time.toFixed(1)}] ${SETPIECES[a[1]].calls[name]}`); }
+  if (type === EV.WILD && a[0] === WILD.SET_CALL) { const name = a[2] === RULE_CALL ? 'RULE' : setCalls(SETPIECES[a[1]])[a[2]]; calls[name] = (calls[name] || 0) + 1; if (process.env.TRACE) console.log(`  [${sim.time.toFixed(1)}] ${name === 'RULE' ? SETPIECES[a[1]].rule : SETPIECES[a[1]].calls[name]}`); }
   if (type === EV.WILD && a[0] === WILD.SET_DOWN) down = a;
   return ev0(type, ...a);
 };
@@ -102,7 +102,7 @@ function play(kind, lairKey, home) {
   if (kind === 'slow' && told) seenOrder.last = told;
   let target = told?.target !== undefined ? sim.knights[told.target] : null;
   if (target && (target.dead || target.buried)) target = null;
-  if (!target && !(told?.hold)) target = live.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] || null;
+  if (!target && !(told?.hold)) target = live.filter((k) => !(k.down > 0) || live.every((q) => q.down > 0)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] || null;
   if (told?.hold && told.target === undefined) target = null;
   // (Nothing in reach, and the lair's not empty: toward whatever of it still stands, as anyone would.)
   let seek = null;
@@ -153,6 +153,11 @@ function play(kind, lairKey, home) {
       if (late && !(p.dodgeCd > 0) && p.stamina > 20) { inp[INPUT.DODGE]++; dodges++; }
     }
   }
+  // Walking and getting nowhere (a fence, a wall, a rock between): round it, one way and then the other.
+  { const u = (play.stuck ||= { x: p.x, z: p.z, t: 0, side: 1, slide: 0 });
+    u.t += DT;
+    if (u.t > 0.6) { if (Math.hypot(wx, wz) > 0.3 && Math.hypot(p.x - u.x, p.z - u.z) < 0.5 && !told?.still) { u.slide = 1.3; u.side = -u.side; } u.x = p.x; u.z = p.z; u.t = 0; }
+    if (u.slide > 0) { u.slide -= DT; const l = Math.hypot(wx, wz) || 1, sx = -wz / l * u.side, sz = wx / l * u.side; wx = wx / l * 0.25 + sx; wz = wz / l * 0.25 + sz; faceGo = true; } }
   const L = Math.hypot(wx, wz);
   let yaw = p.yaw;
   if (told?.face !== undefined) yaw = told.face;
@@ -168,7 +173,7 @@ function play(kind, lairKey, home) {
   const may = !told?.hold && !told?.still && ((target && facing && !faceGo) || told?.cast);
   inp[INPUT.SPELL] = told?.fire ? FIREBOLT : st.spell;
   if (target && facing) { const d = Math.hypot(target.x - p.x, target.z - p.z) || 1; inp[INPUT.PITCH] = Math.atan2(target.y + (target.hover || 0) + Math.min((target.meta?.height || 1.6) * 0.5, 3) - (p.y + 1.6), d); }
-  else if (told?.cast) inp[INPUT.PITCH] = -0.5;
+  else if (told?.cast) inp[INPUT.PITCH] = -0.22;
   if (!may) { inp[INPUT.CAST] = 0; held = 0; return target; }
   if (sim.casting.mana < 14) wand = true; else if (sim.casting.mana > 60) wand = false;
   if (wand) { inp[INPUT.CAST] = 0; held = 0; if ((wandT -= DT) <= 0 && (told?.cast || Math.hypot(target.x - p.x, target.z - p.z) < REACH + 1)) { wandT = 0.9; inp[INPUT.ATTACK]++; } }
@@ -190,12 +195,21 @@ async function fight(Sp, kind) {
   for (const l of T.lairs) if (l !== lair) { l.state = 'cleared'; l.at = sim.time; }
   // From the side away from the lake, where there is one; else from the south.
   let a = Sp.key === 'drowned_bride' ? Math.atan2(base.x - SALLOW.x, base.z - SALLOW.z) : Math.PI;
-  for (let i = 0; i < 12 && sim.world.inside(base.x + Math.sin(a) * 46, base.z + Math.cos(a) * 46, 1); i++) a += 0.5;
-  p.x = base.x + Math.sin(a) * 46; p.z = base.z + Math.cos(a) * 46; p.y = sim.world.height(p.x, p.z); p.vx = p.vz = 0; p.yaw = a + Math.PI;
+  // (From as far off as there's a clear way in from: no wall, fence or rock between where it starts and the lair's middle.
+  // The Cairnfield and the mill are walled about; a person walks round to the gap, and this starts there.)
+  let R = 46;
+  { // (Walked, half a metre at a time, by the world's own way of keeping a body out of things: does it get there?)
+    const walks = (q, R0) => { const pos = new Float32Array([base.x + Math.sin(q) * R0, 0, base.z + Math.cos(q) * R0]); if (sim.world.inside(pos[0], pos[2], 0.8)) return false;
+      for (let i = 0; i < R0 * 3; i++) { const dx = base.x - pos[0], dz = base.z - pos[2], d = Math.hypot(dx, dz); if (d < 7) return true; const x0 = pos[0], z0 = pos[2]; pos[0] += dx / d * 0.5; pos[2] += dz / d * 0.5; pos[1] = sim.world.height(pos[0], pos[2]); sim.world.resolve(pos, 0.45, pos[1] + 0.2); if (Math.hypot(pos[0] - x0, pos[2] - z0) < 0.2) return false; }
+      return false; };
+    let found = false;
+    for (const R0 of [46, 34, 24, 16, 11]) { for (let i = 0; i < 16 && !found; i++) { const q = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.39; if (walks(q, R0)) { a = q; R = R0; found = true; } } if (found) break; }
+    if (process.env.POS) console.log(`   in from ${R} m, ${found ? 'by a clear way' : 'NO WAY FOUND'}`); }
+  p.x = base.x + Math.sin(a) * R; p.z = base.z + Math.cos(a) * R; p.y = sim.world.height(p.x, p.z); p.vx = p.vz = 0; p.yaw = a + Math.PI;
   for (let i = 0; i < 5; i++) tick();
   p.hp = p.maxHp; sim.casting.mana = sim.casting.maxMana; p.stamina = 100;
   calls = {}; down = null; blows.length = 0; jumps = 0; dodges = 0; held = 0; wand = false; seenOrder = null;
-  st.spell = kind === 'naive' && Sp.verb === 'burn' ? FROST : FIREBOLT;
+  st.spell = FIREBOLT;
   P.tally = { hits: 0, dmg: 0, by: {} };
   for (let i = 0; i < 120 * 12 && !(lair.spawned > 0 && !T.loading.has(lair)); i++) { tick(); if (i % 8 === 0) await breathe(); }
   const home = [base.x, base.z, 30];
@@ -208,7 +222,9 @@ async function fight(Sp, kind) {
     const f = F(), engaged = bodies().some((m) => !m.dead && m.aggro);
     if (began < 0 && !engaged) {
       // In toward it till something's noticed.
-      const dx = base.x - p.x, dz = base.z - p.z, d = Math.hypot(dx, dz);
+      // (To its middle; and from there to whatever of it stands nearest, if that's not at its middle.)
+      let dx = base.x - p.x, dz = base.z - p.z, d = Math.hypot(dx, dz);
+      if (d < 8) { const n = bodies().filter((m) => !m.dead).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (n) { dx = n.x - p.x; dz = n.z - p.z; d = Math.hypot(dx, dz) + 4; } }
       inp[INPUT.YAW] = Math.atan2(dx, dz); inp[INPUT.MOVE_Z] = d > 4 ? 1 : 0; inp[INPUT.MOVE_X] = 0; inp[INPUT.CAST] = 0; inp[INPUT.SPRINT] = 0;
       if (t > 60) { end = 'nothing came'; break; }
     } else {
@@ -225,11 +241,12 @@ async function fight(Sp, kind) {
       if (p.hp < hpWas) took += hpWas - p.hp;
       hpWas = p.hp;
       if (sim.casting.mana < 14) dry += DT;
-      if (bodies().some((m) => !m.dead && m.openT > 0)) openT += DT;
+      if (bodies().some((m) => !m.dead && (m.openT > 0 || m.backRing || f?.bare === m))) openT += DT;
       const now = total();
       if (now < lastHp - 0.5) { idle = 0; if (shotAt < 0) shotAt = t - began; } else { idle += DT; worstIdle = Math.max(worstIdle, idle); }
       lastHp = now;
     }
+    if (process.env.POS && (sim.tick % 300) === 0) console.log(`   pos ${p.x.toFixed(1)},${p.z.toFixed(1)} y ${p.y.toFixed(1)} v ${Math.hypot(p.vx,p.vz).toFixed(1)} in ${inp[INPUT.MOVE_X].toFixed(2)},${inp[INPUT.MOVE_Z].toFixed(2)} yaw ${p.yaw.toFixed(2)}/${inp[INPUT.YAW].toFixed(2)} inside ${sim.world.inside(p.x,p.z,0.5)} gs ${sim.gameState} began ${began} lair ${base.x},${base.z}`);
     if (process.env.TRACE && (sim.tick % 600) === 0) console.log(`  t ${t.toFixed(0)} p ${(p.hp / p.maxHp * 100).toFixed(0)}% mana ${sim.casting.mana.toFixed(0)} | ${bodies().map((m) => `${m.dead ? 'x' : (m.hp / m.maxHp * 100).toFixed(0)}${m.openT > 0 ? '*' : ''}${m.buried ? 'u' : ''}@${Math.hypot(m.x - p.x, m.z - p.z).toFixed(0)}`).join(' ')} | marks ${P.marks.length}`);
     if (p.dead) { end = 'died'; if (process.env.TRACE) console.log(`  last blows (of ${p.maxHp.toFixed(0)}): ${blows.join(', ')}`); break; }
     if (down) { end = 'won'; break; }

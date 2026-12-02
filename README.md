@@ -456,6 +456,84 @@ shows. The places are 342,000 triangles on a PC (261,000 before); a phone's land
 stones out and is no bigger than it was (`tests/sites-lean.test.mjs`). **Nobody has played it by hand; a coven, a nest,
 a roost, a den and a drake's bed haven't been looked at; no real phone has run it.**
 
+### The set pieces: twenty lairs with a rule of their own
+
+A lair of the land was three to five of something, shot for ten to thirty seconds: `node tools/setpieces/play.mjs
+lair:dark_wolf_w` plays one with a scripted wizard of its level in decent gear, and of six tried, that wizard won five
+standing still. Twenty of the lairs are now a **set piece** each: a fight with one rule that no other fight has
+(`src/core/setpieces.js` says which lairs, and each rule in a sentence; `src/sim/setpieces.js` is the fights). Nothing in
+the land moved for them: each stands at a lair that was there, with the same quests sending you to it.
+
+| Level | Where (lair) | The fight | What it asks of your hands |
+| --- | --- | --- | --- |
+| 1 | `lost_children` | The Lantern-Child | Kill the one that carries the light first: the rest go blind |
+| 2 | `goblin_camp` | The Powder Cache | Stand on their powder till the fire-pot's thrown, then run: it blows them up |
+| 4 | `dark_children_s` | The Little Choir | Run *to* the singer: the only quiet is at its feet |
+| 5 | `mill_dolls` | The Miller's Company | Hard while they stand still: turn on one as it creeps |
+| 6 | `werewolf` | Greymuzzle | Sidestep the pounce, strike it while it's winded |
+| 6 | `goat_ring` | The Ring of Horns | Stand between the Ram-Father and a goat, so its charge runs on into him |
+| 6 | `cairn_keepers` | The Keeper of the Cairns | Three blows on him before his chant's ring fills |
+| 8 | `falls_drake` | Cindermaw | Stand close and be out of three breaths: then it's spent |
+| 9 | `thorn_stragglers` | The Stragglers' Fever | Fevered, run one of them down and touch it |
+| 9 | `sallow_drowned` | The Drowned Bride | Be out of her reach when she reaches: it hauls her out of the lake |
+| 9 | `wayhouse_dead` | The Wayhouse Dead | Finish what falls where it lies: three blows, or one of fire |
+| 10 | `barrow_lords` | The Two Who Share a Grave | Wear both down, kill them within eight seconds of each other |
+| 11 | `toll_ambush` | The Toll-Taker | Don't strike him while his hand's out |
+| 11 | `rust_bat` | The Blind Bat | Stand still and cast nothing as its shriek goes over you |
+| 12 | `moor_golem` | The Moor-Walker | Jump the ring its stamp sends out |
+| 13 | `fungal_brood` | The Fungal Mother | Lead her brood out of her ring before you kill them |
+| 14 | `crown_sitters` | The Sitters | Three sway together, two aren't there: strike the one out of step |
+| 14 | `maiden_coven` | The Maiden Coven | One ward between three: strike the one with the gold ring, and follow it |
+| 15 | `waste_lancers` | The Lancers' Line | Walk round behind a lancer: his shield only faces front |
+| 16 | `fen_worm` | Old Gulper | When it dives, throw a spell at the ground away from you: it comes up there |
+
+**What they all hold to.**
+
+- **One rule, told three times.** As you come on it, a banner with its name and what to do (`tell`: an instruction with a
+  verb in it, not a riddle: the first draft's were riddles, and a critic said so). As it happens, a line on the ticker
+  (`calls`). And the rule itself, said again on the ticker, the first time not knowing it costs you (`T.call(F, name,
+  every, true)`).
+- **A gold ring under a monster means one thing in all twenty:** it's open, strike now (`T.open`). A zero-damage mark is
+  also the fights' only instrument panel: a ring filling at a chanter's feet, a hollow ring while a hand is out, three
+  embers behind a drake for its three breaths, the reach round the Fungal Mother.
+- **Nothing locks.** A player who never learns the rule still wins, slower and bloodier; each fight's comment says how
+  (`// Not knowing:`), and `tests/setpieces.test.mjs` fails a fight that doesn't say.
+- **Everything that hurts is a mark or a shot of `sim.perils`**, so the party and auto-play read it as they read any
+  other. What isn't a mark to be out of is said by `order(F, body)`: what someone who knew the rule would do just now
+  (somewhere to be, not a step, which of them to strike or none, which way to look). The party does the first two
+  (`src/sim/hero.js`), auto-play all of it (posted with the perils, `src/sim/perils.js` post; `tactics` in
+  `src/ui/autowarrens.js`; `delve` and `combat` in `src/ui/autobrain.js`).
+- **No new body, picture or sound.** The named ones (`SET_VARIANTS`: the Ram-Father, Greymuzzle, Cindermaw, Old Gulper
+  and ten more) are the land's own bodies at a new size, as the Warrens' bosses are, loaded when you come near and not
+  before. A set piece's bodies have more life than their kind (`life` on each fight: a rule has to come round three
+  times to be a rule).
+- **Paid once in full.** The first time one falls: experience, three drops and a count of how many of the twenty you've
+  done, kept in the save; after that, as a lair's chief is (`WILD.SET_DOWN` in `src/ui/wilds.js`).
+
+**The hooks they needed** (each one line, each for anything to use): a body's `take(sim, fromX, fromZ, elem)` (how much
+of a spell gets through, by where it came from) and `onSpell(sim, dealt, elem, fromX, fromZ, x, z)` (its answer to being
+struck) in `Casting.hurt`; `castAt`, `castN`, `landAt` and `landN` on the casting (when you last loosed a spell, and where
+a bolt last landed); a mark's `then(mark, perils, inside, struck)` now says whom it hurt as well as who stood in it (a
+roll through it isn't a hit); a lair's `all` (every body by name) in `TripoWorld.wake`.
+
+**How they're judged, since nobody can measure fun.** `node tools/setpieces/play.mjs` plays each fight in the sim with no
+page, four ways: a wizard who **knows** the rule (does what `order` says), one who's **naive** (shoots what's nearest),
+one who's **slow** (knows, but sees everything half a second late, as a person does) and one who stands **still**. All
+keep out of what's marked except the last. `node tools/setpieces/judge.mjs` reads its numbers and holds each fight to
+nine things a fight that's any good has: *fair* (knowing wins), *humane* (so does slow), *teeth* (still dies), *worth*
+(naive pays for it in time, blood or losses), *no lock* (everyone finishes), *length* (35 to 120 s), *tension* (life
+goes under 85% and not under 15%), *rhythm* (the rule comes round four to fourteen times a minute, never twelve seconds
+without hurting something) and *payoff* (open a tenth to a half of the fight). The first three failing means broken;
+the rest mean dull. Two critics read the designs cold before any of that, and their notes rebuilt three fights and
+changed something in every one of the other seventeen (the end of `docs/SET-PIECES.md`).
+
+**Checked:** `node --test tests/setpieces.test.mjs` (each whole, at its lair, words short enough, no two alike, enough
+bodies for every quest that counts kills there, Velscour's own only in his country), the two tools above, and
+`node tools/autoplay/check.mjs`. **Not seen:** any of it, on a screen. They were made on a machine whose software GPU
+loses its device in seconds, so no picture of one exists. Whether a gold ring under a goat reads at a glance, whether the
+dolls' creak is heard, and whether any of it is fun in the hand are for whoever plays it first; `docs/SET-PIECES.md`
+lists what to look at.
+
 ### The cathedral and the catacombs
 
 Out east of the village, along the church road and 60 m past the last of the town, through the great door at x = 156: the nave, the pulpit, the back office, a long stair, then the Bell Crypt, Reliquary, Gallery, Ossuary, Founders' Hall, Abbots' Gallery and Tomb. Undead are stood at the catacombs' spawn points as you go down (`stepCatacombs` in `src/sim/undead.js`), reusing bodies, because there are more places than bodies. Each place is filled once while you're down there, and again once you've been up out of the catacombs four minutes (`RISE_AGAIN`). Your hired party fights there with you; the other Tessariels keep out of the church.

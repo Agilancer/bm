@@ -32,7 +32,7 @@ const med = (a) => { const s = a.slice().sort((x, y) => x - y); return s.length 
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
 const pct = (v) => `${Math.round(v * 100)}%`;
 // (A rule that never comes up isn't in passive calls like these: they're said once, of the place.)
-const QUIET = new Set(['creak', 'flees', 'under', 'twice', 'two', 'last', 'walks', 'alone', 'comes']);
+const QUIET = new Set(['RULE', 'creak', 'flees', 'under', 'twice', 'two', 'last', 'walks', 'alone', 'comes']);
 
 let broken = 0, dull = 0;
 const rows = [];
