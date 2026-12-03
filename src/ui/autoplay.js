@@ -70,10 +70,14 @@ body.playing #autoStatus.shown { display: block; }
 #autoLog .foot button { font: inherit; color: #d8e8ee; background: #142028; border: 1px solid #2a4a5a; padding: 7px 12px; cursor: pointer; }
 #autoLog .foot button:hover { border-color: #8fe0ff; }
 #autoStatus.live { pointer-events: auto; cursor: pointer; }
-#autoMenu { position: fixed; z-index: 47; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(820px, 96vw); max-height: 90vh; overflow: auto; display: none;
+/* (Its head and its foot stay put and the middle scrolls: on a phone's short screen Begin was below the fold. And it keeps
+   clear of a phone's notch, as every menu does.) */
+#autoMenu { position: fixed; z-index: 47; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(820px, 96vw); width: min(820px, calc(100vw - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right), 8px))); max-height: 90vh; max-height: 90dvh; overflow: hidden; display: none;
   background: linear-gradient(180deg, rgba(10,18,24,.97), rgba(6,10,14,.97)); border: 1px solid #2a6a8a; box-shadow: 0 10px 40px #000c, 0 0 18px rgba(42,176,255,.18);
   color: #e2eef4; font: 14px Georgia, serif; padding: 0; box-sizing: border-box; }
-#autoMenu.on { display: block; }
+#autoMenu.on { display: flex; flex-direction: column; }
+#autoMenu > .top, #autoMenu > .foot { flex: none; }
+#autoMenu > .cols, #autoMenu > .solo { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 #autoMenu .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 14px 20px 10px; border-bottom: 1px solid #1d3a48; }
 #autoMenu h2 { margin: 0; font: 700 21px Cinzel, Georgia, serif; color: #8fe0ff; letter-spacing: .06em; }
 #autoMenu .now { font-size: 12px; color: #93acb8; text-align: right; }
@@ -113,7 +117,18 @@ body.playing #autoStatus.shown { display: block; }
 #autoMenu .foot button.go:hover { background: #bff0ff; }
 #autoMenu .solo { padding: 14px 20px 14px; }
 #autoMenu .cards.grind { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (max-width: 680px) { #autoMenu .cols { grid-template-columns: 1fr; } #autoMenu .col + .col { border-left: 0; border-top: 1px solid #1d3a48; } #autoMenu .foci { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-height: 480px) {
+  #autoMenu .top { padding: 8px 16px 6px; }
+  #autoMenu h2 { font-size: 17px; }
+  #autoMenu .col { padding: 10px 16px; }
+  #autoMenu .solo { padding: 10px 16px; }
+  #autoMenu h3:not(:first-child) { margin-top: 10px; }
+  #autoMenu .hint { min-height: 0; margin-top: 4px; }
+  #autoMenu .foot { padding: 6px 16px 8px; }
+  #autoMenu .cards.grind { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* (One column only on a screen too narrow for two: a small phone on its side, 667 wide, keeps both in sight.) */
+@media (max-width: 560px) { #autoMenu .cols { grid-template-columns: 1fr; } #autoMenu .col + .col { border-left: 0; border-top: 1px solid #1d3a48; } #autoMenu .foci { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 `;
 
 const lower = (s) => s[0].toLowerCase() + s.slice(1);
@@ -322,7 +337,7 @@ export class AutoPlay {
     const head = this.statusEl.querySelector('.as-head span');
     if (head) head.innerHTML = this.on ? `Auto-play · <span class="as-mode">${MODES[this.mode]?.name || ''}</span>` : 'Auto-play';
     const small = this.statusEl.querySelector('small');
-    small.textContent = this.on ? `Level ${this.o.pack.level} · quests ${n} of ${all.length} done${this.o.input.touch ? ' · click to change' : ''}` : '';
+    small.textContent = this.on ? `Level ${this.o.pack.level} · quests ${n} of ${all.length} done${this.o.input.touch ? ' · tap to change' : ''}` : '';
     small.insertAdjacentHTML('beforeend', '<u>log</u>');
   }
 
@@ -420,7 +435,7 @@ export class AutoPlay {
     const seg = (attr, opts, now) => `<div class="seg">${opts.map(([k, name]) => `<button type="button" data-${attr}="${k}"${k === now ? ' class="sel"' : ''}>${name}</button>`).join('')}</div>`;
     const focus = FOCI.some(([k]) => k === st.autoFocus) ? st.autoFocus : 'best';
     const foci = FOCI.map(([k, name]) => `<button type="button" data-f="${k}" style="--c:${FOCUS_COLOR[k]}"${k === focus ? ' class="sel"' : ''}>${name}</button>`).join('');
-    const now = this.on ? `<span class="now">Now: <b>${MODES[this.mode]?.name || ''}</b></span>` : '<span class="now">He plays on his own. P turns it on and off.</span>';
+    const now = this.on ? `<span class="now">Now: <b>${MODES[this.mode]?.name || ''}</b></span>` : `<span class="now">He plays on his own. ${this.o.input.touch ? 'The Auto button' : 'P'} turns it on and off.</span>`;
     const foot = this.on
       ? '<button type="button" data-a="recap">Recap</button><button type="button" data-a="log">Balance log</button><button type="button" data-a="stop">Stop auto-play</button><button type="button" class="go" data-a="go">Carry on</button>'
       : '<button type="button" data-a="cancel">Cancel</button><button type="button" class="go" data-a="go">Begin</button>';
@@ -448,6 +463,8 @@ export class AutoPlay {
     goLabel();
     this.menuHints();
     M.classList.add('on');
+    // (On a short screen the middle scrolls: what's chosen is in sight as it opens.)
+    M.querySelector('.card.sel')?.scrollIntoView?.({ block: 'nearest' });
     this.menuT = 0;
     this.o.audio.play?.('uiOpen', null, 0, 0, 0.4, 1, false);
   }
@@ -514,6 +531,7 @@ export class AutoPlay {
     for (const b of this.menu.querySelectorAll('[data-g]')) b.onclick = () => this.pickGrind(b.dataset.g, chosen);
     this.wire();
     this.menu.classList.add('on');
+    this.menu.querySelector('.card.sel')?.scrollIntoView?.({ block: 'nearest' });
     this.menuT = chosen ? 0 : MENU_WAIT;
     this.o.audio.play?.('uiOpen', null, 0, 0, 0.4, 1, false);
   }

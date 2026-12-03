@@ -296,7 +296,8 @@
     #spellbook { padding: calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); overflow: hidden; align-items: stretch; }
     #spellbook h2, #spellHint { display: none; }
     #spellClose { top: calc(6px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); height: 40px; padding: 0 10px; font-size: 12px; }
-    #spellSlots { width: auto; margin: 0 76px 5px 0; gap: 4px; }
+    /* (Clear of Close, which the painted button makes 86 wide: the last slot ran under it.) */
+    #spellSlots { width: auto; margin: 0 96px 5px 0; gap: 4px; }
     #spellSlots .lslot { flex-direction: row; justify-content: center; gap: 5px; min-height: 0; height: 40px; padding: 2px 4px 2px 15px; }
     #spellSlots .lslot b { left: 4px; top: 1px; font-size: 11px; }
     #spellSlots .ic { flex: none; width: 24px; height: 24px; }

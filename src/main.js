@@ -1050,7 +1050,8 @@ async function boot(plan, poolSize) {
     }
     tracker.update(dt);
     if (!input.enabled || state.paused) return;
-    played += dt; playT += dt; runT += dt; noteT += dt;
+    // (Never backwards: a frame whose clock stepped back left the pause card saying "Played -1 h -1 min".)
+    if (dt > 0) { played += dt; playT += dt; runT += dt; noteT += dt; }
     // Lisandra's door east, due at twelve minutes played whatever Bram's errand has come to: the first visit to Phobos is to
     // come in the game's first quarter hour (src/folk/first-visit.js DOOR_DUE). Once her own work's taken, so she's met.
     const Q = townUI.quests;
