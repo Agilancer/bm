@@ -116,10 +116,14 @@ export function delveShot(key, roomId, { seconds = 3, settle = 18, own, boss } =
 // ahead, metres right] and woken (bm.cmd 24), the hour set. view: 'first' (the game's own eye, the hands) or 'third'.
 export const ROSTER = { goblin: 0, possessed: 6, plagueGiant: 10, boneGolem: 13, skelGiant: 14, necro: 17, vKnight: 21, plagueKnight: 24,
   kobold: 35, harpyQueen: 39, werebat: 43, dragonling: 44, goatman: 52, demonRed: 57, demonBlack: 55, dragonRed: 60, dragonBlack: 58, dragonUndead: 61, spider: 62, worm: 64, werewolf: 66 };
+// (Once loaded the browser keeps it; the first time in a fresh browser takes far longer.)
+const LOADED = new Set();
 async function preload(h, idxs, x, z) {
   if (!idxs.length) return;
   for (const i of idxs) await h.ev(([i, x, z]) => bm.cmd(24, i, x, z), [i, x, z]);
-  await h.settle(7);
+  const fresh = idxs.some((i) => !LOADED.has(i));
+  for (const i of idxs) LOADED.add(i);
+  await h.settle(fresh ? 25 : 7);
   await h.ev(() => bm.cmd(29));
 }
 async function stage(h, { at, face, foes = [], hr = 17, view = 'first', settle = 16, party = 0 }) {
