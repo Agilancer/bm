@@ -102,6 +102,8 @@ for (const shot of list) {
     // (DEBUG=1: where the player and the eye are as it starts.)
     const where = () => page.evaluate(() => { const s = bm.snap(), H = L.H, c = bm.view.overrideCam || bm.view.cam; return JSON.stringify({ me: [s[H.PX], s[H.PY], s[H.PZ]].map((v) => +v.toFixed(1)), tp: s[H.TP], eye: [c.x, c.y, c.z, c.fx, c.fy, c.fz].map((v) => +(+v).toFixed(2)), over: !!bm.view.overrideCam, warrens: !!bm.warrensState()?.inside }); });
     if (process.env.DEBUG) console.log(`[${shot.name}] start`, await where());
+    // (Fallen while it was set up, whatever felled him: up again where he lies, bm.cmd 30.)
+    if (await page.evaluate(() => { if (bm.snap()[L.H.HP] > 0) return false; bm.cmd(30); bm.cmd(8); return true; })) { console.log(`[${shot.name}] the player was down: up again`); await sleep(1500); }
     const w = WANT[shot.name] || { from: 0, to: shot.seconds };
     const first = Math.floor(w.from * FPS), last = process.env.SECS ? first + Math.round(+process.env.SECS * FPS) : Math.ceil((w.to + 0.1) * FPS);
     const keepAt = SCOUT ? new Set([first, Math.round((first + last) / 2), last - 2]) : null;

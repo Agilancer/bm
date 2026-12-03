@@ -142,7 +142,16 @@ async function stage(h, { at, face, foes = [], hr = 17, view = 'first', settle =
   }
   await h.ev(() => bm.cmd(8));
   await h.settle(2.5);
+  await alive(h);
   await h.ev(([f]) => { bm.look(f, -0.08); bm.cmd(8); }, [face]);
+}
+// (Fallen while it was set up, whatever felled him: up again where he lies, bm.cmd 30.)
+async function alive(h) {
+  const dead = await h.ev(() => { const s = bm.snap(), H = L.H; return s[H.HP] <= 0; });
+  if (!dead) return;
+  console.log('[film] the player was down: up again');
+  await h.ev(() => { bm.cmd(30); bm.cmd(8); });
+  await h.settle(1.5);
 }
 // Casts spell `key` (held for `hold` seconds, or a tap) at the frame where t passes `when`; pitch to aim down (where it lands).
 async function castAt(h, t, when, key, { hold = 0, pitch } = {}) {
