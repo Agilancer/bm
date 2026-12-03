@@ -86,7 +86,7 @@ function roomCam(D, r, k) {
   const e0 = [x + (r.hx ?? r.r) * 0.25, fy + up, z + hz * 0.78], e1 = [x + (r.hx ?? r.r) * 0.12, fy + up * 0.9, z + hz * 0.45];
   return cam(lerp3(e0, e1, k), [x - (r.hx ?? r.r) * 0.1, fy + up * 0.55, z - hz], 62 * DEG);
 }
-export function delveShot(key, roomId, { seconds = 3, settle = 18, own, boss } = {}) {
+export function delveShot(key, roomId, { seconds = 3, settle = 12, own, boss } = {}) {
   const D = delveByKey(key);
   const r = D.rooms.find((q) => q.id === roomId) || D.rooms.slice().sort((a, b) => (b.hx ?? b.r) * (b.hz ?? b.r) - (a.hx ?? a.r) * (a.hz ?? a.r))[0];
   const mine = own && (D.shots || []).find((q) => q[0] === own);
@@ -99,7 +99,8 @@ export function delveShot(key, roomId, { seconds = 3, settle = 18, own, boss } =
     return roomCam(D, r, k);
   };
   return {
-    name: `dv_${key}`, seconds, delve: D.name,
+    // (Each is under a second of the cut, in the dark, fast: drawn smaller, the game's sharpened upscale doing the rest.)
+    name: `dv_${key}`, seconds, delve: D.name, ownEye: true, scale: 0.38,
     async setup(h) {
       await h.ev(() => { bm.renderer.hideVM = true; bm.view.viewSwitch?.set(false); });
       await h.ev(([room, calm]) => { bm.warrens('room', { room }); if (calm) bm.warrens('calm', { delve: calm }); }, [mine ? mine[1] : r.id, key]);
