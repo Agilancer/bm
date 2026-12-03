@@ -87,7 +87,7 @@ def clip(frames_dir, cards_dir, tmp, i, c, draft):
         chain += ',scale=960:540'
     chain += ',format=yuv420p[v]'
     run(['ffmpeg', '-v', 'error', '-y', *inputs, '-filter_complex', chain, '-map', '[v]', '-frames:v', str(n),
-         '-c:v', 'libx264', '-preset', 'ultrafast' if draft else 'slow', '-crf', '24' if draft else '12', '-r', str(FPS), out])
+         '-c:v', 'libx264', '-preset', 'ultrafast' if draft else 'fast', '-crf', '24' if draft else '10', '-r', str(FPS), out])
     return out
 
 
