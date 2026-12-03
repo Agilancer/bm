@@ -143,8 +143,11 @@ function run() {
 // each asks for, so the people in the street move on the same amount every frame. (At its own 60 a second on a 144 Hz screen,
 // three frames in five showed them where they'd been.) A frame shorter than SHORTEST waits for the next. When no frames come, its
 // own 60. (Only where it can wait without blocking, for the talk, flags and routes it's sent.)
+// (Filming, as the sim's: tools/trailer/film.mjs.)
+let FRAMELESS = 100;
+self.addEventListener('message', (e) => { if (e.data.type === 'film') FRAMELESS = e.data.on ? 1e12 : 100; });
 async function paced() {
-  const c = map.ctrl, SHORTEST = 1000 / 170, FRAMELESS = 100;
+  const c = map.ctrl, SHORTEST = 1000 / 170;
   let seq = Atomics.load(c, FCTRL.PACE_SEQ), done = Atomics.load(c, FCTRL.PACE_US), frameAt = -1e9;
   for (;;) {
     const asked = Atomics.load(c, FCTRL.PACE_SEQ), now = performance.now();

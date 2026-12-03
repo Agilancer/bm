@@ -564,7 +564,7 @@ class Sim {
       case 26: this.warrens?.toPortal(a); break;   // you and your party to delve a's portal (src/sim/dungeon.js toPortal)
       // The beacon stone: you and your party home to (b, c) facing a, by Bellmourn's seal (src/ui/beacon.js, src/sim/dungeon.js home).
       case 28: if (this.warrens) this.warrens.home(b, c, a); else { p.x = b; p.z = c; p.y = this.world.height(b, c); } break;
-      case 8: p.hp = p.maxHp; break;
+      case 8: p.hp = p.maxHp; if (this.casting) this.casting.mana = this.casting.maxMana; break;   // (life and mana filled: tests, and filming spells, tools/trailer)
       case 27: { // a knight (or whatever's in its place; the nearest thing alive, with a under 0) killed outright, as by a blow from where you stand with weight b: to see it fall (tools/ragdoll/shots.mjs)
         let m = k;
         if (a < 0) { m = null; for (const q of this.knights) if (!q.dead && !q.dormant && q.rig && (!m || Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(m.x - p.x, m.z - p.z))) m = q; }
@@ -588,6 +588,7 @@ class Sim {
       case 15: this.manual = false; break;
       case 12: this.knights.forEach((n) => { if (n.wakeAt !== undefined) n.wakeAt = 0; }); break;
       case 24: this.tripo?.standHere(a | 0, b, c); break;   // a Tripo monster (its place in roster.json) stood at b, c, facing you, for tests and reviews
+      case 29: this.tripo?.clearStood(); break;   // and all those stood up so, gone (tools/trailer: between shots)
       case 25: if (this.tripo) this.tripo.testPal = this.tripo.palNames[a | 0]; break;   // and the palette those wear (palettes.json, by place)
       // The town guard, for tests: where each is, what he's at, and what the watch has done (src/sim/town-watch.js).
       case 43: console.log('[watch] ' + JSON.stringify({ guards: (this.watch?.guards || []).map((g) => ({ i: this.knights.indexOf(g), suit: g.opts.suit, x: +g.x.toFixed(1), z: +g.z.toFixed(1), state: g.state, hp: Math.round(g.hp), hostile: g.hostile, dead: g.dead, duty: g.duty ? this.knights.indexOf(g.duty) : -1, target: g.target ? (g.target === p ? 'player' : this.knights.indexOf(g.target)) : null, routeI: g.routeI })), velscour: this.knights.filter((n) => n instanceof Knight && n.kind === 0).map((n) => ({ i: this.knights.indexOf(n), x: +n.x.toFixed(1), z: +n.z.toFixed(1), state: n.state, hp: Math.round(n.hp), dead: n.dead, target: n.target ? (n.target === p ? 'player' : this.knights.indexOf(n.target)) : null })), player: [+p.x.toFixed(1), +p.z.toFixed(1), Math.round(p.hp)], log: this.watch?.log.slice(-12) })); break;
@@ -856,7 +857,11 @@ ${err.stack}` }); }
   // SHORTEST isn't stepped for: its time goes with the next. With no frames coming (a hidden tab, a phone, which isn't paced, a
   // page with nothing drawn) it goes back to its own clock, and to the frames again when they come.
   const ctrl = sim.shared.ctrl;
-  const TICK_MS = 1000 / hz, SHORTEST = 1000 / 170, FRAMELESS = 100, MOST = 100;
+  // (Filming, tools/trailer/film.mjs: frames come seconds apart, each still asking for its own time, and the world never runs on by
+  // itself between them. Set by a 'film' message, so it can run on its own clock while a shot is set up.)
+  const TICK_MS = 1000 / hz, SHORTEST = 1000 / 170, MOST = 100;
+  let FRAMELESS = 100;
+  self.addEventListener('message', (e) => { if (e.data.type === 'film') FRAMELESS = e.data.on ? 1e12 : 100; });
   let seq = Atomics.load(ctrl, CTRL.PACE_SEQ), done = Atomics.load(ctrl, CTRL.PACE_US), frameAt = -1e9;
   // (Waited for without blocking where the browser can, so messages, saves and loads, come in between ticks. Otherwise an exact
   // sleep, let go now and then for them.)
