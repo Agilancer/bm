@@ -116,9 +116,14 @@ for (const shot of list) {
     // set up: after a teleport it can still be on its way from the last place. Drawn small, frame by frame, till it's with him.)
     if (!shot.ownEye) {
       await setScale(CHEAP);
+      // (And still: it swings round behind him after a turn, near him all the while.)
+      let was = null;
       for (let k = 0; k < 240; k++) {
-        const far = await page.evaluate(() => { const s = bm.snap(), H = L.H, c = bm.view.overrideCam || bm.view.cam; return s[H.TP] > 0.5 && !bm.view.overrideCam ? Math.hypot(c.x - s[H.PX], c.y - s[H.PY], c.z - s[H.PZ]) : 0; });
-        if (far < 9) { if (k) console.log(`[${shot.name}] eye with the player after ${k} frames`); break; }
+        const [far, eye] = await page.evaluate(() => { const s = bm.snap(), H = L.H, c = bm.view.overrideCam || bm.view.cam; return s[H.TP] > 0.5 && !bm.view.overrideCam ? [Math.hypot(c.x - s[H.PX], c.y - s[H.PY], c.z - s[H.PZ]), [c.x, c.y, c.z, c.fx, c.fy, c.fz]] : [0, null]; });
+        const moved = eye && was ? Math.hypot(eye[0] - was[0], eye[1] - was[1], eye[2] - was[2]) + 4 * Math.hypot(eye[3] - was[3], eye[4] - was[4], eye[5] - was[5]) : 0;
+        const still = !eye || (was && moved < 0.02);
+        was = eye;
+        if (far < 9 && still) { if (k > 1) console.log(`[${shot.name}] eye with the player after ${k} frames`); break; }
         await h.idle();
         await page.evaluate(() => window.__film.step(1000 / 30, false));
       }
