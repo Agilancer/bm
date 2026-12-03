@@ -722,7 +722,11 @@ the screen's height, so a small phone and a tablet get the same picture:
   on it. Under where it waits, by the bottom edge, what the other Tessariels say.
 - **Top left:** the medal and the three bars; what's on you under them; your party under those.
 - **Top right:** the corner map, a square, which opens the big one at a tap, with the clock on one of its lower corners
-  and Velscour's skull on the other, Auto beside the skull and auto-play's line under them. Beside the map, a row, each
+  and Velscour's skull on the other, Auto beside the skull and auto-play's line under them. While auto-play plays, the
+  Critter camera's lens is on the clock's left, level with Auto (`CRIT` in `src/ui/thumbs.js`; it stood over the clock's
+  lower third, which the table didn't know of: the clock is in it now, `CLOCK`). Auto-play's menu keeps its head and its
+  foot in place and scrolls its middle (`src/ui/autoplay.js`): on a phone Begin was below the fold, and a small phone
+  got one long column. Beside the map, a row, each
   the same gap from the next: the menu (pause, save, load, settings), the pack, the spellbook (gold, with a count,
   when there are points to spend), the quest log and the view.
 - **The screen's own edges.** All of it sits by the edges of the glass, not the safe area a phone keeps for its notch and

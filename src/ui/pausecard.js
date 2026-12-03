@@ -29,7 +29,7 @@ export function whereWords(x, y, z) {
 
 /** Seconds played, in words: "3 h 05 min", "12 min" (m is metres in this game). */
 export function playedWords(sec) {
-  const m = Math.floor((sec || 0) / 60), h = Math.floor(m / 60);
+  const m = Math.floor(Math.max(0, sec || 0) / 60), h = Math.floor(m / 60);
   return h ? `${h} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
 }
 
