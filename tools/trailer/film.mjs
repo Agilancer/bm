@@ -120,7 +120,7 @@ for (const shot of list) {
       await setScale(CHEAP);
       // (And still: it swings round behind him after a turn, near him all the while.)
       let was = null;
-      for (let k = 0; k < 240; k++) {
+      for (let k = 0; k < 90; k++) {
         const [far, eye] = await page.evaluate(() => { const s = bm.snap(), H = L.H, c = bm.view.overrideCam || bm.view.cam; return s[H.TP] > 0.5 && !bm.view.overrideCam ? [Math.hypot(c.x - s[H.PX], c.y - s[H.PY], c.z - s[H.PZ]), [c.x, c.y, c.z, c.fx, c.fy, c.fz]] : [0, null]; });
         const moved = eye && was ? Math.hypot(eye[0] - was[0], eye[1] - was[1], eye[2] - was[2]) + 4 * Math.hypot(eye[3] - was[3], eye[4] - was[4], eye[5] - was[5]) : 0;
         const still = !eye || (was && moved < 0.02);

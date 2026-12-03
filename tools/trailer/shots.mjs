@@ -258,7 +258,7 @@ const front = (ahead = 9, up = 0.9, side = -2.4, fov = 58) => async (h, t, m) =>
 // The Company on the road: walking (W held), the eye ahead of them going backwards, low.
 function walkShot(name, { at, face, hr, seconds = 6, ahead = 7, up = 1.2, side = 1.5, fov = 55, run = false, settle = 16 }) {
   return {
-    name, seconds, pre: 0,
+    name, seconds, pre: 0, ownEye: true,
     async setup(h) {
       await hireParty(h);
       await h.ev(() => { bm.renderer.hideVM = true; bm.view.viewSwitch?.set(true); });
