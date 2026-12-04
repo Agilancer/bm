@@ -117,7 +117,7 @@ const LINEAR_DEPTH = 'r16float';
 const DEPTH = 'depth32float';
 // The skinning pass's parameters (src/gfx/shaders.js SKIN Params): 48 bytes, the last 16 a head worn from another body.
 export const SKIN_PARAMS = 48;
-const FLAT = { iron: 100, flame: 101, water: 102, fruit: 103, fruit2: 104, white: 106, tile: 107, glow: 108, lake: 110, falls: 111, ice: 112, seal: 113, obsidian: 114, gold: 115, voidglass: 116, magma: 117, rune: 118, storm: 119 };
+const FLAT = { iron: 100, flame: 101, water: 102, fruit: 103, fruit2: 104, white: 106, tile: 107, glow: 108, cascade: 109, lake: 110, falls: 111, ice: 112, seal: 113, obsidian: 114, gold: 115, voidglass: 116, magma: 117, rune: 118, storm: 119 };
 // A painting in another light (src/core/sites.js): its layer plus a thousand times which (materials.js STATIC).
 const TINTS = { dark: 1, pale: 2, frost: 3, mire: 4, spore: 5, void: 6, slate: 7, blood: 8, moss: 9, umber: 10, soot: 11, eve: 12, char: 13, royal: 14, forest: 15 };
 // (Room for the gilded critters' parts too, src/gfx/critters.js: each kind's part one batch, its instances side by side.)

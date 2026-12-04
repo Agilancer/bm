@@ -134,9 +134,10 @@ function marshal(K) {
   const [, , A, G, R] = STONE.black;
   // The hall across the south side.
   K.box(A, k.x, y0, k.z + 30, 34, 24, 9, 0, { top: R });
-  for (let i = -3; i <= 3; i++) { K.box(G, k.x + i * 10, y0, k.z + 20.4, 1.1, 23, 0.8, 0, { collide: false }); K.hanging('cloth_red', k.x + i * 10 + 5, y0 + 21, k.z + 20.9, [0, -1], 3, 15, 3); }
+  // (No buttress in front of the door: the middle one stood square over it, and the hall had no way in to be seen.)
+  for (let i = -3; i <= 3; i++) { if (i) K.box(G, k.x + i * 10, y0, k.z + 20.4, 1.1, 23, 0.8, 0, { collide: false }); K.hanging('cloth_red', k.x + i * 10 + 5, y0 + 21, k.z + 20.9, [0, -1], 3, 15, 3); }
   K.box('dark:roof_2', k.x, y0 + 24, k.z + 30, 35.5, 0.6, 10.5, 0, { collide: false });
-  K.quad('door_5', [k.x - 3, y0, k.z + 20.95], [k.x + 3, y0, k.z + 20.95], [k.x + 3, y0 + 7, k.z + 20.95], [k.x - 3, y0 + 7, k.z + 20.95], [0, 0, -1], [[0, 1], [1, 1], [1, 0], [0, 0]]);
+  K.doorPic('door_5', k.x, y0, k.z + 20.95, -1, 0, 7, [0, 0, -1], { leaves: 2, w: 3, frame: [G, 0.9, 0.9] });
   greatTower(K, k.x - 40, k.z + 30, y0, 10, 78, STONE.black);
   greatTower(K, k.x + 40, k.z + 30, y0, 9, 52, STONE.black);
   K.cone('dark:roof_2', k.x - 40, y0 + 79.4, k.z + 30, 9, 22, 4, Math.PI / 4);

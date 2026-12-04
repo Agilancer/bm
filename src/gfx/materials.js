@@ -2,7 +2,7 @@
 import { COMMON } from './shaders.js';
 import { CHURCH_SITE, CHURCH_Z } from '../core/church.js';
 import { CRAG, PLAIN } from '../core/east.js';
-import { SITES } from '../core/lands.js';
+import { CLIFF, POOL, SITES } from '../core/lands.js';
 import { OUT } from '../core/outskirts.js';
 import { terrainHeight } from '../core/terrain.js';
 import { RD_CELL, RD_HALF, RD_MAX, RD_N, RD_NX } from '../core/roads.js';
@@ -378,6 +378,10 @@ fn untileC(l: i32, uv: vec2f, dx: vec2f, dy: vec2f, k: f32) -> vec4f {
   if (!LEAN) {
     let fenAmt = smoothstep(0.25, 0.6, ft.a + (macro2.g - 0.5) * 0.3) * (1.0 - dirt * 0.6) * (1.0 - roadIn);
     albedo = mix(albedo, fenCol * 0.85, fenAmt);
+    // (Its black water catching the sky, more as you look along it: flat black, the near pools were holes. The critics.)
+    let fenWet = fenAmt * (1.0 - smoothstep(0.06, 0.16, dot(fenCol, vec3f(0.3, 0.55, 0.15))));
+    let graze = 1.0 - clamp(normalize(toCam).y, 0.0, 1.0);
+    albedo = mix(albedo, vec3f(0.11, 0.13, 0.14) * (0.6 + 0.6 * graze * graze), fenWet * 0.75);
     let ashAmt = smoothstep(0.2, 0.55, fk.r + (macro2.b - 0.5) * 0.3) * (1.0 - roadAmt * 0.5) * (1.0 - roadIn);
     albedo = mix(albedo, ashCol * 0.9, ashAmt);
     // A laid way over all of it, a little darker at its very edge where the stones are set in.
@@ -404,6 +408,10 @@ fn untileC(l: i32, uv: vec2f, dx: vec2f, dy: vec2f, k: f32) -> vec4f {
     let grey = dot(dirtCol.rgb, vec3f(0.3, 0.6, 0.1));
     rockCol = vec3f(grey) * vec3f(0.72, 0.72, 0.76) * (0.75 + 0.5 * dirtDet.a);
   }
+  // (West of the ridge, the bare rock under and round the steeps is the steeps' own grey stone and scree, not a beige sand:
+  // at a cliff's foot it was a pale band between the grass and the rock. Round 1.)
+  let westR = 1.0 - smoothstep(7000.0, 7150.0, p.x);
+  rockCol = mix(rockCol, vec3f(dot(rockCol, vec3f(0.3, 0.6, 0.1))) * vec3f(0.84, 0.86, 0.9), 0.7 * westR);
   albedo = mix(albedo, rockCol * (1.0 + 0.18 * fk.a), rockAmt);
   // The east's cliffs: the basin's walls and the crag, the Chasm's walls (their skin, src/core/cliff-skin.js, and the land's
   // own faces out there). The rock in its beds (src/core/cliffs.js), each a shade of its own, cold grey to charcoal (the
@@ -415,7 +423,11 @@ fn untileC(l: i32, uv: vec2f, dx: vec2f, dy: vec2f, k: f32) -> vec4f {
   // faces, read as wood grain and fingerprints; the rock too warm, khaki, for this country.)
   let skin = in.cl.x >= 0.0;
   let eastK = smoothstep(7000.0, 7150.0, p.x);
-  var cliffK = smoothstep(0.32, 0.55, steep) * eastK;
+  // (And west of the ridge too: Brightwater's cliff, the Sorrowhorn's crags and every steep in the countries, and the far
+  // map's bare rock wherever it stands at a slope. With only the one painting smeared over them, untiled, they were smooth
+  // beige dunes and khaki clay, the mountains with no rock in them: the critics, the look pass.)
+  let westK = (1.0 - eastK) * max(smoothstep(0.3, 0.5, steep), fm.a * smoothstep(0.05, 0.2, steep)) * (1.0 - roadAmt);
+  var cliffK = max(smoothstep(0.32, 0.55, steep) * eastK, westK);
   // (The skin's rock all over, but where it's laid back over the land behind a rim: there it goes into the land's own ground.)
   if (skin) { cliffK = in.cl.z; }
   let tB = p.y - 0.03 * (p.x - 10000.0);
@@ -510,7 +522,11 @@ fn untileC(l: i32, uv: vec2f, dx: vec2f, dy: vec2f, k: f32) -> vec4f {
     col = mix(col, col * vec3f(0.92, 1.04, 0.82) * 1.12, smoothstep(0.56, 0.74, lich.g) * 0.55);
     col *= 1.0 - smoothstep(0.6, 0.8, lich.r) * 0.3;
     let run = mix(textureSampleLevel(noiseTex, repeatSmp, vec2f(p.x * 0.04, tB * 0.0042) + 0.57, 1.5), textureSampleLevel(noiseTex, repeatSmp, vec2f(p.z * 0.04, tB * 0.0042) + 0.57, 1.5), cfx);
-    col *= 1.0 - smoothstep(0.52, 0.8, run.r) * 0.62 * (1.0 - 0.8 * peakK);
+    col *= 1.0 - smoothstep(0.52, 0.8, run.r) * mix(0.62, 0.3, 1.0 - eastK) * (1.0 - 0.8 * peakK);
+    // (West of the ridge, a lighter stone in a greener country, warmer in patches: the east's own grey there was a black
+    // curtain over the Downs. Round 1.)
+    col *= mix(1.0, 1.42, 1.0 - eastK);
+    col = mix(col, col * vec3f(1.1, 1.0, 0.86), (1.0 - eastK) * smoothstep(0.4, 0.72, broad.g) * 0.7);
     col = mix(col, col * vec3f(1.2, 0.9, 0.7), smoothstep(0.78, 0.94, run.g) * 0.25);
     // Its ledges: scree (and dead grass in patches) on whatever lies back enough to hold it.
     // (Looked down on where it lies near flat; seen from the side, as the face is, where it lies back at a slope: from above
@@ -523,7 +539,8 @@ fn untileC(l: i32, uv: vec2f, dx: vec2f, dy: vec2f, k: f32) -> vec4f {
       let sc = mix(scS, textureSampleGrad(p2Color, repeatSmp, uT, P2_SCREE_L, dT1, dT2).rgb, top);
       let gr = textureSampleGrad(p2Color, repeatSmp, uT * 0.7, P2_GRASS_L, dT1 * 0.7, dT2 * 0.7).rgb;
       let gk = smoothstep(0.45, 0.68, textureSampleLevel(noiseTex, repeatSmp, p.xz * 0.021 + 0.4, 0.0).g) * top;
-      col = mix(col, mix(sc * vec3f(0.78, 0.8, 0.84), gr * vec3f(0.8, 0.76, 0.64), gk), ledge);
+      // (West of the ridge, its own country's ground on the ledges, not the east's dead grass.)
+      col = mix(col, mix(mix(sc * vec3f(0.78, 0.8, 0.84), gr * vec3f(0.8, 0.76, 0.64), gk), albedo, 0.75 * (1.0 - eastK)), ledge);
     }
     // Its cracks: the joints across each bed a few metres apart and the partings along it (cells wider than tall), thin and
     // dark; and a coarser set, the blocks a face breaks into. Faded out where a pixel's as wide as a crack's worth, never on
@@ -568,6 +585,12 @@ fn untileC(l: i32, uv: vec2f, dx: vec2f, dy: vec2f, k: f32) -> vec4f {
   let cragD = (p.xz - vec2f(${CRAG.x.toFixed(1)}, ${CRAG.z.toFixed(1)})) / vec2f(${CRAG.a.toFixed(1)}, ${CRAG.b.toFixed(1)});
   let cragE = dot(cragD, cragD);   // (not pow: of a negative it's nothing, and the crag's ground went white)
   albedo *= mix(mix(vec3f(0.5, 0.48, 0.45), vec3f(0.66, 0.63, 0.6), cliffK), vec3f(1.0), smoothstep(0.85, 1.15, cragE));
+  // (The rock either side of Brightwater's falls and under its lip, dark and shining with the spray: dry right up to the
+  // water's edge, it was a sheet pasted on the cliff. The critics.)
+  let wq = vec2f(abs(p.z - ${POOL.z.toFixed(1)}), abs(p.x - ${(CLIFF.x - 6).toFixed(1)}));
+  let wetK = (1.0 - smoothstep(8.0, 17.0 + 4.0 * fm.a, wq.x)) * (1.0 - smoothstep(4.0, 16.0, wq.y))
+    * (1.0 - smoothstep(34.0, 40.0, abs(p.y - ${(terrainHeight(POOL.x, POOL.z) + 16).toFixed(1)})));
+  albedo *= 1.0 - 0.45 * wetK;
   det = mix(det, rockDet, rockAmt * select(0.0, 1.0, haveRock));
   det = mix(det, cliffDet, cliffK * select(0.0, 1.0, !LEAN));
   // Snow over all, thinning where the slope's too steep to hold it.
@@ -584,6 +607,7 @@ fn untileC(l: i32, uv: vec2f, dx: vec2f, dy: vec2f, k: f32) -> vec4f {
   albedo *= 1.0 - grassCover * 0.38;
   var rough = mix(mix(0.95, det.b, 0.7), 0.55, snowAmt * 0.6 + ft.a * 0.3);
   rough = mix(rough, 0.25, rut * ft.a);
+  rough = mix(rough, 0.3, wetK);
   var n = perturb(normalize(in.n), p, uvA, det.rg, 0.9 - 0.5 * smoothstep(8.0, 30.0, dist));
   if (cliffK > 0.002) { n = normalize(mix(n, cliffN, cliffK)); }
 
@@ -741,6 +765,7 @@ const SLIME_RIM = array<vec3f, 9>(
 fn flatMaterial(id: u32, p: vec3f, t: f32) -> vec4f {
   if (id == 110u) { return vec4f(0.012, 0.024, 0.028, 0.04); }  // lake
   if (id == 111u) { return vec4f(0.7, 0.78, 0.82, 0.3); }      // falling water
+  if (id == 109u) { return vec4f(0.8, 0.85, 0.87, 0.3); }      // Brightwater's falls (shaded below)
   if (id == 112u) { return vec4f(0.52, 0.64, 0.74, 0.12); }    // ice
   if (id == 113u) { return vec4f(0.04, 0.06, 0.1, 0.25); }     // a seal's face
   if (id == 114u) { return vec4f(0.014, 0.012, 0.018, 0.07); }  // black glass (the Crown of Teeth)
@@ -890,12 +915,73 @@ fn flatMaterial(id: u32, p: vec3f, t: f32) -> vec4f {
       // Open water stirs in two sets of ripples; ice lies still, cracked.
       let a = textureSampleLevel(noiseTex, repeatSmp, p.xz * 0.045 + vec2f(t * 0.011, t * 0.007), 0.0).rg - 0.5;
       let b = textureSampleLevel(noiseTex, repeatSmp, p.xz * 0.13 - vec2f(t * 0.019, -t * 0.013), 0.0).ba - 0.5;
-      if (lay == 110u) { n = normalize(vec3f((a.x + b.x) * 0.22, 1.0, (a.y + b.y) * 0.22)); }
+      if (lay == 110u) {
+        // Open water: a long swell on the wind, a chop across it and fine ripples near you, flattening with distance to the
+        // sky's mirror. Its shore (the disc's uv: src/core/sites.js Kit.disc): the bed seen through the shallows, brown-
+        // green, the deep dark; foam along the edge, breaking and drawing back. (Flat grey-blue noise to the very edge,
+        // it was a sheet of plastic laid on the grass: the critics.)
+        let hasShore = in.uv.y > 5000.0;
+        let fromShore = select(60.0, (1.0 - in.uv.x) * (in.uv.y - 10000.0), hasShore);
+        let near = 1.0 - smoothstep(25.0, 160.0, dist);
+        let c = textureSampleLevel(noiseTex, repeatSmp, vec2f(p.x * 0.31 + p.z * 0.12, p.z * 0.29 - p.x * 0.1) + vec2f(t * 0.045, -t * 0.032), 0.0).rg - 0.5;
+        let sw = textureSampleLevel(noiseTex, repeatSmp, p.xz * 0.012 + vec2f(t * 0.004, t * 0.003), 0.0).gb - 0.5;
+        var sl = sw * 0.12 + (a + b) * mix(0.1, 0.2, near) + c * 0.16 * near;
+        // (The disc reaches a metre past the shore, under the bank: the water's edge is about a metre in from its rim.)
+        let deep = smoothstep(1.0, 6.0, fromShore);
+        albedo = mix(vec3f(0.03, 0.038, 0.038), vec3f(0.007, 0.018, 0.021), deep);
+        rough = mix(0.08, 0.035, deep);
+        // The shore's foam: a thin broken line where the water laps, coming and going. (Wider, and a second line out from it,
+        // it was white blots on a brown scum all along Sallowmere's bank: round 1.)
+        let fn_ = textureSampleLevel(noiseTex, repeatSmp, vec2f(p.x * 0.9 + p.z * 0.31, p.z * 0.9 - p.x * 0.27) + vec2f(t * 0.03, t * 0.021), 0.0);
+        let breath = 0.5 + 0.5 * sin(t * 0.9 + fn_.b * 6.0);
+        var foam = (1.0 - smoothstep(0.7, 1.5 + 0.4 * fn_.r + 0.3 * breath, fromShore)) * smoothstep(0.35, 0.6, fn_.g) * 0.55;
+        // Where Brightwater's falls come down (src/core/sites.js): white water, churned, spreading over the pool.
+        let fq = (p.xz - vec2f(${(CLIFF.x - 3).toFixed(1)}, ${POOL.z.toFixed(1)})) * vec2f(1.0, 0.62);
+        let fd = length(fq);
+        if (fd < 26.0 && abs(p.y - ${terrainHeight(POOL.x, POOL.z).toFixed(1)}) < 30.0) {
+          let dir = fq / max(fd, 0.01);
+          let ch = textureSampleLevel(noiseTex, repeatSmp, vec2f(fd * 0.16 - t * 0.35 + dir.x * 0.9, dir.y * 1.7), 0.0);
+          let ch2 = textureSampleLevel(noiseTex, repeatSmp, p.xz * 0.21 + vec2f(-t * 0.12, t * 0.07), 0.0);
+          let boil = 1.0 - smoothstep(4.0, 15.0, fd + (ch.r - 0.5) * 9.0);
+          let streak = (1.0 - smoothstep(9.0, 24.0, fd)) * smoothstep(0.5, 0.72, ch.g * 0.6 + ch2.r * 0.4);
+          foam = max(foam, max(boil * (0.6 + 0.4 * ch2.g), streak * 0.65));
+          sl += (vec2f(ch.b, ch2.b) - 0.5) * 0.5 * (1.0 - smoothstep(3.0, 16.0, fd));
+        }
+        albedo = mix(albedo, vec3f(0.78, 0.8, 0.8), foam);
+        rough = mix(rough, 0.55, foam);
+        n = normalize(vec3f(sl.x, 1.0, sl.y));
+      }
       else {
         let c = textureSampleLevel(noiseTex, repeatSmp, p.xz * 0.21, 0.0).r;
         albedo *= mix(0.7, 1.08, smoothstep(0.46, 0.5, abs(c - 0.5) + 0.46)) * (0.9 + a.x * 0.4);
         n = normalize(vec3f(a.x * 0.08, 1.0, a.y * 0.08));
       }
+    }
+    if (lay == 109u) {
+      // Brightwater's falls (src/core/sites.js, 'cascade'): u across the sheet, v how far above its foot over ten. Ropes of
+      // water, each at its own speed, running down; between them the sheet thin and grey-green, the sky through it; the
+      // edges torn and broken up more the further it's fallen; white where it lands. (One noise smeared down a flat strip,
+      // it was a painted ramp: the critics.)
+      // (Faster the further it's fallen: two sets of ropes, slow over the lip and quick below, the one giving way to the other
+      // down the sheet; and its sides frayed wider the lower it gets, into strands and spray. Round 2, the critics.)
+      let u = in.uv.x; let hgt = in.uv.y * 10.0;
+      let low = 1.0 - smoothstep(6.0, 22.0, hgt);
+      let s1 = textureSampleLevel(noiseTex, repeatSmp, vec2f(u * 2.1, in.uv.y * 0.33 + t * 0.52), 0.0);
+      let s2 = textureSampleLevel(noiseTex, repeatSmp, vec2f(u * 5.3 + 0.37, in.uv.y * 0.85 + t * 1.05), 0.0);
+      let s3 = textureSampleLevel(noiseTex, repeatSmp, vec2f(u * 11.0 + 0.71, in.uv.y * 2.2 + t * 1.6), 0.0);
+      let f1 = textureSampleLevel(noiseTex, repeatSmp, vec2f(u * 2.6 + 0.13, in.uv.y * 0.3 + t * 1.25), 0.0);
+      let f2 = textureSampleLevel(noiseTex, repeatSmp, vec2f(u * 6.1 + 0.53, in.uv.y * 0.8 + t * 2.4), 0.0);
+      let rope = mix(s1.r * 0.45 + s2.g * 0.35, f1.r * 0.45 + f2.g * 0.35, low) + s3.b * 0.2;
+      let edge = min(u, 1.0 - u);
+      if (edge + (rope - 0.5) * (0.22 + 0.3 * low) + (s3.a - 0.5) * 0.08 < 0.045 + 0.13 * low) { discard; }
+      if (rope < 0.3 + 0.06 * low && hgt > 3.0 && edge < 0.3 + 0.1 * low) { discard; }
+      let thick = smoothstep(0.32, 0.7, rope);
+      albedo = mix(vec3f(0.2, 0.25, 0.25), vec3f(0.86, 0.9, 0.92), thick);
+      let foot = 1.0 - smoothstep(0.0, 3.5, hgt + (s2.r - 0.5) * 2.0);
+      albedo = mix(albedo, vec3f(0.92, 0.93, 0.94), foot);
+      rough = mix(0.12, 0.6, max(thick * 0.7, foot));
+      emissive = albedo * (0.05 + 0.08 * thick) * F.sunColor.a;
+      n = normalize(n0 + vec3f((s2.b - 0.5) * 0.6, (s1.a - 0.5) * 0.3, (s3.g - 0.5) * 0.6));
     }
     if (lay == 111u) {
       // The falls: streaks running down, foam where they land.

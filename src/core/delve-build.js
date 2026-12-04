@@ -783,7 +783,7 @@ export const PROPS = {
     for (let u = -p.w; u <= p.w + 0.01; u += 0.5) { K.box('iron', x + u, y0, z, 0.045, y1 - y0, 0.045, 0, NO); if (p.raised || p.plain) K.cone('iron', x + u, y0, z, 0.06, -0.3, 4); }
     if (p.plain) K.box('iron', x, y1 - 0.3, z, p.w + 0.1, 0.3, 0.1, 0, NO);
     else for (let h = y0 + 0.4; h < y1; h += 0.9) K.box('iron', x, h, z, p.w, 0.07, 0.03, 0, NO);
-    if (!p.raised) K.quad('door_5', [x - p.w, y, z - 0.3], [x + p.w, y, z - 0.3], [x + p.w, y1, z - 0.3], [x - p.w, y1, z - 0.3], [0, 0, 1], [[0, 1], [1, 1], [1, 0], [0, 0]]);
+    if (!p.raised) K.doorPic('door_5', x, y, z - 0.3, 1, 0, y1 - y, [0, 0, 1], { leaves: 2, w: p.w });
   },
   // His red on the floor: a runner, laid along the floor's own slope.
   carpet(K, d, p, x, y, z) {
@@ -1483,7 +1483,7 @@ export const PROPS = {
   // ---- the Hollow Playhouse ----
   // The doors of the House, shut and chained: w half their width, h their height.
   housedoors(K, d, p, x, y, z) {
-    K.quad('door_5', [x - p.w, y, z], [x + p.w, y, z], [x + p.w, y + p.h, z], [x - p.w, y + p.h, z], [0, 0, 1], [[0, 1], [2, 1], [2, 0], [0, 0]]);
+    K.doorPic('door_5', x, y, z, 1, 0, p.h, [0, 0, 1], { leaves: 2, w: p.w });
     K.box('wood', x, y + p.h, z, p.w + 0.3, 0.3, 0.2, 0, NO);
     rod(K, 'iron', x - 1, y + 1.5, z + 0.12, x + 1, y + 1.1, z + 0.12, 0.04); rod(K, 'iron', x - 1, y + 1.1, z + 0.12, x + 1, y + 1.5, z + 0.12, 0.04);
   },
