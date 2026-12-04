@@ -295,13 +295,16 @@ function rockInCell(i, j, big, out) {
     if ((L.snow > 0.4 || L.rock > 0.5 || land > 0.4) && u < 0.5) variant = pickOf(CRAG, v);
     else if ((steep > 0.5 && flank < 0.2) || u > 0.72) variant = pickOf(SLAB, v);
     else variant = pickOf(ROUND, v);
+    // (On the Sorrowhorn, only its own rock broken out of the slope, never a field boulder: round and slab ones up there read
+    // as grey clay lumps lying on it. Round 2, the owner.)
+    if (flank > 0.25) variant = pickOf(CRAG, v);
     let size = 0.75 + 1.9 * hash2(qi + 61, qj + 67) ** 1.5;
     // Now and then a great one, out where the land's wild.
     if (!q && hash2(i - 97, j - 89) > 0.78 && (L.rock > 0.3 || L.snow > 0.3 || steep > 0.4 || forest > 0.5 || land > 0.1)) size *= 1.9 + 1.2 * hash2(i + 13, j - 5);
     // On the Sorrowhorn's flanks, crags of the mountain itself standing out of the slope, with scree round their feet.
     // (Not too great, nor too many: the mountain's own crags are its rock now, and a slope of great smooth stones reads as rubble.)
-    if (!q && flank > 0.25 && steep > 0.25 && hash2(i + 71, j - 19) > 0.82) { variant = pickOf(CRAG, v); size = 2.2 + 2 * hash2(i - 3, j + 41); }
-    else if (!q && flank > 0.25) size = Math.min(size, 2.6);
+    if (!q && flank > 0.25 && steep > 0.25 && hash2(i + 71, j - 19) > 0.82) { variant = pickOf(CRAG, v); size = 1.8 + 1.4 * hash2(i - 3, j + 41); }
+    else if (!q && flank > 0.25) size = Math.min(size, 1.8);
     if (q) size = Math.max(0.3, lead * (0.3 + 0.45 * hash2(qi + 61, qj + 67)));
     else lead = size;
     const tall = variant >= CRAG[0] ? (size > 2.9 ? 1.1 + 0.4 * hash2(qi + 3, qj + 77) : 0.8 + 0.45 * hash2(qi + 3, qj + 77)) : variant >= SLAB[0] ? 0.75 + 0.35 * hash2(qi + 3, qj + 77) : 0.75 + 0.3 * hash2(qi + 3, qj + 77);
@@ -321,7 +324,8 @@ function rockInCell(i, j, big, out) {
     // Sunk into the ground, more on a slope, so the uphill side is buried and nothing floats; and never so high that the low side
     // of a big one stands clear of the ground, its earthy underside showing.
     const fr = size * 0.75, lo = Math.min(terrainHeight(bx + fr, bz), terrainHeight(bx - fr, bz), terrainHeight(bx, bz + fr), terrainHeight(bx, bz - fr));
-    const y = Math.min(bh - size * tall * (0.2 + 0.3 * fenAt(bx, bz)) - size * Math.min(0.9, slope * 2.2), lo - size * tall * 0.1);
+    // (On the mountain, deeper: an outcrop's top, not a stone set down on it.)
+    const y = Math.min(bh - size * tall * (0.2 + 0.3 * fenAt(bx, bz) + (flank > 0.25 ? 0.3 : 0)) - size * Math.min(0.9, slope * 2.2), lo - size * tall * (flank > 0.25 ? 0.35 : 0.1));
     out.push(bx, y, bz, size, Math.cos(a), Math.sin(a), tall, hash2(qi + 13, qj + 101), variant);
   }
 }
