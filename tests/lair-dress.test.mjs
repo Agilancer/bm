@@ -13,7 +13,7 @@ import { DELVES, delveOf } from '../src/core/dungeon.js';
 const KINDS = ['camp', 'webs', 'plot', 'ring', 'bed', 'roost', 'den', 'picket', 'gibbets', 'gate'];
 const manifest = JSON.parse(fs.readFileSync(new URL('../assets/game/tex/manifest.json', import.meta.url)));
 // (The flat materials and the tints: FLAT and TINTS in src/gfx/renderer.js.)
-const FLAT = new Set(['iron', 'flame', 'water', 'fruit', 'fruit2', 'white', 'tile', 'glow', 'lake', 'falls', 'ice', 'seal', 'obsidian', 'gold', 'voidglass', 'magma', 'rune', 'storm']);
+const FLAT = new Set(['iron', 'flame', 'water', 'fruit', 'fruit2', 'white', 'tile', 'glow', 'lake', 'cascade', 'falls', 'ice', 'seal', 'obsidian', 'gold', 'voidglass', 'magma', 'rune', 'storm']);
 
 test('every lair is dressed as one of the kinds, and every kind is used', () => {
   const seen = new Set(LAIRS.map(lairKind));
