@@ -930,11 +930,12 @@ fn flatMaterial(id: u32, p: vec3f, t: f32) -> vec4f {
         let deep = smoothstep(1.0, 6.0, fromShore);
         albedo = mix(vec3f(0.03, 0.038, 0.038), vec3f(0.007, 0.018, 0.021), deep);
         rough = mix(0.08, 0.035, deep);
-        // The shore's foam: a thin broken line where the water laps, coming and going. (Wider, and a second line out from it,
-        // it was white blots on a brown scum all along Sallowmere's bank: round 1.)
+        // The shore's foam: a faint soft line where the water laps, coming and going. (Wider, and a second line out from it,
+        // it was white blots on a brown scum all along Sallowmere's bank: round 1. Still a metre and more of it, cut hard
+        // from the noise, it was white blotches by the jetty: round 2. A rim of paler water, no more.)
         let fn_ = textureSampleLevel(noiseTex, repeatSmp, vec2f(p.x * 0.9 + p.z * 0.31, p.z * 0.9 - p.x * 0.27) + vec2f(t * 0.03, t * 0.021), 0.0);
         let breath = 0.5 + 0.5 * sin(t * 0.9 + fn_.b * 6.0);
-        var foam = (1.0 - smoothstep(0.7, 1.5 + 0.4 * fn_.r + 0.3 * breath, fromShore)) * smoothstep(0.35, 0.6, fn_.g) * 0.55;
+        var foam = smoothstep(0.8, 1.0, fromShore) * (1.0 - smoothstep(1.0, 1.3 + 0.25 * fn_.r + 0.15 * breath, fromShore)) * mix(0.3, 1.0, smoothstep(0.3, 0.7, fn_.g)) * 0.28;
         // Where Brightwater's falls come down (src/core/sites.js): white water, churned, spreading over the pool.
         let fq = (p.xz - vec2f(${(CLIFF.x - 3).toFixed(1)}, ${POOL.z.toFixed(1)})) * vec2f(1.0, 0.62);
         let fd = length(fq);
