@@ -46,7 +46,10 @@ test('the land\'s corners are typed arrays of just their length, and can be let 
   // (989,000 since the footpaths by Lisandra's cave were taken up, 2026-11-23, tools/roads/lay.mjs: none of their own, but the
   // ways after them in the list moved up, and src/core/roadside.js throws each way's dice by its place in it, so the roads'
   // fences and signposts came out a little otherwise all over: 3,100 corners, about 0.1 MB, the dice's and no one's.)
-  assert.ok(pv > 150000 && pv < 989000, `${pv} corners on a phone`);   // (as above: Phobos's block-out is 350,000 of them even with flat-lidded houses, and a phone holds them all; and its sewers' eight stairs down)
+  // (990,500 since the look pass, 2026-12-03: Brightwater's cliff made sheer and the Sorrowhorn's slopes broken, the roads
+  // laid again over them, and src/core/roadside.js's dice threw the fences otherwise: 3,200 corners of wood, the falls' new
+  // sheet 600, the boulders, six-sided on a phone as they were, a few hundred fewer: about 0.05 MB.)
+  assert.ok(pv > 150000 && pv < 990500, `${pv} corners on a phone`);   // (as above: Phobos's block-out is 350,000 of them even with flat-lidded houses, and a phone holds them all; and its sewers' eight stairs down)
   assert.equal(phone.colliders.length, full.colliders.length, 'a phone is stopped by what a PC is');
   dropSiteGeometry();
   assert.equal(buildSites().parts.size, 0);

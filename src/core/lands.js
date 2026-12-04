@@ -324,11 +324,24 @@ export function mountainHeight(x, z) {
   const t = 1 - d / MOUNT.R;
   const ridge = 1 - Math.abs(fbm(x * 0.004 + 3, z * 0.004 - 7, 4) * 2 - 1);
   let h = MOUNT.peak * Math.pow(t, 1.55) * (0.82 + 0.3 * ridge * ridge) + t * t * 60 * (fbm(x * 0.02, z * 0.02, 3) - 0.5);
+  // Its upper slopes broken: sharp ribs running down from the crown, buttresses and gullies between, crags over all, more
+  // the higher (not in the crown itself, its shelf and teeth below). (A smooth cone of fine noise, it was a heap of grey sand
+  // with a crown of spikes stuck on top: the critics, the look pass.)
+  const up = sstep(0.3, 0.75, t) * sstep(MOUNT.crown + 50, MOUNT.crown + 170, d);
+  if (up > 0) {
+    const ang = Math.atan2(dz, dx);
+    const rib = Math.pow(1 - Math.abs(Math.sin(ang * 7 + fbm(x * 0.0021 + 5, z * 0.0021 - 2, 2) * 6)), 3);
+    const crag = 1 - Math.abs(fbm(x * 0.0095 + 1.3, z * 0.0095 - 4.1, 3) * 2 - 1);
+    h += up * (rib * 60 + (crag * crag - 0.4) * 50 + (fbm(x * 0.045, z * 0.045, 2) - 0.5) * 14);
+  }
   // The crown: the rim stands a little proud, then falls inward to the lake shelf; teeth stand up round the rim.
   const rim = MOUNT.crown, inner = rim - 55;
   if (d < rim + 60) {
     const ang = Math.atan2(dz, dx);
-    const teeth = Math.pow(Math.max(0, Math.sin(ang * 23 + fbm(ang * 3, 1, 2) * 6)), 6) * 60 * (1 - sstep(rim - 10, rim + 40, d)) * sstep(inner, rim - 5, d);
+    // (Each tooth broken and split, not a smooth cone: ridged noise over them, sharper toward their tips. Round 1.)
+    const tk = Math.pow(Math.max(0, Math.sin(ang * 23 + fbm(ang * 3, 1, 2) * 6)), 6) * (1 - sstep(rim - 10, rim + 40, d)) * sstep(inner, rim - 5, d);
+    const split = 1 - Math.abs(fbm(x * 0.07 + 3.1, z * 0.07 - 1.7, 3) * 2 - 1);
+    const teeth = tk * (60 + (split - 0.55) * 34) + Math.sqrt(tk) * (fbm(x * 0.16, z * 0.16, 2) - 0.5) * 9;
     const shelf = MOUNT.peak - 120;
     const bowl = 1 - sstep(inner - 20, rim, d);
     h = h + (shelf - h) * bowl + teeth;
@@ -368,9 +381,17 @@ export function landHeight(x, z, level, raw = false) {
   if (m > 0) h = Math.max(h, m + h * 0.15);
   // The Downs' cliff, with the falls' notch, and Bell Knoll.
   if (x > CLIFF.x - 30 && z > CLIFF.z0 - 200 && z < CLIFF.z1 + 200) {
-    const rp = rampAt(z), hw = 6 + (RAMP.half - 6) * rp;
-    const e = sstep(CLIFF.x - hw, CLIFF.x + hw, x + (fbm(z * 0.03, 3, 2) - 0.5) * 18 * (1 - rp)) * (1 - sstep(CLIFF.z1, CLIFF.z1 + 200, z)) * (1 - sstep(CLIFF.z0, CLIFF.z0 - 200, z));
-    h += CLIFF.top * e;
+    // (Where the falls come over, sheerer, and the face's line held straight across them.)
+    const rp = rampAt(z), fk = 1 - sstep(22, 70, Math.abs(z - POOL.z)), hw = (6 + (RAMP.half - 6) * rp) * (1 - 0.55 * fk);
+    // (Its face not ruled straight but stepping in and out, buttresses and bays a few paces wide; along its top a broken crest
+    // of rock standing over the down behind it, higher here, lower there; and at its foot a skirt of fallen stone, the
+    // scree it's shed. One even wall from end to end, it read as a dam: the critics.)
+    const wild = (1 - rp) * (1 - fk), ends = (1 - sstep(CLIFF.z1, CLIFF.z1 + 200, z)) * (1 - sstep(CLIFF.z0, CLIFF.z0 - 200, z));
+    const fx = x + ((fbm(z * 0.03, 3, 2) - 0.5) * 18 + (fbm(z * 0.13, 5.5, 2) - 0.5) * 9) * (1 - rp) * (1 - 0.7 * fk);
+    const e = sstep(CLIFF.x - hw, CLIFF.x + hw, fx) * ends;
+    const crest = sstep(CLIFF.x - hw * 0.4, CLIFF.x + hw * 0.7, fx) * (1 - sstep(CLIFF.x + hw, CLIFF.x + hw + 24, fx));
+    const scree = sstep(CLIFF.x - hw - 26, CLIFF.x - hw + 1, fx) * (1 - e);
+    h += CLIFF.top * e + ends * wild * (crest * Math.max(0, fbm(z * 0.021 + 9, 4, 3) - 0.38) * 26 + scree * scree * (3 + 4 * fbm(z * 0.05, 8, 2)));
   }
   const kd = Math.hypot(x - KNOLL.x, z - KNOLL.z);
   if (kd < KNOLL.r) h += KNOLL.h * Math.pow(1 - kd / KNOLL.r, 1.4) * (1 - 0.3 * sstep(0, 0.4, 1 - kd / KNOLL.r));
@@ -406,8 +427,11 @@ export function landHeight(x, z, level, raw = false) {
     const y = waterLevel(wt);
     // The bed falls to its depth at the middle; the shore stands just proud of the water.
     const bed = y - wt.depth * (1 - sstep(0, wt.r, d)) - 0.25;
-    if (d < wt.r) h = Math.min(h, bed);
-    else h += (Math.max(y + 0.2, Math.min(h, y + 2)) - h) * (1 - sstep(wt.r, wt.r + 40, d));
+    // (Brightwater's shore isn't laid down the cliff behind it: drawn down to the water over forty metres, the cliff the falls
+    // come over was a ramp, and the falls a water-slide down it. The rock stands straight up out of the pool instead.)
+    const sheer = wt.key === 'pool' ? sstep(CLIFF.x - 16, CLIFF.x - 5, x) : 0;
+    if (d < wt.r) h = Math.min(h, bed + (h - bed) * sheer * sstep(wt.r - 6, wt.r - 2, d));
+    else h += (Math.max(y + 0.2, Math.min(h, y + 2)) - h) * (1 - sstep(wt.r, wt.r + 40, d)) * (1 - sheer);
   }
   // The banks the dungeons' ways in are cut into (PORTAL_BANKS): last, over a place levelled for its buildings too.
   return h + bankAt(x, z);

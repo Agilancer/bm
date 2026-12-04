@@ -2305,6 +2305,14 @@ class GameView {
         if (dx * dx + dz * dz > 1e6 || (Math.abs(s[0]) < 140 && Math.abs(s[2]) < 140)) continue;
         r.emit(4, 1, s[0], s[1], s[2], 0.12, 1, 0.08, 0.25, 0.5, 0.9, 0.22, 0.5, 9, 14); k++;
       }
+      // (The spray where Brightwater's falls land, white and drifting off the pool, near enough to see: src/core/sites.js.)
+      const ms = this.landMists || (this.landMists = buildSites().mists || []);
+      if (c0) for (const [mx, my, mz, mw] of ms) {
+        if ((mx - c0.x) ** 2 + (mz - c0.z) ** 2 > 360000) continue;
+        // (Thicker, and a low churn of it lying over the water round the foot, rolling out: round 2, the critics.)
+        for (let k = 0; k < 4; k++) r.emit(4, 1, mx - 1 - Math.random() * 4, my + 0.3 + Math.random() * 2.5, mz + (Math.random() - 0.5) * 2.2 * mw, -0.8, 1, (Math.random() - 0.5) * 0.4, 0.6, 0.9, 2.8, 1.8, 4.2, 3.0, 5.5, -1);
+        for (let k = 0; k < 2; k++) r.emit(4, 1, mx - Math.random() * 3, my + 0.2, mz + (Math.random() - 0.5) * 2.4 * mw, -1, 0.12, (Math.random() - 0.5) * 0.8, 0.5, 0.6, 1.4, 2.2, 4.0, 4.0, 7.0, -1);
+      }
       // (City State Phobos's hub yards: the Ashwardens' pyre, the Pennyless' cookfire, steam off the dye works' madder vat;
       // only near enough to see: src/core/phobos-hubs.js HUB_SMOKE.)
       const cm = this.cam;

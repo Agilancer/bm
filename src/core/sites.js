@@ -95,6 +95,35 @@ export class Kit {
   }
 
   // A flat four-cornered face, a b c d going round; uv by the painting's own scale, from the face's own across and up.
+  // A painted door (door_1 to door_5) at its own shape. Each was painted square and stretched to the atlas's width, its
+  // doorway the middle of it, so laid across a quad 1.6 m wide every door came out a skinny 0.7 m. Here the quad is the
+  // doorway alone, as wide for its height as it was painted. (x, y, z): the sill's middle; (ex, ez): along it, left to
+  // right as you face it; n: the way it faces. leaves: 2 for a gate, w its half-width: each leaf the door without its
+  // frame, the right one turned over so both hang from the outside.
+  doorPic(layer, x, y, z, ex, ez, h, n, o = {}) {
+    const q = (x0, x1, u) => this.quad(layer, [x + ex * x0, y, z + ez * x0], [x + ex * x1, y, z + ez * x1], [x + ex * x1, y + h, z + ez * x1], [x + ex * x0, y + h, z + ez * x0], n, u);
+    if (o.leaves === 2) {
+      const [u0, u1, v0, v1] = [0.372, 0.633, 0.127, 0.935];
+      q(-o.w, 0, [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]);
+      q(0, o.w, [[u1, v1], [u0, v1], [u0, v0], [u1, v0]]);
+      if (o.frame) this.doorFrame(x, y, z, ex, ez, o.w, h, n, o);
+      return;
+    }
+    const span = /door_2$/.test(layer) ? 0.53 : 0.46, hw = h * span / 2;
+    q(-hw, hw, [[0.5 - span / 2, 1], [0.5 + span / 2, 1], [0.5 + span / 2, 0], [0.5 - span / 2, 0]]);
+    if (o.frame) this.doorFrame(x, y, z, ex, ez, hw, h, n, o);
+  }
+
+  // A doorway's surround: its jambs and lintel stood proud of the wall, and a step at its sill (o.frame [layer, width, depth]).
+  // (A door laid flat on a round tower's wall, or on a great hall's, with nothing round it, was a poster: the critics.)
+  doorFrame(x, y, z, ex, ez, hw, h, n, o) {
+    const [fl, fw = 0.35, fd = 0.4] = o.frame, W = o.leaves === 2 ? o.w : hw, yaw = Math.atan2(-ez, ex);
+    const at = (a, b) => [x + ex * a + n[0] * b, z + ez * a + n[2] * b], c = { collide: false };
+    for (const sd of [-1, 1]) { const [jx, jz] = at(sd * (W + fw / 2), fd / 2 - 0.08); this.box(fl, jx, y - 0.05, jz, fw / 2, h + fw * 0.9 + 0.05, fd / 2, yaw, c); }
+    const [lx, lz] = at(0, fd / 2 - 0.04); this.box(fl, lx, y + h - 0.02, lz, W + fw * 1.25, fw, fd / 2 + 0.04, yaw, c);
+    const [sx, sz] = at(0, fd * 0.6); this.box(fl, sx, y - 0.3, sz, W + fw * 0.8, 0.3, fd * 0.6 + 0.12, yaw, c);
+  }
+
   quad(layer, a, b, c, d, nrm = null, uvs = null) {
     if (!this.geometry) return;
     const p = this.part(layer), base = p.pos.length / 3;
@@ -212,7 +241,10 @@ export class Kit {
     this.box(wall, x, y, z, hx, h + 0.3, hz, yaw, { top: false });
     this.gable(roof, wall, x, y + h + 0.3, z, hx, hz, o.rise ?? Math.min(hx, hz) * 0.85, yaw);
     const d = [x + dx * c + (hz + 0.03) * s, z - dx * s + (hz + 0.03) * c];
-    this.quad(o.door || 'door_1', [d[0] - 0.8 * c, y + 0.3, d[1] + 0.8 * s], [d[0] + 0.8 * c, y + 0.3, d[1] - 0.8 * s], [d[0] + 0.8 * c, y + 2.6, d[1] - 0.8 * s], [d[0] - 0.8 * c, y + 2.6, d[1] + 0.8 * s], [s, 0, c], [[0, 1], [1, 1], [1, 0], [0, 0]]);
+    // (Its top under the eaves, whatever the walls: a shed's door was taller than the shed.)
+    // (A barn's a pair of doors a cart goes through, o.gate [half-width, height]; not a cottage's.)
+    if (o.gate) this.doorPic('door_5', d[0], y + 0.3, d[1], c, -s, Math.min(o.gate[1], h - 0.3), [s, 0, c], { leaves: 2, w: o.gate[0] });
+    else this.doorPic(o.door || 'door_1', d[0], y + 0.3, d[1], c, -s, Math.min(2.3, o.doorH ?? h - 0.15), [s, 0, c]);
     const gd = terrainHeight(d[0] + 0.6 * s, d[1] + 0.6 * c);
     if (o.foot !== false && gd < y) this.box('stone', d[0] + 0.5 * s, gd - 0.4, d[1] + 0.5 * c, 1.0, y + 0.3 - gd + 0.4 - 0.12, 0.5, yaw, { collide: false });
     if (o.chimney) {
@@ -261,10 +293,13 @@ export class Kit {
   // A level disc (water, ice, a seal's face) of radius r at height y.
   disc(layer, x, y, z, r, sides = 32) {
     const p = this.part(layer), base = p.pos.length / 3;
-    p.pos.push(x, y, z); p.nrm.push(0, 1, 0); p.uv.push(x / 4, z / 4);
+    // (Open water's own: how far out from its middle, and 10000 and its radius, so the shader knows the shore: its shallows
+    // and the foam along it. materials.js STATIC, lake.)
+    const lake = /(^|:)lake$/.test(layer);
+    p.pos.push(x, y, z); p.nrm.push(0, 1, 0); p.uv.push(lake ? 0 : x / 4, lake ? 10000 + r : z / 4);
     for (let i = 0; i <= sides; i++) {
       const a = i / sides * TAU, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-      p.pos.push(px, y, pz); p.nrm.push(0, 1, 0); p.uv.push(px / 4, pz / 4);
+      p.pos.push(px, y, pz); p.nrm.push(0, 1, 0); p.uv.push(lake ? 1 : px / 4, lake ? 10000 + r : pz / 4);
       if (i) p.idx.push(base, base + i + 1, base + i);
     }
   }
@@ -868,7 +903,7 @@ function downs(K) {
   // sty, a well. (South of the Hill Road and east of the Mill Lane, which leaves it here.)
   const f = at('farm');
   K.house(f.x - 12, f.z + 4, 7.5, 5, 6.5, 0.1, 'wall_14', 'roof_1', { chimney: 4.5, lamp: 1 });
-  K.house(f.x + 30, f.z + 14, 7, 9, 5.5, Math.PI / 2 + 0.1, 'wood', 'roof_3', { door: 'door_3' });
+  K.house(f.x + 30, f.z + 14, 7, 9, 5.5, Math.PI / 2 + 0.1, 'wood', 'roof_3', { gate: [1.6, 3.4] });
   K.leanTo(f.x + 30, f.z + 28.5, 0.1, 5, 2.4, 3, 'roof_3');
   K.cart(f.x + 28.5, f.z + 29, 0.1 + Math.PI / 2, { load: 'cloth_oat' });
   for (const [dx, dz, w, d] of [[-40, 34, 17, 11], [-30, 68, 15, 11], [64, 44, 13, 9]]) {
@@ -883,7 +918,7 @@ function downs(K) {
   K.washing(f.x - 16, f.z + 13, f.x - 9, f.z + 15.5);
   // (The sty: a low wall round a little house.)
   for (const [ax, az, bx, bz] of [[-4, 22, 3, 22], [3, 22, 3, 28], [3, 28, -4, 28], [-4, 28, -4, 24]]) K.wall('rubble', f.x + ax, f.z + az, f.x + bx, f.z + bz, 0.4, 0.9);
-  K.house(f.x + 1, f.z + 26, 1.3, 1.1, 1.0, -Math.PI / 2, 'wood', 'roof_3', { door: 'door_3', rise: 0.7 });
+  K.house(f.x + 1, f.z + 26, 1.3, 1.1, 1.7, -Math.PI / 2, 'wood', 'roof_3', { door: 'door_3', rise: 0.7, doorH: 1.2 });
   K.goods(f.x + 23, f.z + 2, 5, 1.6); K.lantern(f.x - 4, f.z + 0.5, 2.6, 2);
   K.spots.farm_yard = [f.x + 6, Y(f.x + 6, f.z + 8), f.z + 8, Math.PI];
   // The windmill on its rise: a tapering tower on a footing, a gallery round it, a cap, four sails stopped at a slant; the
@@ -896,7 +931,7 @@ function downs(K) {
   for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU, b = (i + 1.5) / 8 * TAU; K.beam('wood', [m.x + Math.cos(a) * 5.2, my + 5.45, m.z + Math.sin(a) * 5.2], [m.x + Math.cos(b) * 5.2, my + 5.45, m.z + Math.sin(b) * 5.2], 0.07); }
   K.cone('roof_2', m.x, my + 12.5, m.z, 4, 4.2, 8);
   // (Its door to the lane, on the north; the sails to the south.)
-  K.quad('door_2', [m.x + 0.8, my + 0.7, m.z - 4.22], [m.x - 0.8, my + 0.7, m.z - 4.22], [m.x - 0.8, my + 3.1, m.z - 4.22], [m.x + 0.8, my + 3.1, m.z - 4.22], [0, 0, -1], [[0, 1], [1, 1], [1, 0], [0, 0]]);
+  K.doorPic('door_2', m.x, my + 0.7, m.z - 4.22, -1, 0, 2.4, [0, 0, -1]);
   K.steps('stone', m.x, m.z - 4.75, Math.PI, 1.1, 3, { rise: 0.2, tread: 0.4, y: my + 0.1 });
   const hub = [m.x, my + 11.5, m.z + 4.6];
   K.beam('wood', [m.x, my + 11.5, m.z + 2.6], [m.x, my + 11.5, m.z + 4.9], 0.5);
@@ -944,7 +979,7 @@ function downs(K) {
     const fr = st(4, -14); K.box('stone', fr.x, Y(fr.x, fr.z) - 0.2, fr.z, 0.7, 1.1, 0.6, p.yaw); K.cone('flame', fr.x, Y(fr.x, fr.z) + 0.85, fr.z, 0.35, 0.5, 6);
     const tr = st(-0.4, -10.2); K.trough(tr.x, tr.z, p.yaw, 0.7); const c = st(8, -11); K.cart(c.x, c.z, p.yaw + 0.5, { wreck: false }); }
   // The tithe barn at the east end, and the graveyard behind its wall at the west.
-  { const p = st(86, 20); K.house(p.x, p.z, 9, 5.5, 5.2, p.yaw, 'wood', 'roof_3', { door: 'door_3', rise: 5 }); const q = st(74, 22); K.hayrick(q.x, q.z, 1.8, 2.8); const r = st(98, 12); K.cart(r.x, r.z, 0.4, { load: 'cloth_oat' }); }
+  { const p = st(86, 20); K.house(p.x, p.z, 9, 5.5, 5.2, p.yaw, 'wood', 'roof_3', { gate: [1.6, 3.4], rise: 5 }); const q = st(74, 22); K.hayrick(q.x, q.z, 1.8, 2.8); const r = st(98, 12); K.cart(r.x, r.z, 0.4, { load: 'cloth_oat' }); }
   { const p = st(-84, 22), y = p.yaw; K.graves(p.x, p.z, y, 6, 5, 'stone');
     const F = K.frame(p.x, p.z, y), c = [[-8.5, -7.5], [8.5, -7.5], [8.5, 7.5], [-8.5, 7.5]].map(([u, w]) => F(u, w));
     K.wall('rubble', ...c[0], ...c[1], 0.5, 1); K.wall('rubble', ...c[1], ...c[2], 0.5, 1); K.wall('rubble', ...c[3], ...c[0], 0.5, 1);
@@ -955,14 +990,36 @@ function downs(K) {
   // racks, a plank landing, stepping stones across the outflow.
   const pool = WATERS.find((w) => w.key === 'pool'), py = waterLevel(pool);
   K.disc('lake', pool.x, py, pool.z, pool.r + 1, 40);
-  // (Down the face as it really lies, a strip at a time, a hand's breadth off the rock; from the lip to the pool's edge.)
-  let lip = CLIFF.x;
-  for (let x = CLIFF.x; x < CLIFF.x + 70; x += 2) if (Y(x, POOL.z) > Y(lip, POOL.z)) lip = x;
-  let prev = null;
-  for (let x = CLIFF.x - 6; x <= lip + 2; x += 3) {
-    const y = Math.max(py, Y(x, POOL.z)) + 0.35, v = (lip - x) / 8;
-    if (prev) K.quad('falls', [x, y, POOL.z - 7], [x, y, POOL.z + 7], [prev[0], prev[1], POOL.z + 7.5], [prev[0], prev[1], POOL.z - 7.5], null, [[0, v], [1, v], [1, prev[2]], [0, prev[2]]]);
-    prev = [x, y, v];
+  // The falls ('cascade', materials.js): the river runs the last few metres over the top to the lip, and leaves it, thrown
+  // out by its own speed, free of the rock all the way down into the pool. A sheet bowed out at its middle, spreading as it
+  // falls. (Laid down the face a hand's breadth off it, over a cliff the pool's shore had smoothed to a ramp, they were a
+  // water-slide.) Its v is how far above its foot, its u across it: the shader's foam and spray at the foot go by them.
+  {
+    let lip = CLIFF.x - 12;
+    while (lip < CLIFF.x + 40 && !(Y(lip, POOL.z) > py + 18 && Y(lip + 1, POOL.z) - Y(lip, POOL.z) < 1.2)) lip += 0.5;
+    const top = Y(lip, POOL.z) + 0.3, NU = 7, rows = [];
+    for (let x = lip + 12; x > lip; x -= 2) rows.push([x, Y(x, POOL.z) + 0.25, -1]);
+    for (let t = 0; ; t += 0.16) {
+      const y = top - 4.9 * t * t, x = lip - 0.4 - 3.2 * t;
+      rows.push([x, Math.max(y, py - 0.35), t]);
+      if (y < py - 0.35) break;
+    }
+    const len = [0];
+    for (let i = 1; i < rows.length; i++) len.push(len[i - 1] + Math.hypot(rows[i][0] - rows[i - 1][0], rows[i][1] - rows[i - 1][1]));
+    const L = len[len.length - 1];
+    const at = (i, j) => {
+      // (Its lip rounded, the water swelling out over it at the middle before it drops; and a third again as wide at its foot
+      // as at its lip, the sheet torn and spreading. The critics.)
+      const [x, y, t] = rows[i], u = j / NU, f = Math.max(0, t), w = 6.2 + 3 * Math.min(1, f / 2.4), arch = 1 - (2 * u - 1) ** 2;
+      const bow = t < 0 ? 0.35 * arch * Math.min(1, Math.max(0, (lip + 6 - x) / 6)) : (0.45 + 0.9 * Math.min(1, f * 2)) * arch;
+      return [x - bow - 0.25 * Math.sin(j * 2.3 + 1) * Math.min(1, f * 2), y + (t < 0 ? 0.12 * arch : 0), POOL.z + (u - 0.5) * 2 * w];
+    };
+    for (let i = 1; i < rows.length; i++) for (let j = 0; j < NU; j++) {
+      const v0 = (L - len[i - 1]) / 10, v1 = (L - len[i]) / 10, u0 = j / NU, u1 = (j + 1) / NU;
+      K.quad('cascade', at(i, j), at(i, j + 1), at(i - 1, j + 1), at(i - 1, j), [-1, 0.25, 0], [[u0, v1], [u1, v1], [u1, v0], [u0, v0]]);
+    }
+    // (Its spray, where it lands: main.js emitAmbient.)
+    if (!K.deep) (K.mists ||= []).push([rows[rows.length - 1][0], py, POOL.z, 7]);
   }
   for (let i = 0; i < 16; i++) {
     const a = 0.9 + i * 0.3, r = pool.r + 2 + hash2(i, 1) * 5, x = pool.x + Math.cos(a) * r, z = pool.z + Math.sin(a) * r;
@@ -1329,7 +1386,7 @@ function keep(K) {
   K.box(G, k.x + HX, y0 + 7.5, k.z, 3, wallH - 7.5, 4.5, 0, { collide: false });
   K.box(G, k.x + HX + 3.3, y0 + wallH - 1.6, k.z, 1.2, 3.4, 4.4, 0, { collide: false });
   for (let i = -3; i <= 3; i++) { if (i % 2) K.box(G, k.x + HX + 4.3, y0 + wallH + 1.8, k.z + i * 1.25, 0.2, 1.1, 0.5, 0, { collide: false }); K.box(G, k.x + HX + 3.5, y0 + wallH - 2.5, k.z + i * 1.3, 0.9, 0.9, 0.22, 0, { collide: false }); }
-  K.quad('door_5', [k.x + HX + 1.6, y0, k.z + 3.6], [k.x + HX + 1.6, y0, k.z - 3.6], [k.x + HX + 1.6, y0 + 7.5, k.z - 3.6], [k.x + HX + 1.6, y0 + 7.5, k.z + 3.6], [1, 0, 0], [[0, 1], [1, 1], [1, 0], [0, 0]]);
+  K.doorPic('door_5', k.x + HX + 1.6, y0, k.z, 0, -1, 7.5, [1, 0, 0], { leaves: 2, w: 3.6 });
   for (let i = -3; i <= 3; i++) K.beam('iron', [k.x + HX + 1.85, y0, k.z + i * 1.05], [k.x + HX + 1.85, y0 + 7.5, k.z + i * 1.05], 0.13);
   for (const v of [1.6, 3.6, 5.6]) K.beam('iron', [k.x + HX + 1.85, y0 + v, k.z - 3.6], [k.x + HX + 1.85, y0 + v, k.z + 3.6], 0.11);
   K.collide(k.x + HX, k.z, 1.5, 4.2, 0, y0 + 7.5);   // (the gate's shut: he doesn't open it to you yet)
@@ -1361,7 +1418,7 @@ function keep(K) {
   for (const sz of [-1, 1]) K.quad('cloth_red', [k.x + HX + 7.1, y0 + 18, k.z + sz * HZ - 2.2], [k.x + HX + 7.1, y0 + 18, k.z + sz * HZ + 2.2], [k.x + HX + 7.1, y0 + 4, k.z + sz * HZ + 2.2], [k.x + HX + 7.1, y0 + 4, k.z + sz * HZ - 2.2], [1, 0, 0], [[0, 0], [1, 0], [1, 3], [0, 3]]);
   K.quad('cloth_red', [k.x - 24.9, y0 + 68, k.z - 21], [k.x - 24.9, y0 + 68, k.z - 15], [k.x - 24.9, y0 + 34, k.z - 15], [k.x - 24.9, y0 + 34, k.z - 21], [1, 0, 0], [[0, 0], [1, 0], [1, 5], [0, 5]]);
   for (const dz of [-12, 0, 12]) K.hanging('cloth_red', k.x + 14, y0 + 42, k.z + dz, [1, 0], 4.4, 28, 3);
-  K.quad('door_5', [k.x + 14.05, y0 + 2, k.z - 2.5], [k.x + 14.05, y0 + 2, k.z + 2.5], [k.x + 14.05, y0 + 8.5, k.z + 2.5], [k.x + 14.05, y0 + 8.5, k.z - 2.5], [1, 0, 0], [[1, 1], [0, 1], [0, 0], [1, 0]]);
+  K.doorPic('door_5', k.x + 14.05, y0 + 2, k.z, 0, -1, 6.5, [1, 0, 0], { leaves: 2, w: 2.5 });
   K.steps(R, k.x + 18, k.z, Math.PI / 2, 3.2, 10, { rise: 0.2, tread: 0.45, y: y0, walk: false });
   for (const dz of [-5, 5]) K.brazier(k.x + 18, k.z + dz, 1.6);
   K.hanging('cloth_red', k.x + HX + 4.5, y0 + wallH - 1.9, k.z, [1, 0], 3.4, 5.4, 2);
@@ -1467,7 +1524,7 @@ function rimeholt(K) {
   K.drum(FS, f.x, fy + 16.6, f.z - 10, 5, 0.9, 12, { r2: 5.9, open: true, collide: false }); K.drum(FS, f.x, fy + 17.5, f.z - 10, 5.9, 2.4, 12, { open: true, collide: false });
   K.drum('iron', f.x, fy + 20, f.z - 10, 0.7, 0.9, 8, { r2: 1.2, open: true, collide: false }); K.cone('flame', f.x, fy + 20.4, f.z - 10, 0.9, 2.2, 6);
   for (const [a, yy] of [[0.3, 6], [1.9, 10], [3.5, 14], [5.1, 8]]) K.quad('water', [f.x + Math.cos(a) * 5.04 + Math.sin(a) * 0.2, fy + yy, f.z - 10 + Math.sin(a) * 5.04 - Math.cos(a) * 0.2], [f.x + Math.cos(a) * 5.04 - Math.sin(a) * 0.2, fy + yy, f.z - 10 + Math.sin(a) * 5.04 + Math.cos(a) * 0.2], [f.x + Math.cos(a) * 5.04 - Math.sin(a) * 0.2, fy + yy + 2, f.z - 10 + Math.sin(a) * 5.04 + Math.cos(a) * 0.2], [f.x + Math.cos(a) * 5.04 + Math.sin(a) * 0.2, fy + yy + 2, f.z - 10 + Math.sin(a) * 5.04 - Math.cos(a) * 0.2], [Math.cos(a), 0, Math.sin(a)]);
-  K.quad('door_2', [f.x - 0.9, fy, f.z - 4.93], [f.x + 0.9, fy, f.z - 4.93], [f.x + 0.9, fy + 2.5, f.z - 4.93], [f.x - 0.9, fy + 2.5, f.z - 4.93], [0, 0, 1], [[0, 1], [1, 1], [1, 0], [0, 0]]);
+  K.doorPic('door_2', f.x, fy, f.z - 4.93, 1, 0, 2.5, [0, 0, 1], { frame: [FS, 0.45, 0.6] });
   const X = 26, Z = 22, wl = (ax, az, bx, bz) => K.wall('frost:course', f.x + ax, f.z + az, f.x + bx, f.z + bz, 1.2, 3.6, { crenel: true });
   wl(-X, -Z, 9.6, -Z); wl(14.4, -Z, X, -Z); wl(X, -Z, X, Z); wl(X, Z, 2.4, Z); wl(-2.4, Z, -X, Z); wl(-X, Z, -X, -Z);
   for (const [gx, gz] of [[9.2, -Z], [14.8, -Z], [-2.8, Z], [2.8, Z]]) K.box(FS, f.x + gx, Y(f.x + gx, f.z + gz) - 0.5, f.z + gz, 0.7, 5.6, 0.9, 0);
@@ -1748,7 +1805,7 @@ export function buildSites(geometry = false, lean = false) {
   K.finish();
   packFloors(K.floors);
   // (fires: the flames and glows the renderer draws facing you, down the delves: src/core/delve-build.js fire().)
-  built = { geometry, lean, parts: K.parts, colliders: K.colliders, spots: K.spots, floors: K.floors, fires: K.fires, groups: K.groups, lamps: K.lamps || [], doors: K.doors || [], smokes: K.smokes || [] };
+  built = { geometry, lean, parts: K.parts, colliders: K.colliders, spots: K.spots, floors: K.floors, fires: K.fires, groups: K.groups, lamps: K.lamps || [], doors: K.doors || [], smokes: K.smokes || [], mists: K.mists || [] };
   return built;
 }
 
@@ -1764,13 +1821,13 @@ export function packSites(b) {
   const parts = [...b.parts].map(([name, p]) => [name, p.pos, p.nrm, p.uv, p.idx]);
   const transfer = [];
   for (const p of parts) for (let i = 1; i < 5; i++) if (p[i].byteLength) transfer.push(p[i].buffer);
-  return [{ lean: b.lean, parts, spots: b.spots, fires: b.fires, lamps: b.lamps, doors: b.doors, smokes: b.smokes, groups: [...b.groups] }, transfer];
+  return [{ lean: b.lean, parts, spots: b.spots, fires: b.fires, lamps: b.lamps, doors: b.doors, smokes: b.smokes, mists: b.mists, groups: [...b.groups] }, transfer];
 }
 
 /** A land built elsewhere (packSites), taken as this thread's own: buildSites() gives it from here on. Nothing in it stops a body. */
 export function adoptSites(d) {
   built = { geometry: true, lean: d.lean, apart: true, parts: new Map(d.parts.map(([name, pos, nrm, uv, idx]) => [name, { pos, nrm, uv, idx }])),
-    colliders: [], floors: [], spots: d.spots, fires: d.fires, groups: new Map(d.groups), lamps: d.lamps, doors: d.doors, smokes: d.smokes || [],
+    colliders: [], floors: [], spots: d.spots, fires: d.fires, groups: new Map(d.groups), lamps: d.lamps, doors: d.doors, smokes: d.smokes || [], mists: d.mists || [],
     // (And of Phobos, what the page would else work out for itself as the game began, a second and a half of it on a PC:
     // which cells have something to build from near, src/gfx/phobos-near.js. Its doors: src/core/phobos-towers.js adoptCityDoors.)
     phCells: d.phCells || null };

@@ -229,6 +229,8 @@ struct V {
       // (pad 1: rubbish burning, src/core/outskirts-build.js middens: a dark brown-grey core, thicker, paling as it rises.)
       let dark = clamp(pt.pad, 0.0, 1.0) * smoothstep(0.25, 0.75, a);
       col = vec4f(mix(mix(vec3f(0.3), vec3f(0.44, 0.41, 0.39), pt.seed), vec3f(0.11, 0.095, 0.085), dark) * lit, 0.14 * a * born * (1.0 + 1.6 * clamp(pt.pad, 0.0, 1.0)));
+      // (pad -1: spray off falling water, src/core/sites.js mists: white, thinner, gone sooner.)
+      if (pt.pad < -0.5) { col = vec4f(vec3f(0.82, 0.86, 0.88) * (sun * 0.2 + amb * 0.85), 0.13 * a * born); }
     }
     case 5u: {
       let tw = sin(F.camPos.w * 2.0 + pt.seed * 60.0) * 0.5 + 0.5;
