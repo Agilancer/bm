@@ -2712,9 +2712,6 @@ class GameView {
         return { level: view.pack.level, points: S.points, spent: S.spent, ranks: { ...S.ranks } };
       },
       jump: () => { shared.input[INPUT.JUMP] += 1; },
-      // Filming (tools/trailer/film.mjs): true and the world and the town step only by the frames' time, however far apart the
-      // frames are drawn; false and they keep their own clocks again between frames.
-      film: (on) => { sim.postMessage({ type: 'film', on: !!on }); view.town?.worker?.postMessage({ type: 'film', on: !!on }); },
       setCam: (c) => { view.overrideCam = c; view.reviewCam = c; },
       // The third-person body dressed whole in one set of gear (src/gfx/bodyskin.js), to look at it: wear() for what's really worn.
       wear: (id) => view.wearSkin(id),

@@ -677,12 +677,6 @@ export class TripoWorld {
     this.wake(lair);
   }
 
-  // Everything standHere stood up, gone, dead or alive (cmd 29: between a trailer's shots, tools/trailer, and between tests).
-  clearStood() {
-    for (const l of this.lairs) if (l.key === 'test') this.sleep(l);
-    this.lairs = this.lairs.filter((l) => l.key !== 'test');
-  }
-
   // Stats for one model at one lair.
   optsFor(id, lair, x, z, boss) {
     const meta = this.roster[id], g = GROUPS[meta.group] || GROUPS.Goblins, own = MODEL_STATS[id] || {};
