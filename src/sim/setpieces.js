@@ -277,7 +277,9 @@ export const FIGHTS = {
   // 3. The Little Choir (dark_children_s). They sing in turn: a ring out to fifteen metres, too wide to run out of, with one
   // still place, at the singer's feet. Run in, and it's sung itself hoarse beside you. With one of them down, the singer
   // walks as it sings.
-  // Not knowing: the ring is drawn on the ground with its hole in it; what a song costs is two fifths of a life.
+  // Not knowing: the ring is drawn on the ground with its hole in it; what a song costs is near half a life, and one comes
+  // round every six seconds or so. (It was two fifths, every eight: whoever stood and shot ended either side of the judge's
+  // two fifths of a life, by chance. tools/setpieces/judge.mjs, teeth.)
   little_choir: {
     life: [1, 9],
     bite: 0.6,
@@ -294,8 +296,8 @@ export const FIGHTS = {
       T.call(F, walks ? 'walks' : 'sings', walks ? 20 : 8);
       T.sim.event(EV.ROAR, s.x, s.y + 1, s.z, 0.8);
       s.state = STATE.MOVE; s.act = null;
-      F.song = T.mark(F, { shape: 'ring', x: s.x, z: s.z, ride: walks ? s : null, r: 15, r0: 2.8, fuse, dmg: K(s, 30), knock: 2, elem: SPIRIT, from: s, tag: 'sp_choir',
-        then: (q, P, inside, struck) => { F.song = null; F.next = rnd(7, 9); if (struck.includes(p)) T.call(F, 'sings', 1e9, true); if (!s.dead) { T.open(F, s, 3.2, 1.7); T.stun(s, 2); T.call(F, 'hoarse', 20); } } });
+      F.song = T.mark(F, { shape: 'ring', x: s.x, z: s.z, ride: walks ? s : null, r: 15, r0: 2.8, fuse, dmg: K(s, 36), knock: 2, elem: SPIRIT, from: s, tag: 'sp_choir',
+        then: (q, P, inside, struck) => { F.song = null; F.next = rnd(5.5, 7); if (struck.includes(p)) T.call(F, 'sings', 1e9, true); if (!s.dead) { T.open(F, s, 3.2, 1.7); T.stun(s, 2); T.call(F, 'hoarse', 20); } } });
       F.singer = s;
       if (walks) T.walk(s, () => [p.x, p.z], 1.4, () => F.song && !F.song.landed, { away: true, leash: 18, home: [F.lair.x, F.lair.z] });
       else T.hold(s, () => F.song && !F.song.landed);
@@ -671,7 +673,9 @@ export const FIGHTS = {
   // Not knowing: each of the three killed twice, or so; then he's spent, and they stay down.
   wayhouse_dead: {
     life: [6, 4],
-    bite: 2.3,
+    // (2.3 was more than a player who knew the rule could stand: they won half the time, at three quarters of a life and
+    // more lost even then. tools/setpieces/play.mjs wayhouse_dead.)
+    bite: 1.7,
     begin(T, F) {
       F.raisings = 4;
       const boss = F.boss;

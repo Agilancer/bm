@@ -311,6 +311,9 @@ test('aim assist: a staff\'s shot finds a hostile body by the crosshair, never a
   assert.ok(Math.abs(r.out[0] - 0.3) < 1e-9 && Math.abs(r.out[1] - 1.2) < 1e-9, 'at its chest');
   r = aimAt([[0.3, 6, { hostile: false }]]);
   assert.equal(r.k, null, 'what hasn\'t turned on you is never sought out: a sleeping jelly stays asleep');
+  r = aimAt([[0.3, 6, { aggro: false }]]);
+  assert.equal(r.k, null, 'nor what is hostile by nature but hasn\'t yet noticed you (a calm jelly, a monster asleep)');
+  assert.equal(aimAt([[0.3, 6, { aggro: true }]]).k?.id, 0);
   // (0.5 m off: about 4.8 degrees. Past a desk's cone, inside a thumb's.)
   assert.equal(aimAt([[0.5, 6]]).k, null);
   const t = aimAt([[0.5, 6]], 6, true);

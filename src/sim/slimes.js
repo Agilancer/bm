@@ -56,6 +56,11 @@ export const CAMPS = [
   { key: 'crown', x: SITES.crown.x + 110, z: SITES.crown.z, r: 40, n: 5, kinds: ['azure', 'violet'], sizes: [0, 1, 2, 3, 2] },
 ];
 const NEAR = 260, FAR = 380, REFILL = 600;   // (metres: a camp wakes, sleeps; seconds before a wiped camp fills again)
+// While one of the land's set pieces stands within eighty metres of you (SetPieces.near, src/sim/setpieces.js), the jellies
+// leave you to it, as the woods' dead do: none takes you for prey by sight, one you've struck keeps on at you for GRUDGE
+// seconds after, and the calm ones keep KEEP_OFF metres off and don't bite. (Old Gulper's fen is a camp's own ground: its
+// jellies were what killed whoever fought him, and how many came was chance. tools/setpieces/play.mjs, BIG=all.)
+const GRUDGE = 6, KEEP_OFF = 12;
 
 let nextId = 2000;
 
@@ -70,11 +75,12 @@ class Slime {
     this.opts = { radius: this.R, height: this.R * sp.h, lootKind: SLIME_KIND };
     this.onGround = true; this.hopT = 1 + Math.random() * 2; this.crouch = 0;
     this.s = 1; this.sv = 0; this.flash = 0; this.aggro = false; this.biteT = 0; this.yaw = Math.random() * 6.28; this.phase = Math.random() * 6.28;
+    this.struckAt = -1e9;
   }
 
   onHit(sim, kind, fromX, fromZ, poise = 20) {
     if (this.dead) return;
-    this.flash = 1; this.aggro = true;
+    this.flash = 1; this.aggro = true; this.struckAt = sim.time;
     const dx = this.x - fromX, dz = this.z - fromZ, L = Math.hypot(dx, dz) || 1, k = Math.min(6, poise * 0.06 / this.S.mass);
     this.vx += dx / L * k; this.vz += dz / L * k;
     this.sv -= 2.5;
@@ -89,7 +95,7 @@ class Slime {
       for (let i = 0; i < split[1]; i++) {
         const a = i / split[1] * 6.28 + Math.random(), r = this.R * 0.8;
         const c = new Slime(this.camp, this.species, split[0], this.x + Math.cos(a) * r, this.z + Math.sin(a) * r, this.y + 0.2);
-        c.vx = Math.cos(a) * 2.5; c.vz = Math.sin(a) * 2.5; c.vy = 4; c.onGround = false; c.aggro = true;
+        c.vx = Math.cos(a) * 2.5; c.vz = Math.sin(a) * 2.5; c.vy = 4; c.onGround = false; c.aggro = true; c.struckAt = sim.time;
         sim.slimes.born.push(c);
       }
     }
@@ -97,8 +103,11 @@ class Slime {
 
   update(sim, dt) {
     const p = sim.player, dx = p.x - this.x, dz = p.z - this.z, d = Math.hypot(dx, dz) || 1;
-    if (!p.dead && d < 15 + this.R * 4 && Math.abs(p.y - this.y) < 8) this.aggro = true;
-    if (d > 45 || p.dead) this.aggro = false;
+    const held = sim.slimes.held;
+    if (!p.dead && !held && d < 15 + this.R * 4 && Math.abs(p.y - this.y) < 8) this.aggro = true;
+    if (d > 45 || p.dead || (held && sim.time - this.struckAt > GRUDGE)) this.aggro = false;
+    // (Held back, and near you: it turns away.)
+    if (held && !this.aggro && d < KEEP_OFF) this.yaw = Math.atan2(-dx, -dz);
     const W = sim.world;
     this.flash = Math.max(0, this.flash - dt * 3);
     this.biteT -= dt;
@@ -146,7 +155,7 @@ class Slime {
       }
     } else this.y = g;
     // Its weight on you.
-    if (!p.dead && this.biteT <= 0 && d < this.R + 0.5 && p.y - this.y < this.R * this.sp.h + 0.6 && this.y - p.y < 1.4) {
+    if (!p.dead && (this.aggro || !held) && this.biteT <= 0 && d < this.R + 0.5 && p.y - this.y < this.R * this.sp.h + 0.6 && this.y - p.y < 1.4) {
       this.biteT = 1.1;
       p.damage(sim, this.S.dmg, this.x, this.z, 2.5 + this.R * 2);
       this.sv -= 2;
@@ -159,6 +168,7 @@ export class Slimes {
     this.list = []; this.born = []; this.tmp = new Float32Array(3);
     this.camps = CAMPS.map((c) => ({ ...c, awake: false, cleared: -1e9 }));
     this.t = 0;
+    this.held = false;   // (a set piece stands near you: GRUDGE, KEEP_OFF)
   }
 
   // The camps near you wake and fill; far ones sleep, taking their slimes with them. Then everyone moves.
@@ -166,6 +176,7 @@ export class Slimes {
     this.t += dt;
     if ((sim.tick & 15) === 0) {
       const p = sim.player;
+      this.held = !!sim.wilds?.sets?.near(p);
       for (const c of this.camps) {
         const d = Math.hypot(p.x - c.x, p.z - c.z);
         if (c.keep) continue;
