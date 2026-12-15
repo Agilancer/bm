@@ -136,6 +136,24 @@ for each player, after it:
 So the judge fails (exit 1) for the Wayhouse Dead as it did before, and in some rounds for the Choir, the Bride or the
 Gulper too, by one run either side of a line. Five or more runs of those four would say which way they truly fall.
 
+**Then mended (the same month).** Three changes, and five runs of each player at the Wayhouse Dead, the Choir and the
+Gulper (three at the Bride):
+
+- **The jellies hold off from a set piece**, as the woods' dead do (`GRUDGE`, `KEEP_OFF` in `src/sim/slimes.js`): while
+  one stands within eighty metres of you none takes you for prey by sight, one you strike keeps on at you six seconds,
+  and the calm ones keep twelve metres off and don't bite. At the Gulper: no jelly's hit in sixteen runs; knows, naive
+  and slow won all twelve between them, none losing more than a fifth of a life; still died three times in four. (Aim's
+  assist also leaves alone what hasn't turned on you yet, `aggro` false: a jelly is always `hostile`.)
+- **The Wayhouse Dead bite 1.7 times their kind, not 2.3.** Knows won 5 of 5, slow 4 of 4, naive 4 of 5; the one who
+  knows ends with about half a life (a third at the least). Still won all four, but at 11 to 23%, under the two fifths.
+- **The Choir sings near half a life a song, every six seconds or so** (it was two fifths, every eight). Knows, naive
+  and slow won all fifteen; still died three times in five and ended at 29 and 36% the other two.
+
+None of the four is broken by the judge now; each is short of `worth`, `tension` or `rhythm`, as most are. Two runs of
+all twenty after: 1 good, 18 weak, and the Two Who Share a Grave broken by one run, its stand-still player ending at 43%.
+Six more there ended at 0 to 33% or timed out, as the commit before did (0 to 36%): no jelly comes near that one either
+way. It's the line again, not a change.
+
 
 ## What to look at, the first time someone plays one
 

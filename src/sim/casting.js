@@ -507,7 +507,8 @@ export class Casting {
   }
 
   // The foe nearest the line of sight, within so many radians. (hostile: only what's turned on you, however near the line:
-  // aim's assist, which mustn't wake a sleeping jelly or a knight minding his own business.)
+  // aim's assist, which mustn't wake a sleeping jelly or monster (aggro false: a jelly is always `hostile`), nor a knight
+  // minding his own business.)
   lockOn(sim, range, angle, hostile = false) {
     const p = sim.player, f = this.forward(p, lockF), e = this.eye(sim, lockE), ey = p.y + EYE;
     let best = null, bestA = angle;
@@ -517,7 +518,7 @@ export class Casting {
       if (d > range || d < 0.01) continue;
       const a = Math.acos(clamp((dx * f[0] + dy * f[1] + dz * f[2]) / d, -1, 1));
       // A knight who hasn't turned on you isn't sought out, unless you're looking right at him.
-      if (!k.hostile && (hostile || a > 0.08)) continue;
+      if (hostile ? !k.hostile || k.aggro === false : !k.hostile && a > 0.08) continue;
       if (a < bestA && sim.world.sees(p.x, ey, p.z, k.x, chestOf(k), k.z)) { bestA = a; best = k; }
     }
     return best;

@@ -571,7 +571,9 @@ changed something in every one of the other seventeen. After eleven rounds: 5 pa
 three, none is broken. Most of the shortfall is `worth` and `tension`, which a test player with perfect reflexes can't
 help passing wherever the rule is drawn on the ground (`docs/SET-PIECES.md` has each fight's numbers, and the three to
 doubt first). The woods' own dead hold off from a set piece while it stands (`stepWoods` in `src/sim/undead.js`): they
-were killing whoever fought Greymuzzle.
+were killing whoever fought Greymuzzle. So do the jellies (`GRUDGE`, `KEEP_OFF` in `src/sim/slimes.js`): none takes you
+for prey by sight while one stands within eighty metres, and the calm ones keep off; Old Gulper's fen is a camp's own
+ground, and its jellies were what killed whoever fought him.
 
 **Checked:** `node --test tests/setpieces.test.mjs` (each whole, at its lair, words short enough, no two alike, enough
 bodies for every quest that counts kills there, Velscour's own only in his country), the two tools above, and
