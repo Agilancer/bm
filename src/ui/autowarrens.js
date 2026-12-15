@@ -283,6 +283,8 @@ export function doWarrens(b, m, foes) {
   b.room ??= 0;
   if (down.has(D.last) || !way.length) {
     const [x, z] = toWorld(D.exitOut.x, D.exitOut.z, D);
+    // (The far portal opens two seconds after the last boss falls, with a word: stood on it, auto-play goes as it opens.
+    // src/sim/dungeon.js OUT_ARM.)
     b.say(`${D.name} is done: out by the far portal.`);
     b.warrensDone = D.key;
     b.goTo(x, z, 0.5, true);

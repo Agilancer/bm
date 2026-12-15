@@ -21,6 +21,7 @@ import { DOOR, HALL, hallLights, inHall } from '../core/testhall.js';
 import { SlimeBodies } from './slimes.js';
 import { DUST_AT, OPENING, SWAP_AT, prettyShown } from '../core/opening.js';
 import { CHURCH_FOOTPRINT, CHURCH_WING } from '../core/church.js';
+import { velscourGround } from '../core/velscour-ground.js';
 import { HERE_STEP, groundPatches } from '../core/ground-patches.js';
 import { loadOpeningStage } from './opening.js';
 import { DAWN_HOUR, DUSK_HOUR, secondsPerHour, daylight } from './daylight.js';
@@ -2767,6 +2768,9 @@ export class Renderer {
     this.turnDay(snap[H.TIME]);
     const n = this.tier.cascades;
     const tan = Math.tan(fov / 2);
+    // (The kept cascades are sized to the world's own lens, not a run's or a dodge's kick wider: a lens opened a moment
+    // mustn't set them all drawing again. The near one, made every frame, takes the lens as it is.)
+    const keptTan = Math.tan(Math.min(fov, WORLD_FOV) / 2);
     const sun = this.sunDir;
     this.followLand(cam);
     // (Phobos's houses near the eye, as they are from near: src/gfx/phobos-near.js.)
@@ -2798,7 +2802,7 @@ export class Renderer {
         this.keptKey = `${this.shadowEpoch}|${under}|${rocks}`;
       }
       const key = this.keptKey;
-      for (let c = 1; c < n; c++) kept.plan(c, cam, this.splits[c], tan, aspect, sun, key, d, O.CASC + c * 16);
+      for (let c = 1; c < n; c++) kept.plan(c, cam, this.splits[c], keptTan, aspect, sun, key, d, O.CASC + c * 16);
       shSun = kept.sunFor(sun);
     }
     for (let c = 0; c < n; c++) {
@@ -3844,6 +3848,12 @@ export class Renderer {
     cd[3] = tier.lean ? 0 : this.W < this.canvas.width * 0.92 ? 0.55 : 0.18;
     cd[4] = this.useShafts ? 1 : 0; cd[5] = this.useBloom ? 0.3 : 0; cd[6] = this.fade || 0;
     cd[7] = snap[H.HIT_DIR]; cd[8] = window.__reviewShots ? 0 : Math.max(0, 1 - snap[H.HIT_DIR_T] * 1.5);   // (tools/interior/walk.js photographs the place, not its own wounds)
+    // (The composite's two spare floats: a warm gold at the edge, a guard up in time or a new level, and a cool one, a blink,
+    // a Stormstep or Stillness. src/gfx/post.js; H.EDGE_GOLD and H.EDGE_COOL in src/core/layout.js.)
+    cd[9] = window.__reviewShots ? 0 : Math.max(snap[H.EDGE_GOLD] || 0, this.goldFlash || 0); cd[10] = window.__reviewShots ? 0 : snap[H.EDGE_COOL] || 0;
+    // (On Velscour's ground, neither edge is Tessariel's gold or blue: both come plain steel-white. CLAUDE.md;
+    // src/core/velscour-ground.js.)
+    cd[11] = velscourGround(snap[H.PX], snap[H.PZ]) ? 1 : 0;
     q.writeBuffer(this.compU, 0, cd);
     const fp = enc.beginRenderPass({
       colorAttachments: [{ view: this.context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],

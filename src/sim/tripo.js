@@ -40,6 +40,12 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 export const STATE = { MOVE: 0, ATTACK: 3, BREATH: 4, ROAR: 5, CAST: 6, TRICK: 7, DEAD: 10 };
 // Attacks longer than this are left out: a six-second combo is a dance, not a blow.
 const LONGEST_BLOW = 3.6;
+// A pack takes turns (TripoMonster.mayStrike): once TOKENS of them are swinging at you from within TOKEN_NEAR metres, the
+// rest give ground a moment, CIRCLE seconds, walking round you. Not the bosses, nor a pack's leader. And woken, a pack
+// doesn't all swing at once: each waits WAKE seconds first.
+export const TOKENS = 2, TOKEN_NEAR = 3.5, CIRCLE = [0.4, 0.9], WAKE = [0.25, 1.35];
+// How long the body takes to come back to its feet from a blow, a trick or a roar (the crossfade, against the usual fifth of a second).
+const QUICK_FADE = 0.12, FADE = 5;
 const HUMAN_SPHERES = [['Hips', 0.13], ['Spine2', 0.14], ['Head', 0.09], ['LeftUpLeg', 0.08], ['RightUpLeg', 0.08], ['LeftLeg', 0.07], ['RightLeg', 0.07],
   ['LeftArm', 0.07], ['RightArm', 0.07], ['LeftForeArm', 0.06], ['RightForeArm', 0.06]];
 
@@ -233,6 +239,9 @@ export class TripoMonster extends FieldCreature {
     this.buried = this.meta.kind === 'worm';
     this.idleClip = pick(rig.idles) || 'idle';
     this.idleT = rnd(1, 4);
+    this.idleSwap = rnd(3, 7);
+    this.circleT = 0; this.circleDir = 1;
+    this.fadeRate = FADE;
     this.breathCd = rnd(1, 3);
     this.castCd = rnd(1, 2.5);
     this.trickCd = rnd(2.5, 7);
@@ -243,7 +252,24 @@ export class TripoMonster extends FieldCreature {
     if (rig.lookChain) this.rig.aim = { joints: rig.lookChain, share: LOOK_SHARE, tip: rig.mouthTip, to: [0, 0, 0], w: 0,
       lo: LOOK_LO, hi: LOOK_HI, most: LOOK_MOST, applied: 0 };
     this.setClip(this.idleClip);
+    // (Each its own way through its idle, so a pack stood together doesn't breathe as one.)
+    this.t = Math.random() * (rig.clips[this.idleClip]?.dur || 1);
     this.chunks = null;
+  }
+
+  // Whether it may swing now, or must wait its turn: TOKENS already at it within TOKEN_NEAR, and it circles a moment instead.
+  mayStrike(sim, p) {
+    if (this.boss || this.lair?.isBoss) return true;
+    let n = 0;
+    for (const k of sim.knights) {
+      if (k === this || k.dead || k.state !== STATE.ATTACK || !(k instanceof TripoMonster) || k.boss || k.lair?.isBoss) continue;
+      if (Math.hypot(k.x - p.x, k.z - p.z) < TOKEN_NEAR && ++n >= TOKENS) {
+        this.circleT = rnd(CIRCLE[0], CIRCLE[1]);
+        this.circleDir = Math.random() < 0.5 ? -1 : 1;
+        return false;
+      }
+    }
+    return true;
   }
 
   // Seen: the player's looking this way, and could see it.
@@ -262,7 +288,8 @@ export class TripoMonster extends FieldCreature {
     this.breathCd -= dt; this.castCd -= dt; this.trickCd -= dt;
     this.flinch = Math.max(0, this.flinch - dt);
     this.flinchCd = (this.flinchCd || 0) - dt;
-    this.fade = Math.min(1, this.fade + dt * 5);
+    this.fade = Math.min(1, this.fade + dt * this.fadeRate);
+    this.circleT -= dt;
     this.heart += dt;
     if (this.bleeds.length && !this.dead) this.hp -= dt * this.bleeds.reduce((sum, b) => sum + b.rate, 0) * 3;
     // (lastStand: a fight's own say in whether this is the end of it: the Ossuary Golem falls apart instead. src/sim/delve-fights.js)
@@ -346,7 +373,8 @@ export class TripoMonster extends FieldCreature {
           this.setClip(this.aloft ? (rig.clips.hover_breath ? 'hover_breath' : 'breath') : rig.clips.breath2 && Math.random() < 0.4 ? 'breath2' : 'breath');
         }
         else if (canCast) { this.state = STATE.CAST; this.used = false; this.setClip(pick(rig.attacks)); sim.event(EV.CHANT, this.x, this.y + 1.5, this.z); }
-        else if (distance < reachNow && reachable && !this.aloft && this.cooldown <= 0 && rig.attacks.length && Math.abs(wrapAngle(yaw - this.yaw)) < 0.9) {
+        else if (distance < reachNow && reachable && !this.aloft && this.cooldown <= 0 && rig.attacks.length && Math.abs(wrapAngle(yaw - this.yaw)) < 0.9
+          && this.circleT <= 0 && this.mayStrike(sim, p)) {
           this.state = STATE.ATTACK; this.used = false;
           this.setClip(pick(rig.attacks));
           // (The dragons' blows take as long as a beast their size takes: rig.pace. The rest are squeezed toward a second and a half.)
@@ -356,6 +384,12 @@ export class TripoMonster extends FieldCreature {
           // Back off to a spell's distance.
           tx = this.x - (p.x - this.x); tz = this.z - (p.z - this.z); this.fleeing = true;
         } else if (distance < reachNow * 0.8) { tx = this.x; tz = this.z; }
+        // (Waiting its turn: round you, at the edge of its reach, facing you as it goes.)
+        const circling = this.circleT > 0 && this.state === STATE.MOVE && !this.fleeing;
+        if (circling) {
+          const a = Math.atan2(this.x - p.x, this.z - p.z) + this.circleDir * 0.8, r = Math.max(reachNow * 1.15, Math.min(distance, reachNow * 1.6));
+          tx = p.x + Math.sin(a) * r; tz = p.z + Math.cos(a) * r;
+        }
         if (this.state === STATE.MOVE) {
           // (o.ground: never of its own accord. An Elder God flies when its fight says: src/sim/elder-fights.js.)
           let flying = !o.ground && (ai === 'flyer' || this.meta.kind === 'dragon') && rig.clips.fly && distance > (this.meta.kind === 'dragon' ? 22 : o.reach * 2.5);
@@ -366,8 +400,8 @@ export class TripoMonster extends FieldCreature {
             if (flying !== this.aloft && this.flinch <= 0) this.upOrDown(flying, p);
           }
           if (this.state === STATE.MOVE) {
-            want = flying ? 'fly' : rig.clips.run ? 'run' : 'walk';
-            speed = this.flinch > 0 ? 0 : o.speed * (flying ? 1.25 : 1);
+            want = flying ? 'fly' : circling && rig.clips.walk ? 'walk' : rig.clips.run ? 'run' : 'walk';
+            speed = this.flinch > 0 ? 0 : o.speed * (flying ? 1.25 : circling ? 0.55 : 1);
             if (Math.hypot(tx - this.x, tz - this.z) < 0.3) { speed = 0; want = flying ? this.rested() : this.idleClip; }
           }
         }
@@ -407,6 +441,12 @@ export class TripoMonster extends FieldCreature {
         } else {
           this.vx = this.vz = 0;
           if (this.aggro) this.yaw += clamp(wrapAngle(yaw - this.yaw), -dt * 6, dt * 6);
+        }
+        // (Stood a while, it shifts from one idle to another, now and then.)
+        if (speed === 0 && want === this.idleClip && rig.idles?.length > 1 && (this.idleSwap -= dt) <= 0) {
+          this.idleSwap = rnd(3, 7);
+          const i = rig.idles.indexOf(this.idleClip);
+          this.idleClip = rig.idles[(i + 1 + Math.floor(Math.random() * (rig.idles.length - 1))) % rig.idles.length];
         }
         this.setClip(want);
         const clip = clipOf(this.clip);
@@ -453,7 +493,11 @@ export class TripoMonster extends FieldCreature {
       this.bridge = [now, Math.abs(gap) > 0.05 * this.meta.height ? gap : 0];
       this.bridgeT = 0;
     }
+    // (Back from a blow, a trick or a roar to its feet, quicker than the usual fade: QUICK_FADE.)
+    const back = this.acted && this.acted === this.clip && this.state === STATE.MOVE;
     super.setClip(name);
+    this.fadeRate = back ? 1 / QUICK_FADE : FADE;
+    this.acted = this.state === STATE.ATTACK || this.state === STATE.TRICK || this.state === STATE.ROAR ? name : null;
   }
 
   // The mouth on what it's after, while the clip says (info.aim): a breath at your feet near by and out level far off, a bite
@@ -509,8 +553,11 @@ export class TripoMonster extends FieldCreature {
   }
 
   notice(sim) {
+    // (Woken together, they don't all swing together: each waits a moment of its own first. WAKE.)
+    const wake = (k) => { if (!k.boss && !k.lair?.isBoss) k.cooldown = Math.max(k.cooldown, rnd(WAKE[0], WAKE[1])); };
+    if (!this.aggro) wake(this);
     this.aggro = true;
-    for (const k of sim.knights) if (k instanceof TripoMonster && k !== this && k.lair === this.lair && !k.dead) k.aggro = true;
+    for (const k of sim.knights) if (k instanceof TripoMonster && k !== this && k.lair === this.lair && !k.dead) { if (!k.aggro) wake(k); k.aggro = true; }
     sim.event(EV.BEAST_NOTICE, this.x, this.y + this.meta.height * 0.8, this.z);
     // The big ones roar first; the worm comes up out of the ground.
     const big = this.meta.kind === 'dragon' || this.meta.kind === 'worm';

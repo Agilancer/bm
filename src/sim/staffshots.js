@@ -31,6 +31,13 @@ export const STAFF_GRAND = {
   wyrmcoil_staff: { shards: 2, spread: 0.16, dmg: 30 },
   celestial_orrery: { count: 11, spread: 3.4 },
   eye_of_the_maelstrom: { dmg: 72, pull: 40, drag: 8, size: 0.7 },
+  // (The last three, so that every legendary's shot is grander than any lesser staff's of the same kind.)
+  // Phoenix Ascendant: the bird bigger and longer in the air, its ring wider and hotter, and more of you mended by it.
+  phoenix_ascendant: { size: 0.72, life: 1.8, ring: 7, ringDmg: 72, heal: 9 },
+  // Hourglass of Ages: the stilled ground wider, and held a while longer.
+  hourglass_of_ages: { dmg: 42, zoneR: 5.2, hold: 3.2 },
+  // Seraph's Coil (its judgement is its own already): the sword comes down quicker, wider, harder, and blinds for longer.
+  seraphs_coil: { dmg: 84, radius: 3.9, delay: 0.38, daze: 1.5 },
 };
 
 // helpers: chestOf, radiusOf, hash, smooth, clamp from casting.js.

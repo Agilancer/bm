@@ -34,6 +34,21 @@ export class SpellSound {
     this.audio = audio;
     this.hum = null;
     this.humElem = 0;
+    // What's still to be heard of the spells laid on the ground (zone): each a timer, let go as it plays or cleared at once
+    // by clearZones, so a quake doesn't go on rumbling under the pause menu, after a death or down a delve you've left.
+    this.zoneTimers = new Set();
+  }
+
+  // A sound to come, `secs` from now, of a spell laid on the ground: heard only if the sound's still on by then.
+  later(secs, fn) {
+    const id = setTimeout(() => { this.zoneTimers.delete(id); if (this.live) fn(); }, secs * 1000);
+    this.zoneTimers.add(id);
+  }
+
+  // Every sound still to come of the spells on the ground, never heard (the pause, a death, a start again, a delve's door).
+  clearZones() {
+    for (const id of this.zoneTimers) clearTimeout(id);
+    this.zoneTimers.clear();
   }
 
   get live() { return this.audio.ready && this.audio.ctx.state === 'running'; }
@@ -78,7 +93,8 @@ export class SpellSound {
     o.stop(t + dur + 0.03);
   }
 
-  layer(s, x, y, z, k = 1) { if (s && this.live) this.audio.play(s[0], x, y, z, s[1] * k, s[2]); }
+  // (Each time a little higher or lower, six in a hundred either way, so a spell cast over and over isn't one sound repeated.)
+  layer(s, x, y, z, k = 1) { if (s && this.live) this.audio.play(s[0], x, y, z, s[1] * k, s[2] * (0.94 + Math.random() * 0.12)); }
 
   gather(e) {
     this.voice(e, null, 0, 0, 0.16, 1.5, 0.6);
@@ -116,9 +132,9 @@ export class SpellSound {
     if (!this.live) return;
     const A = this.audio;
     if (key === 'wallfire' || key === 'firenova') A.play('fireCatch', x, y, z, 1.3, 0.9);
-    else if (key === 'quake') for (let t = 0; t < dur - 0.5; t += 1.5) setTimeout(() => A.play('rockSwarm', x, y, z, 1, 0.75 + Math.random() * 0.1), t * 1000);
-    else if (key === 'zero') setTimeout(() => A.play('iceBarrage', x, y, z, 1.3, 0.7), dur * 1000 - 1000);
-    else if (key === 'blizzard') for (let t = 0; t < dur - 1; t += 2.3) setTimeout(() => A.play('iceBarrage', x, y, z, 1.1, 0.9 + Math.random() * 0.15), t * 1000);
+    else if (key === 'quake') for (let t = 0; t < dur - 0.5; t += 1.5) this.later(t, () => A.play('rockSwarm', x, y, z, 1, 0.75 + Math.random() * 0.1));
+    else if (key === 'zero') this.later(dur - 1, () => A.play('iceBarrage', x, y, z, 1.3, 0.7));
+    else if (key === 'blizzard') for (let t = 0; t < dur - 1; t += 2.3) this.later(t, () => A.play('iceBarrage', x, y, z, 1.1, 0.9 + Math.random() * 0.15));
   }
   fizzle() { this.voice(11, null, 0, 0, 0.14, 0.5, 2.4); }
 

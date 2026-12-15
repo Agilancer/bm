@@ -86,6 +86,22 @@ const GAP = { spellImpact: 0.07, torchImpact: 0.1, iceFreeze: 0.1, thunk: 0.08, 
 // thirds of the recording is under 250 Hz: left in, the whole game had a low hum under it.
 const BED_CUT = { wind_calm: 500 };
 
+// Audio.accent's sounds, made of oscillators and the noise there is already, so none keeps a buffer of its own: by kind, the
+// notes (Hz) and each one's partials [ratio, loudness, seconds], step between notes, the wave; or a sweep of noise [from Hz,
+// to Hz, seconds, Q].
+const ACCENTS = {
+  ring: { notes: [1318], parts: [[1, 1, 0.5], [2.76, 0.45, 0.32], [5.4, 0.22, 0.18], [8.93, 0.1, 0.1]], g: 0.16 },
+  tick: { notes: [2093], parts: [[1, 1, 0.05], [2, 0.3, 0.03]], g: 0.09, wave: 'square' },
+  sizzle: { noise: [6200, 1800, 0.38, 3], g: 0.28, notes: [] },
+  zap: { noise: [3800, 900, 0.18, 6], notes: [180], parts: [[1, 0.6, 0.12]], g: 0.24, wave: 'sawtooth' },
+  pop: { noise: [600, 140, 0.32, 1.2], notes: [92], parts: [[1, 1, 0.3]], g: 0.4 },
+  dry: { noise: [900, 400, 0.05, 2], notes: [220], parts: [[1, 0.5, 0.05]], g: 0.18, wave: 'triangle' },
+  mote: { notes: [1760], parts: [[1, 1, 0.22], [3, 0.15, 0.1]], g: 0.05 },
+  cleared: { notes: [392, 587], step: 0.16, parts: [[1, 1, 1.1], [2, 0.25, 0.6], [3.01, 0.08, 0.35]], g: 0.07 },
+  level: { notes: [523, 659, 784, 1047], step: 0.085, parts: [[1, 1, 1.4], [2, 0.35, 0.9], [3, 0.12, 0.5], [4.2, 0.05, 0.3]], g: 0.09 },
+  beacon: { notes: [147], parts: [[0.5, 0.6, 2.6], [1, 1, 2.2], [2.4, 0.4, 1.3], [3.01, 0.25, 0.9], [4.2, 0.12, 0.5]], g: 0.2 },
+};
+
 export class Audio {
   // ctx and dest: the title's context and its Volume, so the title and the game share one line out.
   constructor(base, ctx = null, dest = null, ambience = 1) {
@@ -541,6 +557,59 @@ export class Audio {
     n.start(now, Math.random() * 0.5); n.stop(now + 0.08); o.start(now); o.stop(now + 0.08);
     o.onended = () => { n.disconnect(); lp.disconnect(); o.disconnect(); og.disconnect(); pop.disconnect(); };
     setTimeout(() => { out.disconnect(); send.disconnect(); }, 1500);
+  }
+
+  // A short accent made here, of oscillators and the one noise buffer already kept: nothing decoded, nothing cached, every
+  // node let go as it ends. (x null: in your head.) What each is:
+  //   ring     your guard up in time: a struck steel ring, bright and quick
+  //   tick     a mark on the ground that would hurt a lot about to go off: a high, clean blip, to time a jump or a dodge by ear
+  //   sizzle   fire on ice (a Thermal Shock): steam hissing off
+  //   zap      lightning through the cold or the rot (a Superconduct): a dry crackle
+  //   pop      fire in the rot (a Detonate): a soft low thump
+  //   dry      a staff shot with no mana for it: a dull click, plainly not a spell's
+  //   mote     what a staff's hit gives back of your mana: a little glass ping
+  //   cleared  a room's pack all dead: a low, quiet two notes
+  //   level    a new level: a rising chord
+  //   beacon   something epic or legendary come to rest on the ground: a deep bell
+  accent(kind, x = null, y = 0, z = 0, gain = 1) {
+    if (!this.ready || this.ctx.state !== 'running') return;
+    if (this.reaches(x, y, z, gain) < UNHEARD) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    const A = ACCENTS[kind];
+    if (!A) return;
+    const out = ctx.createGain();
+    out.gain.value = A.g * gain;
+    let pan = null;
+    if (x !== null && x !== undefined) {
+      pan = ctx.createPanner();
+      pan.panningModel = PANNING; pan.distanceModel = 'inverse'; pan.refDistance = 3; pan.rolloffFactor = 1;
+      if (pan.positionX) { pan.positionX.value = x; pan.positionY.value = y; pan.positionZ.value = z; } else pan.setPosition(x, y, z);
+      out.connect(pan); pan.connect(this.master); pan.connect(this.reverb);
+    } else { out.connect(this.master); out.connect(this.reverb); }
+    let end = now;
+    A.notes.forEach((f0, i) => {
+      const t0 = now + i * (A.step || 0);
+      for (const [mul, g, d] of A.parts) {
+        const o = ctx.createOscillator(), e = ctx.createGain();
+        o.type = A.wave || 'sine'; o.frequency.value = f0 * mul * (0.995 + Math.random() * 0.01);
+        e.gain.setValueAtTime(0.0001, t0); e.gain.exponentialRampToValueAtTime(g, t0 + 0.004); e.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+        o.connect(e); e.connect(out); o.start(t0); o.stop(t0 + d + 0.03);
+        o.onended = () => { o.disconnect(); e.disconnect(); };
+        end = Math.max(end, t0 + d + 0.05);
+      }
+    });
+    if (A.noise) {
+      const [f0, f1, d, q] = A.noise, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), e = ctx.createGain();
+      src.buffer = this.noise; src.loop = true;
+      f.type = 'bandpass'; f.Q.value = q;
+      f.frequency.setValueAtTime(f0, now); f.frequency.exponentialRampToValueAtTime(f1, now + d);
+      e.gain.setValueAtTime(0.0001, now); e.gain.exponentialRampToValueAtTime(1, now + 0.008); e.gain.exponentialRampToValueAtTime(0.0001, now + d);
+      src.connect(f); f.connect(e); e.connect(out);
+      src.start(now, Math.random() * 0.5); src.stop(now + d + 0.03);
+      src.onended = () => { src.disconnect(); f.disconnect(); e.disconnect(); };
+      end = Math.max(end, now + d + 0.05);
+    }
+    setTimeout(() => { out.disconnect(); pan?.disconnect(); }, (end - now) * 1000 + 300);
   }
 
   // A burst of filtered noise: the wet sound of a wound opening, or a spurt on each heartbeat.

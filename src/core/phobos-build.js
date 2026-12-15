@@ -1352,6 +1352,17 @@ function footbridges() {
 // two of it, by the renderer. Nothing here stops a body: that's all in the far view's build.
 // The street lamps: a lantern on a post every 22 m down each side of every named street, turn about; iron on the King's Mile.
 let LAMPS = null;
+// Each district's own lamplight, so you know where you are by the colour of the pools down its street: the Cinder Quarter's
+// ember-red, the Tanners' madder, the Bone Yards' and the Wharf's pale, the Mages' Rise a sick green, the rest a warm
+// tallow. All Velscour's city: never Tessariel's blue and gold (CLAUDE.md). phobosCell.
+export const LAMP_TINT = {
+  barbican: [1, 0.6, 0.3], cinder: [1, 0.46, 0.2], rookeries: [0.94, 0.6, 0.36], market: [1, 0.7, 0.4], wharf: [0.84, 0.8, 0.66],
+  tanners: [1, 0.5, 0.34], bones: [0.88, 0.85, 0.74], barracks: [1, 0.52, 0.26], mages: [0.72, 0.92, 0.6], dukes: [1, 0.64, 0.42],
+};
+const TALLOW = [1, 0.66, 0.34];
+// The places you look for down a street, lit in pairs so they're seen from the far end of it: a sewer's mouth (its stair
+// down, either side of it) and each gate (inside it, either side of its passage). [across, out] metres, and the light.
+const MOUTH_PAIR = { across: 4.6, out: 3, up: 3.4, r: 20, i: 18 }, GATE_PAIR = { across: 6, in: 10, up: 5, r: 26, i: 22 };
 // The ways the street crowd walks (src/folk/brain.js roam): down each side of every named street, on its sidewalk, a point
 // every 4 m, broken where the street leaves the city, runs up to the castle, or comes within a haunt's `clear` of where
 // the dead or the Loyal keep (src/core/east.js HAUNTS). [{ pts: [[x, z], ...], name, sd }], each of a few points at least;
@@ -1516,7 +1527,16 @@ export function phobosCell(K, cell) {
   for (const l of phobosLamps()) if (l.cell === cell) {
     const hh = l.iron ? 4.2 : 2.8, out = l.iron ? 0.62 : 0.45;
     if (l.iron) streetLamp(K, l.x, l.z, hh, l.yaw); else K.lantern(l.x, l.z, hh, l.yaw, 'dark:wood');
-    (K.lamps ||= []).push({ p: [l.x + Math.cos(l.yaw) * out, Y(l.x, l.z) + hh - 0.7, l.z - Math.sin(l.yaw) * out], c: [1, 0.66, 0.34], r: l.iron ? 32 : 36, i: l.iron ? 30 : 22, flicker: 0.3, prio: 8 });   // (prio: the street's own lamps before the doors', so there are pools down the cobbles at dusk, the critics)
+    (K.lamps ||= []).push({ p: [l.x + Math.cos(l.yaw) * out, Y(l.x, l.z) + hh - 0.7, l.z - Math.sin(l.yaw) * out], c: LAMP_TINT[districtAt(l.x, l.z).key] || TALLOW, r: l.iron ? 32 : 36, i: l.iron ? 30 : 22, flicker: 0.3, prio: 8 });   // (prio: the street's own lamps before the doors', so there are pools down the cobbles at dusk, the critics)
+  }
+  // (The sewers' mouths and the gates, lit in pairs: MOUTH_PAIR, GATE_PAIR. Before the street's lamps, prio 9.)
+  for (const m of SEWER_MOUTHS) if (cellOf(m.x, m.z) === cell) {
+    const fx = Math.sin(m.yaw), fz = Math.cos(m.yaw), c = LAMP_TINT[districtAt(m.x, m.z).key] || TALLOW, P = MOUTH_PAIR;
+    for (const sd of [-1, 1]) { const x = m.x + fz * sd * P.across + fx * P.out, z = m.z - fx * sd * P.across + fz * P.out; (K.lamps ||= []).push({ p: [x, Y(x, z) + P.up, z], c, r: P.r, i: P.i, flicker: 0.25, prio: 9 }); }
+  }
+  for (const g of PHOBOS.gates) if (cellOf(g.x, g.z) === cell) {
+    const L = Math.hypot(CITY.x - g.x, CITY.z - g.z) || 1, ix = (CITY.x - g.x) / L, iz = (CITY.z - g.z) / L, c = LAMP_TINT[districtAt(g.x, g.z).key] || TALLOW, P = GATE_PAIR;
+    for (const sd of [-1, 1]) { const x = g.x + ix * P.in + iz * sd * P.across, z = g.z + iz * P.in - ix * sd * P.across; (K.lamps ||= []).push({ p: [x, Y(x, z) + P.up, z], c, r: P.r, i: P.i, flicker: 0.2, prio: 9 }); }
   }
   for (const h of byCell().get(cell) || []) if (!h.spire) houseNear(K, h);
   // (What stands along its streets, and the toll-houses on the Slough's footbridges: src/core/phobos-houses.js.)

@@ -518,7 +518,10 @@ export const SHAFTS = COMMON + TRI + /* wgsl */ `
 `;
 
 export const COMPOSITE = TRI + /* wgsl */ `
-struct U { flash: f32, weak: f32, time: f32, sharpen: f32, shafts: f32, bloom: f32, fade: f32, hitDir: f32, hitDirA: f32, pad0: f32, pad1: f32, pad2: f32 };
+// (gold, cool: the screen's edge warmed by a guard up in time or a new level, and cooled by a blink, a Stormstep or Stillness,
+// each 0 to 1 and fading. plain: 1 in Velscour's church and under it, where both are steel-white, not Tessariel's colours.
+// The three were spare floats: nothing new on the GPU.)
+struct U { flash: f32, weak: f32, time: f32, sharpen: f32, shafts: f32, bloom: f32, fade: f32, hitDir: f32, hitDirA: f32, gold: f32, cool: f32, plain: f32 };
 @group(0) @binding(0) var hdr: texture_2d<f32>;
 @group(0) @binding(1) var bloomTex: texture_2d<f32>;
 @group(0) @binding(2) var shaftTex: texture_2d<f32>;
@@ -596,6 +599,16 @@ fn ign2(p: vec2f) -> f32 { return fract(52.9829189 * fract(dot(p, vec2f(0.067110
     dA = min(dA, 6.2831853 - dA);
     let m = (1.0 - smoothstep(0.1, 0.9, dA)) * smoothstep(0.08, 0.3, r2) * P.hitDirA;
     col = mix(col, vec3f(0.4, 0.015, 0.008), m * 0.45);
+  }
+  // The edges: a warm rim, quick and bright, for a guard up in time or a new level; a cool one, and the corners pulled in a
+  // touch, for a blink, a Stormstep or Stillness. The middle stays clear either way.
+  if (P.gold > 0.0 || P.cool > 0.0) {
+    let rim = smoothstep(0.07, 0.6, r2);
+    let warm = mix(vec3f(1.0, 0.78, 0.36), vec3f(0.92, 0.9, 0.86), P.plain);
+    let cold = mix(vec3f(0.45, 0.85, 1.0), vec3f(0.82, 0.86, 0.9), P.plain);
+    col = mix(col, max(col, warm), rim * P.gold * 0.55) + warm * rim * P.gold * 0.1;
+    col = mix(col, col * 0.82 + cold * 0.22, rim * P.cool * 0.85);
+    col *= 1.0 - smoothstep(0.25, 0.9, r2) * P.cool * 0.18;
   }
   col = col * (1.0 - P.fade);
   var out_ = srgb(col);

@@ -58,7 +58,7 @@ export function installTreeSpells(Casting, { chestOf, radiusOf, hash, smooth, cl
     const b = this.buffs[def.buff] = { t: 0, life: def.duration, def, x: p.x, z: p.z, tickT: 0.3 };
     if (def.buff === 'aegis') { b.pool = def.pool + 0.15 * sim.player.maxHp; b.taken = 0; }
     if (def.buff === 'might') b.charges = def.charges;
-    if (def.buff === 'still') sim.slowMo(def.duration);
+    if (def.buff === 'still') { sim.slowMo(def.duration); p.edgeCool = 1; }
     sim.event(EV.SPELL_BOOM, def.elem, p.x, p.y + 0.6, p.z, def.buff === 'still' || def.buff === 'inferno' ? 4 : 1.5);
     this.burst(FX.RING, def.elem, p.x, p.y + 0.06, p.z, 0.3, 2.4, 0.5, { light: 12, lightR: 7 });
     this.burst(FX.COLUMN, def.elem, p.x, p.y, p.z, 1.4, 2, 0.5, { len: 0.7, alpha: 0.6 });

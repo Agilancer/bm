@@ -11,7 +11,8 @@ import { QuestTrail } from './ui/trail.js';
 import { Audio } from './audio.js';
 import { Music } from './music.js';
 import { inTown } from './core/town.js';
-import { C, C_BLEEDS, C_SIZE, CHARS_START, CTRL, EV, EV_CAPACITY, EV_FLOATS, H, INPUT, MAX_CHARS, MAX_SLIMES, SLIME_FLOATS, SLIMES_START, SNAP_FLOATS, STATE_NAMES, TACTICS, TOTAL_BYTES, WEAPONS, mapShared } from './core/layout.js';
+import { velscourGround } from './core/velscour-ground.js';
+import { C, C_BLEEDS, C_SIZE, CHARS_START, CTRL, CUE, EV, EV_CAPACITY, EV_FLOATS, H, INPUT, MAX_CHARS, MAX_SLIMES, SLIME_FLOATS, SLIMES_START, SNAP_FLOATS, STATE_NAMES, TACTICS, TOTAL_BYTES, WEAPONS, mapShared } from './core/layout.js';
 import { clamp, damp, lerp, smoothstep, wrapAngle } from './core/math.js';
 import { FileWatch, getFile, watchFiles } from './core/files.js';
 import { initGPU, isMobileDevice, lighten } from './gfx/gpu.js';
@@ -478,7 +479,7 @@ async function boot(plan, poolSize) {
       else if (m.type === 'perils') { if (game) game.perils = { marks: m.marks, shots: m.shots, order: m.order || null, at: performance.now() }; }
       else if (m.type === 'hall') game?.hallUI?.onHall(m);
       else if (m.type === 'hallSummoned') game?.hallUI?.onSummoned(m);
-      else if (m.type === 'restart') { input.yaw = m.yaw ?? Math.PI; input.pitch = 0; hud.reset(); renderer.clearBlood(); game?.drops.clear(); }
+      else if (m.type === 'restart') { input.yaw = m.yaw ?? Math.PI; input.pitch = 0; hud.reset(); renderer.clearBlood(); game?.drops.clear(); game?.spellSound?.clearZones(); }
       else if (m.type === 'placed') {
         const c = calls.get(m.id);
         calls.delete(m.id);
@@ -648,12 +649,28 @@ async function boot(plan, poolSize) {
     if (!stepXp(pack, amount)) { showLevel(); return; }
     arm();
     game.party?.levelled();
-    // A new level fills you up, as it should.
+    levelledUp();
+  };
+  // A new level, however it came (a kill above, a quest's pay below in giveXp): it fills you up, as it should, and is
+  // marked: a gold ring thrown off you and a column of light up through you, a rising chime, the edge of the view lit gold a
+  // moment (src/gfx/post.js), and its word. (On Velscour's ground the gold's a plain pale light: nothing of Tessariel's
+  // there. src/core/velscour-ground.js.)
+  const levelledUp = () => {
     shared.input[INPUT.HEAL] += 9999; shared.input[INPUT.MANA_UP] += 9999;
     const snap = game.currentSnap();
-    for (const e of [4, 5, 10]) renderer.emit(16 + e, 90, snap[H.PX], snap[H.PY] + 1, snap[H.PZ], 0, 1, 0, 1.6, 1, 5, 0.012, 0.03, 0.5, 1.4);
+    if (snap) {
+      const x = snap[H.PX], y = snap[H.PY], z = snap[H.PZ], plain = velscourGround(x, z), gold = plain ? 16 + 7 : 16 + 5;
+      // (The ring: thrown flat along the ground, outwards. The column: straight up through you, slow. And the motes about
+      // you, a healer's green and a spirit's pale blue, or bone-pale with the rest on his ground.)
+      renderer.emit(gold, 140, x, y + 0.15, z, 0, 0.05, 0, 3.2, 4, 7.5, 0.014, 0.03, 0.45, 0.8);
+      renderer.emit(gold, 90, x, y + 0.2, z, 0, 1, 0, 0.18, 2.5, 6.5, 0.016, 0.034, 0.9, 1.6);
+      for (const e of plain ? [7] : [4, 10]) renderer.emit(16 + e, plain ? 80 : 40, x, y + 1, z, 0, 1, 0, 1.6, 1, 5, 0.012, 0.03, 0.5, 1.4);
+      audio.accent('level', null, 0, 0, 0, 1);
+    }
+    renderer.goldFlash = 1;
     audio.play('draw', null, 0, 0, 1, 0.6, false);
-    hud.tip(`Level ${pack.level}. Your spells bite harder, your well runs deeper, and there's a point to spend in your spellbook${input.touch ? '' : ' (B)'}.`, 5);
+    hud.banner(`Level ${pack.level}`, '+1 Skill Point, +1 Party Point');
+    hud.tip(`Level ${pack.level} — +1 Skill Point, +1 Party Point. Your spells bite harder and your well runs deeper: spend the point in your spellbook${input.touch ? '' : ' (B)'}.`, 5);
   };
   arm();
   // The living land: what's happening out there, told and paid for (src/ui/wilds.js; the sim's side is src/sim/wilds.js).
@@ -732,8 +749,7 @@ async function boot(plan, poolSize) {
     if (!stepXp(pack, n)) { showLevel(); return; }
     arm();
     game.party?.levelled();
-    shared.input[INPUT.HEAL] += 9999; shared.input[INPUT.MANA_UP] += 9999;
-    hud.tip(`Level ${pack.level}. Your spells bite harder, your well runs deeper, and there's a point to spend in your spellbook${input.touch ? '' : ' (B)'}.`, 5);
+    levelledUp();
   };
   const townUI = new TownUI({
     town, renderer, pack, input, hud, inventory, spellbar: null, party: () => game.party,
@@ -1247,7 +1263,7 @@ async function boot(plan, poolSize) {
   if (settings.perf === 'on') hud.setDebug(true);
   input.onPauseChange = (paused) => {
     if (!input.enabled || inventory.open || naming || townUI.open || townUI.book || game.heroTalk?.open || game.party?.open || game.hallUI?.open) return;
-    if (paused && !state.paused) { input.releaseControls(); autosave(); }
+    if (paused && !state.paused) { input.releaseControls(); autosave(); game.spellSound?.clearZones(); }
     state.paused = paused;
     document.body.classList.toggle('paused', paused);
     $('pause').style.display = paused ? 'flex' : 'none';
@@ -1557,6 +1573,16 @@ class Hud {
     $('tip').style.opacity = 1;
     clearTimeout(this.tipTimer);
     this.tipTimer = setTimeout(() => { $('tip').style.opacity = 0; }, secs * 1000);
+  }
+
+  // A word across the middle of the view for a moment (a level gained): in #msg, which says when you've fallen, and never over that.
+  banner(text, sub, secs = 3.2) {
+    if (this.msgShown === 2) return;
+    const m = $('msg');
+    m.innerHTML = `${text}<small>${sub}</small>`;
+    m.style.opacity = 1;
+    clearTimeout(this.bannerT);
+    this.bannerT = setTimeout(() => { if (this.msgShown !== 2) m.style.opacity = 0; }, secs * 1000);
   }
 
   crossHit() {
@@ -2097,7 +2123,7 @@ class GameView {
       hs.gpuMs = r.stats.gpuMs; hs.busyMs = r.stats.busyMs; hs.W = r.W; hs.H = r.H; hs.scale = r.scale; hs.msaa = r.msaa; hs.demoted = r.demoted || 0; hs.vsync = this.vsyncMs;
       hs.sim = this.simStats;
       this.hud.update(dt, snap, hs);
-      this.foeBars?.update(snap, !this.idle && !this.input.menu && this.input.enabled);
+      this.foeBars?.update(snap, !this.idle && !this.input.menu && this.input.enabled, dt);
       this.dmgNums?.update(dt, !this.idle && !this.input.menu);
       this.critterWords?.update(dt, !this.idle && !this.input.menu);
       this.clock.set(r.hour);
@@ -2259,17 +2285,24 @@ class GameView {
       if (hs > 0.5) { this.boardX = snap[H.VX] / hs; this.boardZ = snap[H.VZ] / hs; } else if (this.boardX === undefined) { this.boardX = 0; this.boardZ = 1; }
       boardPose(this.renderer.board.mat, snap[H.PX] + snap[H.VX] * age, snap[H.PY], snap[H.PZ] + snap[H.VZ] * age, this.boardX, this.boardZ, snap[H.ON_GROUND] > 0.5);
     }
+    // The lens, as wide as the moment says (H.FOV, degrees past the world's own: a run, a dodge, a blink, a Firebolt
+    // gathering. src/sim/player.js). The hands keep their own camera, so only the world opens.
+    this.cam.fov = (64 + (snap[H.FOV] || 0)) * Math.PI / 180;
     Object.assign(this.cam, { x: cx, y: cy, z: cz, fx, fy, fz, ux, uy, uz });
-    // The sword lags your hands a little. (It rides your steps in its own clip, great_idle.)
+    // The sword lags your hands a little. (It rides your steps in its own clip, great_idle.) And it leans with a strafe,
+    // held in the hands and not bolted to the eye: a little roll against the way you step, eased in and out.
     this.swayX = damp(this.swayX, clamp(inp.yawVel * 1.5, -0.05, 0.05), 11, dt);
     this.swayY = damp(this.swayY, clamp(inp.pitchVel * 1.5, -0.05, 0.05), 11, dt);
+    this.strafeRoll = damp(this.strafeRoll || 0, snap[H.SURF] > 0.5 ? 0 : -(inp.moveX || 0) * 0.025 * (snap[H.ON_GROUND] > 0.5 ? 1 : 0.5), 8, dt);
     inp.yawVel = 0; inp.pitchVel = 0;
     const vy = (snap[H.SURF] > 0.5 ? 0 : Math.min(0, snap[H.VY]) * 0.002) + this.swayY;
-    const vx = -this.swayX;
+    const vx = -this.swayX + this.strafeRoll * 0.3;
     const m = this.sway;
-    const vmRoll = -this.swayX * 0.6;
+    const vmRoll = -this.swayX * 0.6 + this.strafeRoll;
     m[0] = Math.cos(vmRoll); m[1] = Math.sin(vmRoll); m[4] = -Math.sin(vmRoll); m[5] = Math.cos(vmRoll);
     m[12] = vx; m[13] = vy; m[14] = 0;
+    // (A new level's gold round the screen's edge, beside a guard's: src/gfx/renderer.js, the composite.)
+    this.renderer.goldFlash = Math.max(0, (this.renderer.goldFlash || 0) - dt / 1.2);
   }
 
   // The blade's arc over the last moments, as a strip from hilt to tip.
@@ -2415,6 +2448,30 @@ class GameView {
     }
   }
 
+  // A cue for the feel of a thing (EV.CUE; its codes, CUE in src/core/layout.js).
+  onCue(code, x, y, z, a) {
+    const r = this.renderer, au = this.audio;
+    // (Velscour's ground: the cool and the gold go plain there, as the edge of the view does. src/core/velscour-ground.js.)
+    const plain = velscourGround(x, z);
+    switch (code | 0) {
+      case CUE.MOTE: {
+        au.accent('mote', x, y, z, 0.5);
+        r.emit(16 + (plain ? 7 : 10), 12, x, y + 0.2, z, 0, 1, 0, 0.7, 0.8, 2.4, 0.01, 0.024, 0.25, 0.55);
+        const m = $('mana');
+        if (m && !m.classList.contains('dry')) { m.classList.remove('gain'); void m.offsetWidth; m.classList.add('gain'); }
+        break;
+      }
+      case CUE.DRY: au.accent('dry', x, y, z, 0.7); break;
+      case CUE.MARK: au.accent('tick', x, y, z, a ? 1 : 0.8); break;
+      case CUE.CLEARED: au.accent('cleared', null, 0, 0, 0, 0.8); break;
+      case CUE.PORTAL:
+        au.accent('cleared', x, y, z, 1);
+        r.emit(16 + (plain ? 7 : 2), 60, x, y + 1, z, 0, 1, 0, 1.2, 0.6, 2.6, 0.012, 0.03, 0.6, 1.4);
+        break;
+      default: break;
+    }
+  }
+
   onEvent(type, a, b, c, d, e, f, g) {
     const r = this.renderer, au = this.audio;
     switch (type) {
@@ -2426,6 +2483,8 @@ class GameView {
       case EV.WILD: if ((a | 0) === WILD_CLEARED) this.townUI?.quests.cleared(OUTPOSTS[b | 0]?.key); this.wilds?.on(a, b, c, d, e, f, g); break;
       case EV.DELVE:
         if ((a | 0) === DELVE_CODE.ENTER) this.wantEntry = true;
+        // (Through a delve's door either way: what was laid on the ground on the other side isn't heard on this one.)
+        if ((a | 0) === DELVE_CODE.ENTER || (a | 0) === DELVE_CODE.LEAVE || (a | 0) === DELVE_CODE.CLEAR) this.spellSound?.clearZones();
         this.party?.onDelve(a, b, c, d); if ((a | 0) === DELVE_CODE.BOSS_DOWN) { this.castleKey(DELVE_BOSSES[b | 0]?.gives); this.townUI?.quests.boss(DELVE_BOSSES[b | 0]?.key); this.music?.stinger('triumph'); }
         // (A way unbarred from its far side, for good: src/core/castle-keys.js.)
         if ((a | 0) === DELVE_CODE.LATCH && DELVE_LATCHES[b | 0]) { this.townUI?.quests.flag(DELVE_LATCHES[b | 0]); this.hud.tip(latchWord(DELVE_LATCHES[b | 0].slice(6)), 6); this.chatLog?.system(latchWord(DELVE_LATCHES[b | 0].slice(6))); }
@@ -2448,8 +2507,12 @@ class GameView {
       case EV.SPELL_HIT:
         this.heroTalk?.onSpellHit(f);
         this.spellSound?.hit(a, b, c, d);
-        this.dmgNums?.add(b, c + 0.5, d, e, a, 12 * (this.pack?.level ? 1 + (this.pack.level - 1) * 0.07 : 1) * 3);
+        this.dmgNums?.add(b, c + 0.5, d, e, a, 12 * (this.pack?.level ? 1 + (this.pack.level - 1) * 0.07 : 1) * 3, g | 0);
         r.emit(16 + a, 16, b, c, d, 0, 0.4, 0, 1.4, 1, 5.5, 0.008, 0.02, 0.2, 0.6);
+        // (A reaction (REACT in src/sim/casting.js, the flag's low bits) has a voice of its own over the blow's.)
+        if ((g & 7) === 1) au.accent('sizzle', b, c, d, 0.9);
+        else if ((g & 7) === 2) au.accent('zap', b, c, d, 0.9);
+        else if ((g & 7) === 3) au.accent('pop', b, c, d, 1);
         if (a !== 0 && a !== 9) this.hud.crossHit();
         break;
       case EV.SPELL_BOOM: {
@@ -2461,6 +2524,9 @@ class GameView {
         if (a === 0 && e > 1.5) r.emit(4, Math.ceil(8 * big), b, c, d, 0, 1, 0, 1, 0.4, 1.8, 0.4, 1.1, 1.6, 3.4);
         break;
       }
+      case EV.CUE:
+        this.onCue(a, b, c, d, e);
+        break;
       case EV.SPELL_FIZZLE:
         if (!this.spellSound) this.spellSound = new SpellSound(au);
         this.spellSound.fizzle();
@@ -2511,6 +2577,8 @@ class GameView {
         break;
       case EV.PARRY:
         au.play('parry', a, b, c, 1.3);
+        // (d: your own guard up in time. A crisp ring of steel over it, and a brighter spray: src/sim/player.js blockBlow.)
+        if (d === 1) { au.accent('ring', null, 0, 0, 1); r.emit(2, 90, a, b, c, 0, 0.5, 0, 2, 3, 10, 0.002, 0.005, 0.15, 0.5); }
         r.emit(2, 200, a, b, c, 0, 0.3, 0, 1.6, 2, 8, 0.0022, 0.0055, 0.2, 0.8);
         break;
       case EV.WALL:
@@ -2634,6 +2702,7 @@ class GameView {
         r.emit(3, 26, a, b, c, 0, 0.6, 0, 1.4, 0.4, 1.6, 0.08, 0.2, 0.7, 1.5);
         break;
       case EV.LOSE:
+        this.spellSound?.clearZones();
         au.play('armorLand', null, 0, 0, 1, 0.7); this.music?.stinger('fell');
         // (Cut down in Bellmourn's streets, with the town looking on.)
         if (inTown(a, c, 10)) { au.play('crowdGasp', a, b, c, 1.6); au.play('crowdPanic', a, b, c, 1.2); }

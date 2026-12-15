@@ -15,6 +15,11 @@ import { SEALS, STARS } from '../core/delve-elder.js';
 import { clamp } from '../core/math.js';
 import { ELEM, FX } from './spells.js';
 
+// (What a seal says when it turns you back: which god it holds, and which must fall first. Each boss's own `shut` line,
+// src/core/delve-elder.js; the plain one if it hasn't one.)
+const SEAL_WORD = {};
+for (const s of SEALS) { const b = BOSSES.find((q) => q.key === s.key); SEAL_WORD[s.key] = (b?.shut && WARN[b.shut]) ?? WARN.ed_sealed; }
+
 // Carried through the air from where it is to (x, z): over `secs` seconds, rising `apex` metres over the straight line
 // between its two heights. then(): once it's down. (Anyone: the player, a hero, a monster.)
 export function leap(W, b, x, z, o = {}) {
@@ -152,7 +157,7 @@ export function voidStep(W, dt) {
       // (Back toward the altar's middle, out of the bridge's mouth.)
       const dx = ax - sx, dz = az - sz, l = Math.hypot(dx, dz) || 1;
       b.x = sx + dx / l * 3.3; b.z = sz + dz / l * 3.3; b.vx = 0; b.vz = 0;
-      if (b === p) W.warn(WARN.ed_sealed, 6);
+      if (b === p) W.warn(SEAL_WORD[s.key], 6);
     }
   }
   gates(W);

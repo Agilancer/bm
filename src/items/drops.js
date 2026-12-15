@@ -3,6 +3,7 @@
 import { groundAt as terrainHeight } from '../core/interior.js';
 import { GEMS, MATS, RARITIES, hands, makeRng, rollLoot, setFind } from './items.js';
 import { inChurch } from '../core/church.js';
+import { velscourGround } from '../core/velscour-ground.js';
 import { caveFloorY, delveOf, inDungeon } from '../core/dungeon.js';
 import { groundModelOf, partyDrops } from './partygear.js';
 // The floor under a point: down a party dungeon its own (the land's height there is the hills a long way over it, and what
@@ -10,7 +11,14 @@ import { groundModelOf, partyDrops } from './partygear.js';
 export const floorUnder = (x, z, y) => (inDungeon(x, z) ? caveFloorY(x, z) : terrainHeight(x, z, y));
 
 const MAX = 64;
-const GRAB = 1.9;   // coins and orbs come to you, for walking near them: there's no stopping in a fight
+const GRAB = 2.8;   // coins and orbs come to you, for walking near them: there's no stopping in a fight
+const VACUUM = 0.18;  // seconds such a thing takes to fly to your waist, once it's started to come
+const WAIST = 0.95;   // how far over your feet it flies to
+// Epic and up (rarity 3+) stand under a pillar of light while they lie there, and come down with a deep bell, so you know it
+// from across a fight. Its colour by rarity, a particle kind of the renderer's (16 + an element: arcane's violet, fire's
+// amber); on Velscour's ground a pale one (bone), nothing like Tessariel's gold there: src/core/velscour-ground.js.
+const BEACON_RARITY = 3, BEACON_EVERY = 0.11;
+const BEACON_KIND = { 3: 16 + 2, 4: 16 + 0, 5: 16 + 2 }, BEACON_PLAIN = 16 + 7;
 const REACH = 1.8;
 const FALL = 0.55;
 const TIP = { 1: 0.5, 2: 0.7, 3: -0.5 };   // how far along its length a sword's middle is from its fist. (A staff's fist is above its middle.)
@@ -122,6 +130,11 @@ export class Drops {
   }
 
   pose(d) {
+    this.place(d);
+    if (d.pull > 0) this.drawIn(d);
+  }
+
+  place(d) {
     const m = d.mat;
     const k = Math.min(d.t, 1);
     const arc = Math.sin(k * Math.PI) * 0.7;
@@ -153,9 +166,17 @@ export class Drops {
     m.set([c * S, 0, -sn * S, 0, 0, S, 0, 0, sn * S, 0, c * S, 0, px, py, pz, 1]);
   }
 
+  // On its way to you: drawn from where it hung to your waist, quicker as it comes, and smaller.
+  drawIn(d) {
+    const m = d.mat, k = Math.min(1, d.pull), e = k * k, sc = 1 - 0.55 * e;
+    for (let i = 0; i < 11; i++) if (i % 4 !== 3) m[i] *= sc;
+    m[12] += (this.wx - m[12]) * e; m[13] += (this.wy - m[13]) * e; m[14] += (this.wz - m[14]) * e;
+  }
+
   // Moves what's still falling and glints what's down. Returns the nearest within reach of the player, or null.
   update(dt, px, py, pz) {
     let best = null, bestD = REACH;
+    this.wx = px; this.wy = py + WAIST; this.wz = pz;
     for (const d of this.list) {
       if (d.t < 1) {
         d.t += dt / FALL;
@@ -164,15 +185,28 @@ export class Drops {
           else if (d.gem) this.audio.play('gemLand', d.x, d.y, d.z, 0.3, 1.1);
           else this.audio.play('land', d.x, d.y, d.z, 0.5, 1.7);
           this.renderer.emit(3, 4, d.x, d.y + 0.05, d.z, 0, 0.5, 0, 1, 0.15, 0.5, 0.04, 0.09, 0.4, 0.8);
+          if (!d.auto && (d.item.rarity ?? 0) >= BEACON_RARITY) {
+            d.beacon = velscourGround(d.x, d.z) ? BEACON_PLAIN : BEACON_KIND[Math.min(5, d.item.rarity)];
+            d.beaconT = 0;
+            this.audio.accent?.('beacon', d.x, d.y + 1, d.z, d.item.rarity >= 4 ? 1 : 0.75);
+            this.renderer.emit(d.beacon, 40, d.x, d.y + 0.1, d.z, 0, 0.1, 0, 2.6, 1.5, 4, 0.016, 0.03, 0.4, 0.8);
+          }
         }
         d.spin += dt * 2.5;
         this.pose(d);
       } else {
         d.spin += dt * (d.gem ? 1.3 : SPIN);
+        // (Being drawn in: there in VACUUM seconds, and taken.)
+        if (d.pull > 0) { d.pull += dt / VACUUM; this.pose(d); if (d.pull >= 1) (this.grabbed ||= []).push(d); continue; }
         this.pose(d);
         const dist = Math.hypot(d.x - px, d.z - pz);
-        if (d.auto) { if (dist < GRAB && Math.abs(d.y - py) < 2.5) (this.grabbed ||= []).push(d); continue; }
+        if (d.auto) { if (dist < GRAB && Math.abs(d.y - py) < 2.5) { d.pull = 1e-4; this.pose(d); } continue; }
         if (dist < bestD && Math.abs(d.y - py) < 2.5) { bestD = dist; best = d; }
+        // (The pillar: a thread of motes rising from where it lies, four metres and more.)
+        if (d.beacon && (d.beaconT -= dt) <= 0) {
+          d.beaconT = BEACON_EVERY;
+          this.renderer.emit(d.beacon, 3, d.x, d.y + 0.1, d.z, 0, 1, 0, 0.04, 2.6, 4.2, 0.02, 0.045, 0.9, 1.4);
+        }
       }
       // The rarer it is, the more often it catches the light.
       d.glintT -= dt;
