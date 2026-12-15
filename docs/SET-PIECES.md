@@ -118,6 +118,24 @@ What the last rounds found that no critic could have, by playing:
   Crown, and counted a fall as a blow). `BIG=all` on `play.mjs` prints every hit and where in the code it came from; it
   was what found the woods' dead.
 
+**After the feel pass (December 2026).** The table above is older than the commits since it: before the pass, on its own
+commit, the Wayhouse Dead was already judged broken (the one who knows won 2 of 5, naive 4 of 4, slow 3 of 4), and the
+stand-still player was ending at 0 to 42% of a life at the Choir and the Bride, close under the judge's two fifths and
+once over it. The pass changed three things the set pieces feel: the reactions (a Firebolt on what the first staff has
+chilled is a Thermal Shock), packs taking turns at you (`mayStrike` in `src/sim/tripo.js`), and aim's assist. Two runs of every fight
+for each player, after it:
+
+- **The Wayhouse Dead is no worse and no better:** knows and naive together won 5 of 8 (6 of 9 before), slow 3 of 4.
+  Still broken. Without the Thermal Shock's stagger it was 2 of 11: a shock that only thawed undid the first staff's
+  chill at every Firebolt, so the stagger is what keeps that rotation from being worse off than with no reactions.
+- **The Choir's and the Bride's teeth flicker** as they did before: the stand-still player at the Choir ended at 41, 0,
+  43 and 0% in one round and 80% in another, and the same code without the assist's change gave 1, 44, 81 and 39%.
+- **Old Gulper's losses are the fen's jellies**, not the worm: `BIG=all` puts nearly every hit on `Slime.update`, and
+  how many jellies come differs run to run (170 hits in six runs on the commit before the pass, 51 after).
+
+So the judge fails (exit 1) for the Wayhouse Dead as it did before, and in some rounds for the Choir, the Bride or the
+Gulper too, by one run either side of a line. Five or more runs of those four would say which way they truly fall.
+
 
 ## What to look at, the first time someone plays one
 
