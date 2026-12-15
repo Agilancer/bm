@@ -95,7 +95,7 @@ export class HeroPlay {
     p.vx = p.vz = p.vy = 0; p.onGround = true;
     p.maxHp = this.wizMax ?? p.maxHp; p.hp = Math.max(1, Math.min(p.maxHp, this.wizHp ?? p.maxHp));
     // (Clicks and presses made while you were them are spent.)
-    p.atkSeen = inp[INPUT.ATTACK]; p.wideSeen = inp[INPUT.WIDE]; p.jumpSeen = inp[INPUT.JUMP]; p.dodgeSeen = inp[INPUT.DODGE]; p.queued = null;
+    p.atkSeen = inp[INPUT.ATTACK]; p.wideSeen = inp[INPUT.WIDE]; p.jumpSeen = inp[INPUT.JUMP]; p.dodgeSeen = inp[INPUT.DODGE]; p.queued = null; p.jumpBufT = 0; p.dodgeBufT = 0;
     sim.casting.castSeen = inp[INPUT.CAST_N];
     if (h.fxOk()) sim.casting.burst(FX.COLUMN, ELEM.ARCANE, p.x, p.y, p.z, 0.5, 1, 0.7, { light: 10, lightR: 5, len: 2.4 });
     this.say('released', h.slot);

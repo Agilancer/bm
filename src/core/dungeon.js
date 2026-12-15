@@ -171,7 +171,11 @@ export const WARNINGS = [
   /* 30 */ 'Venomaw dives! Out of the circle, then jump the ring.',
   /* 31 */ 'Venom rains from the roof! Keep moving.',
   /* 32 */ 'Venomaw stamps! Step in behind each ring as it lands.',
+  // (Every delve's: its last boss down, and a moment after, the way out by its last room is open. src/sim/dungeon.js.)
+  /* 33 */ 'The way out is open: through the portal by the last room.',
 ];
+// (Which call that is.)
+export const OUT_OPEN = 33;
 // Which of those a boss calls when it turns on you (src/sim/dungeon.js turnOn).
 export const TURN_WARN = { grubnash: 17, twins: 18, venomaw: 19 };
 
@@ -235,7 +239,7 @@ export const WARN = {};
 // Which calls are said, not shouted: a boss's opening words on how its fight goes, and a sealed door's word on which boss
 // comes first. Those stay as words on the screen; every other call runs along the emergency ticker (src/ui/ticker.js).
 const CALM = /_(open|shut)$|^ed_(under|sealed)$/;
-export const WARN_CALM = new Set([3, 7]);
+export const WARN_CALM = new Set([3, 7, OUT_OPEN]);
 for (const d of DELVES.slice(1)) {
   for (const b of d.bosses) BOSSES.push({ ...b, delve: d.key });
   for (const [k, text] of Object.entries(d.warnings || {})) { WARN[k] = WARNINGS.length; WARNINGS.push(text); if (CALM.test(k)) WARN_CALM.add(WARN[k]); }

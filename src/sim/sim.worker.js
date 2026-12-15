@@ -238,6 +238,16 @@ class Sim {
     this.sight[0] = px; this.sight[1] = py; this.sight[2] = pz;
   }
 
+  // What each body has on it of your spells (C.AFF, bits: 1 burning, 2 chilled or frozen, 4 rotting, 8 stunned), for the
+  // pips beside its bar (src/ui/foebars.js). A lookup a body, and nothing made.
+  writeAff(snap) {
+    const aff = this.casting.aff, ks = this.knights;
+    for (let i = 0; i < ks.length; i++) {
+      const k = ks[i], a = k.dead ? null : aff.get(k);
+      snap[this.charOffset(i) + C.AFF] = a ? (a.burn > 0 ? 1 : 0) | (a.freeze > 0 || a.slow > 0 ? 2 : 0) | (a.rot > 0 ? 4 : 0) | (a.stun > 0 && a.freeze <= 0 ? 8 : 0) : 0;
+    }
+  }
+
   // Who each body is after (C.AFTER): a monster's mark (src/sim/foes.js), a hero's foe. Auto-play reads it to take what's on
   // its healer, and to shoot what its tank is holding (src/ui/autobrain.js).
   writeAfter(snap, nk) {
@@ -311,7 +321,7 @@ class Sim {
     this.reachedTown = false; this.packAt = 0; this.packN = 0; this.wave = null; this.lastMeleeAt = -9; this.graveAt = 0; this.heartSeen = false; this.hydraSeen = false; this.slowT = 0; this.frozen = false; this.slow = 1;
     // Clicks made before the restart are spent.
     const p = this.player, inp = this.input;
-    p.atkSeen = inp[INPUT.ATTACK]; p.wideSeen = inp[INPUT.WIDE]; p.jumpSeen = inp[INPUT.JUMP]; p.dodgeSeen = inp[INPUT.DODGE];
+    p.atkSeen = inp[INPUT.ATTACK]; p.wideSeen = inp[INPUT.WIDE]; p.jumpSeen = inp[INPUT.JUMP]; p.dodgeSeen = inp[INPUT.DODGE]; p.jumpBufT = 0; p.dodgeBufT = 0;
     const yaw = this.opening ? OPENING_YAW : Math.PI;
     this.input[INPUT.YAW] = yaw;
     this.input[INPUT.PITCH] = 0;
@@ -428,6 +438,7 @@ class Sim {
     this.heroes.forEach((h, i) => h.write(snap, this.charOffset(nk + i), this));
     this.villagers.forEach((v, i) => { v.mouth = input[INPUT.MOUTH]; v.write(snap, this.charOffset(nk + nh + i)); });
     this.writeAfter(snap, nk);
+    this.writeAff(snap);
     if (this.heroPlay) this.heroPlay.write(snap); else snap[H.PLAY] = 0;
     if (this.opening) this.opening.write(snap, H);
     else snap[H.OPENING] = OPENING.OFF;

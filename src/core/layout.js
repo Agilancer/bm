@@ -78,7 +78,11 @@ export const H = {
   // Playing as one of your party (src/sim/heroplay.js write): 20 floats. Who (slot + 1, 0 none), the crosshair's foe (a
   // knight's index), the chain offered (bar slot + 1) and how long it's left, blocking, the evade's wait, the party's call,
   // auto-play on, the bar's ten waits, a chained move off the bar (MOVE_KEYS), and their life.
-  PLAY: 182, SIZE: 202,
+  PLAY: 182,
+  // How the moment feels, for the render thread (src/sim/player.js write): degrees the lens is opened past its own (a run,
+  // a dodge, a blink; less while a Firebolt gathers), a warm gold at the screen's edge (a guard up in time), and a cool one
+  // (a blink, a Stormstep, Stillness). The composite's spare floats draw the two edges: src/gfx/post.js.
+  FOV: 202, EDGE_GOLD: 203, EDGE_COOL: 204, SIZE: 205,
 };
 
 // Per-character block
@@ -91,7 +95,10 @@ export const C = {
   // Tessariels' foe (written in src/sim/sim.worker.js; read by auto-play to help its party, src/ui/autobrain.js).
   AFTER: 23,
   // Where its head is, in the world, as posed (a knight's: src/sim/knight.js write). For a mark over it that follows it.
-  HEAD_X: 24, HEAD_Y: 25, HEAD_Z: 26, SIZE_HEAD: 27,
+  HEAD_X: 24, HEAD_Y: 25, HEAD_Z: 26,
+  // What of your spells is on it, as bits (src/sim/sim.worker.js writeAff): 1 burning, 2 chilled or frozen, 4 rotting, 8
+  // stunned. For the pips by its bar (src/ui/foebars.js).
+  AFF: 27, SIZE_HEAD: 28,
 };
 export const C_PALETTE = C.SIZE_HEAD;
 export const C_PROPS = C_PALETTE + MAX_JOINTS * 8;
@@ -163,7 +170,15 @@ export const EV = {
   HERO_FX: 56,
   // The living land (src/sim/wilds.js): code (WILD in src/core/wilds.js), and what goes with it.
   WILD: 57,
+  // A small cue for the feel of a thing, that only the render thread can give (CUE below): (code, x, y, z, a).
+  CUE: 58,
 };
+
+// EV.CUE's codes. MOTE: a staff's shot found something and gave mana back (a: how much). DRY: a staff loosed with no mana
+// for it, weaker. MARK: a mark on the ground that would kill or must be jumped is about to go (a: 1 if it must be jumped).
+// CLEARED: the last of a room's pack in a delve is down. PORTAL: the way out has opened by the last boss.
+// (A level gained and a rare thing come down are the render thread's own already: levelledUp in src/main.js, src/items/drops.js.)
+export const CUE = { MOTE: 1, DRY: 2, MARK: 3, CLEARED: 4, PORTAL: 5 };
 
 // What can be in the hands: an index is what crosses between the threads, and 0 is nothing. hands says which rig swings it: 3 is the staff's, one arm.
 export const WEAPONS = [

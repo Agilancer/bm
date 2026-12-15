@@ -111,6 +111,48 @@ They don't go together. Anything with a V on it is never found anywhere near any
 
 You start on the road south of town with a common staff of a random kind (a different one most games: `rollStarterStaff` in `src/items/items.js`) and a plain kite shield, and no skull or gems; your first skull is Bram Kettle's reward for A Bed and a Bell. The town is safe ground: nothing out of it follows you in (`inTown` in `src/core/town.js`, the box from x = -62 to 95 and z = -58 to 62). Velscour's knight stands at the foot of the cathedral steps, out east of the town, and lets you go 20 m from it, or once you're back in town. Four of Tessariel's knights walk the village streets, one in each of the other suits, and a man-at-arms in plain plate with Velscour's shield keeps the west road (`TOWN_KNIGHTS` in `src/core/knights.js`). Out in the woods, packs climb out of the ground ahead of you (`stepWoods` in `src/sim/undead.js`): 6 to 12 undead in two waves, a champion with every other pack. Every zombie outside the catacombs comes up out of the earth (`Zombie.rise`); four burial grounds in the woods break open as you come near (`stepGraves`, `GRAVEYARDS`). You know the first spell of each of the six schools, and learn the rest with the points your levels bring (see "Spells"). A scroll teaches one spell of a school's second or third tier for no point, once you're of a level to read it; one you can't read yet stays where it lies, and one you know already sells for 40 gold. Gold and orbs collect as you walk over them, and better loot comes from further out and deeper down (`setFind`).
 
+### The feel of it
+
+A pass over how things answer you, none of it a new model, picture or render target (`node --test tests/game-feel.test.mjs`):
+
+- **Jumping and dodging** (`jumpStep`, `dodgeStep` in `src/sim/player.js`). The ground counts as under you for `COYOTE`
+  (0.11 s) after it's gone, a jump pressed up to `JUMP_BUFFER` (0.12 s) before you land goes as you land, and the Wingbell
+  rings only once the coyote's moment is past. A dodge pressed up to `DODGE_BUFFER` (0.15 s) early goes the moment its
+  cooldown's out, needs 60% of its breath, and cuts short the follow-through of a shot or a cut already loosed.
+- **The lens** (`H.FOV`): three degrees wider at a run, kicked five wider by a dodge, a Blink or a Stormstep and easing
+  back, two and a half narrower while a Firebolt gathers. The view model sways and rolls a little as you strafe. The kept
+  shadow cascades are planned at the unkicked width, so a kick doesn't rebuild them (`src/gfx/renderer.js`).
+- **The edge of the view** (`src/gfx/post.js`, the composite's spare floats): gold for a perfect guard (with a 0.06 s hold
+  and a ring) and a new level; cool for a Blink, a Stormstep or Stillness. On Velscour's ground both are a plain steel-white
+  (`src/core/velscour-ground.js`: his church and under it, and the east, Phobos and the castle).
+- **Reactions** (see "How spells meet each other"), each body's own flash under a blast that takes many, and a kinder aim
+  for a staff's shot or a bolt (`AIM_DESK` 3.5 degrees, `AIM_TOUCH` 5.5, within `REACH`, only to what's turned on you, so
+  it never wakes a sleeping jelly, and never off a body the crosshair is already on).
+- **Numbers and bars**: a blow that shatters a freeze, takes a third of a life or the last of it is pale gold and pops
+  larger (steel-white on Velscour's ground); a reaction says its name over its number; numbers fan out, each drifting the other way from the last
+  (`src/ui/dmgnums.js`). Life bars keep a pale ghost of what was lost and show what's on the body (see "Life bars").
+- **A staff's mana back** shows as a cool mote where the shot struck, with a soft swell on the mana bar; a shot with no mana
+  for it clicks dry (`EV.CUE`, `CUE` in `src/core/layout.js`; the sounds are `Audio.accent`'s, oscillators and the noise
+  already kept, no new buffers).
+- **Loot**: coins, orbs and stuff come from 2.8 m and fly to your waist in 0.18 s; epic and better stands under a pillar of
+  motes and lands with a deep bell (`src/items/drops.js`). Every legendary staff fires a grander shot of its own
+  (`STAFF_GRAND`), and a Warrens boss's hoard pays 650 experience, its dragon's 1,400 (`XP_OF`).
+- **A new level**: a ring thrown off you and a column up through you, a rising chime, the gold edge, and its word across
+  the middle of the view: "Level X: +1 Skill Point, +1 Party Point" (`levelledUp` in `src/main.js`).
+- **Monsters**: a mark that would kill (35 or more) or must be jumped brightens at its rim in its last 0.18 s and ticks once
+  if you're in it; a wave is cleared by feet 0.18 m up, or by a roll (`src/sim/perils.js`). A pack woken together waits
+  0.25 to 1.35 s each before its first blow, and takes turns: past two at you within 3.5 m, the rest circle a moment
+  (`mayStrike` in `src/sim/tripo.js`; not the bosses, nor a pack's leader). Each starts its idle at its own point, shifts
+  between idles, and comes back to its feet from a blow in 0.12 s.
+- **Delves**: a room's pack all down sounds two low notes; the way out by the last room opens two seconds after the last
+  boss falls, with a word, a sound and a swirl of light on the floor before it (`OUT_ARM` in `src/sim/dungeon.js`); the
+  Elder Gods' seals say which god holds them.
+- **Phobos's districts** each have their own lamplight (`LAMP_TINT` in `src/core/phobos-build.js`: ember, madder, bone,
+  a sick green on the Mages' Rise; never Tessariel's blue and gold), and its sewer mouths and gates are lit in pairs to be
+  seen down a street. The day has a white noon (12:30) and a golden hour (16:12) before dusk (`src/gfx/daylight.js`).
+- **Sound**: what a spell laid on the ground has still to play is cleared at the pause, a death, a start again and a delve's
+  door (`SpellSound.clearZones`), and every layered spell sound is pitched a little differently each time.
+
 ### Third person
 
 `V` (or the eye at the end of the spell bar, or the figure at the end of a phone's top row) stands the camera behind you, and the same again brings it
@@ -667,6 +709,9 @@ means you harm or has been hurt shows from 34 metres, what hasn't seen you from 
 knights have none unless one turns on you. The bar sits over the head the sim wrote (`C.HEAD_Y`: a knight's own head, the
 top of a monster, `src/sim/beast.js`), or by its kind (`TALL`); a jelly's and a tumbler's life is the last float of its
 block. They're drawn over the picture, so one shows through a wall; and they stay when auto-play puts the interface away.
+What a blow took stays a moment as a pale ghost on the bar and then runs down to the life (`ghostStep`); under it, a dot
+for each thing on the body: burning, chilled or frozen, rotting, stunned (`C.AFF`, written by the sim from the spells'
+afflictions).
 
 The only life bar on the interface is a boss's: the frame at the top (`#foe`) is for Velscour's knights, the Gravehart,
 the Bone Hydra, the werewolf, the Abyssal Mouth and any monster with 400 life or more (`isBoss`), from 34 metres; it used
@@ -3853,6 +3898,7 @@ In the book, a tab is a school. Its spells stand left to right by tier with thei
 
 - **One rule for every freeze and stun** (`holdFor` in `src/sim/casting.js`), so a fight can be slowed and not held still. A passing stop (a shard, a hailstone, most stuns) doesn't land on something already held for longer, and within three seconds of the last one only what it has over that one's length lands. A real hold (Frost Nova, Deadwinter, a Ray of Frost held on, Grasping Vines, Thunderclap, Stasis, a Binding Rune) is 35% as long within six seconds of the last hold's end. Either is 40% as long on anything with 400 life or more.
 - **Between schools:** what's frozen takes half again from everything; what's rotting burns twice as fast; what a Spark has left charged takes a tenth more from every spell; lightning that strikes the bearer of a Storm Seed leaps on to everyone near it.
+- **Reactions** (`reactionOf` and `Casting.react` in `src/sim/casting.js`), each body at most once in 1.5 s, and nothing a reaction does sets off another: **Thermal Shock**, fire on the frozen or chilled, a third again, the cold gone in steam and the struck reeling 0.35 s (without the reel, the first staff's chill thawed by every Firebolt left that rotation worse off than with no reactions at all); **Superconduct**, lightning through the cold or the rot, a quarter again, arcing on for 40% to the two nearest within six paces, and the struck held 0.35 s; **Detonate**, fire in the rot, what was left of the rot goes up at once in a 3.2 m blast (eight a point of it). The hit says which (`EV.SPELL_HIT`'s last float), for its number and its sound.
 - **What turns harm from you** (Stoneskin, Rime Guard, a Sanctuary's Refuge) multiplies together and never turns more than three quarters; an Aegis then takes what's left until it breaks.
 - **Empower** strengthens your next three spells, not everything for a time, and a held spell spends one of them every second and a half.
 - **A staff's own shot** is still the left click. Several new spells are grander kin of a staff's shot (Phoenix, Flame Wyrm, Cinderburst, Rime Lance, Prismatic Shard, Stasis, Starfall, Moonblade, Thorn Volley, Rolling Boulder); a staff's is worth about half as much, and never gains ranks or branches. Grasping Vines and Storm Seed work differently from the staffs' (the spell's vines hold, the staff's drag; the spell's seed conducts, the staff's lashes).

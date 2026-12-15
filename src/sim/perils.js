@@ -13,7 +13,7 @@
 // monsters make of them are in src/sim/moves.js. The party steps out of marks by danger() (src/sim/hero.js), and auto-play
 // by the same shapes, posted to the page a few times a second.
 import { SHAPE, covers, edge, markOut, reachOf, wayOut } from '../core/perils.js';
-import { EV } from '../core/layout.js';
+import { CUE, EV } from '../core/layout.js';
 import { clamp } from '../core/math.js';
 import { ELEM, FX } from './spells.js';
 
@@ -21,6 +21,9 @@ const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 // What each element leaves in the air where it lands.
 const SMOKE = { [ELEM.FIRE]: FX.FLAME, [ELEM.STONE]: FX.ROCK };
+
+// A mark's last beat, seconds (drawMarks, warn); what a blow must be to be warned of; how high your feet clear a wave.
+export const BEAT = 0.18, LETHAL = 35, CLEAR = 0.18;
 
 export class Perils {
   constructor(sim) {
@@ -46,10 +49,24 @@ export class Perils {
     return out;
   }
 
-  // Off the ground: over a wave that runs along it.
+  // Off the ground: over a wave that runs along it. (CLEAR: how high your feet must be. It was 0.3, and a jump taken a beat
+  // late, its feet still coming up, was caught by a wave it had all but cleared. A roll's untouchable moment clears it too.)
   airborne(v) {
-    if (v === this.sim.player) return !v.onGround && v.y > this.sim.world.height(v.x, v.z) + 0.3;
+    if (v === this.sim.player) return v.iframes || (!v.onGround && v.y > this.sim.world.height(v.x, v.z) + CLEAR);
     return !!v.jump;
+  }
+
+  // The last beat before a mark that would kill or must be jumped goes off, near you: a tick to hear it by (EV.CUE MARK), once.
+  // A mark on a fuse ticks as its fuse runs into its last BEAT; a wave, as it comes within a BEAT of where you stand.
+  warn(m) {
+    if (m.ticked || m.hide || !(m.dmg >= LETHAL || m.jump)) return;
+    const p = this.sim.player;
+    if (p.dead) return;
+    if (m.t < m.fuse) {
+      if (m.fuse - m.t > BEAT || !covers(m, p.x, p.z, 1.2)) return;
+    } else if (!(m.jump && m.grow > 0 && Math.abs(edge(m, p.x, p.z)) < m.grow * BEAT + 0.3)) return;
+    m.ticked = true;
+    this.sim.event(EV.CUE, CUE.MARK, p.x, m.y + 0.2, p.z, m.jump ? 1 : 0);
   }
 
   hurt(v, dmg, x, z, knock = 0, blockable = false, tag = '') {
@@ -104,6 +121,7 @@ export class Perils {
         if (m.ride.dead) { m.dead = true; gone = true; continue; }
         this.carry(m); m.y = sim.world.height(m.x, m.z);
       }
+      this.warn(m);
       if (m.t < m.fuse) {
         if (m.t < m.fuse * m.lock) {
           if (m.follow && !m.follow.dead) { m.x = m.follow.x; m.z = m.follow.z; m.y = sim.world.height(m.x, m.z); }
@@ -181,7 +199,12 @@ export class Perils {
     for (const m of this.marks) {
       const live = m.t >= m.fuse, R = reachOf(m);
       let fill, alpha, light = 0;
-      if (!live) { const k = m.t / m.fuse; fill = Math.min(k, 0.995); alpha = 0.6 + 0.4 * k; }
+      if (!live) {
+        const k = m.t / m.fuse, last = m.fuse - m.t;
+        fill = Math.min(k, 0.995); alpha = 0.6 + 0.4 * k;
+        // (Its last beat: full and lit at the rim, so the moment to be gone is seen, not guessed from how full it is.)
+        if (last < BEAT) { alpha = 1; light = 3.5 * (1 - last / BEAT); }
+      }
       else {
         fill = 1.5;
         alpha = m.life > 0 ? clamp((m.fuse + m.life - m.t) / 0.7, 0, 1) : clamp(1 - (m.t - m.fuse) / 0.3, 0, 1);

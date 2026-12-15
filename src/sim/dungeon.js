@@ -13,11 +13,11 @@
 // goes off, a patch that burns while you stand in it, a ring to jump, shots to step between; most of it by the named moves
 // of src/sim/moves.js. The hired party (src/sim/hero.js companion) reads the same marks and the same calls: out of the
 // shapes, at the dragon's sides, behind a pillar.
-import { ADDS, BOSSES, DELVE, DELVES, HOLES, LATCHES, PARTY, PERCH, PILLARS, TURN_WARN, WARN, caveClear, caveFloorY, caveRoom, delveByKey, delveOf, roomOf, roomSpot, toWorld } from '../core/dungeon.js';
+import { ADDS, BOSSES, DELVE, DELVES, HOLES, LATCHES, OUT_OPEN, PARTY, PERCH, PILLARS, TURN_WARN, WARN, caveClear, caveFloorY, caveRoom, delveByKey, delveOf, roomOf, roomSpot, toWorld } from '../core/dungeon.js';
 import { FIGHTS } from './delve-fights.js';
 import { markOut } from '../core/perils.js';
 import { MOVES, tipBody } from './moves.js';
-import { EV, INPUT } from '../core/layout.js';
+import { CUE, EV, INPUT } from '../core/layout.js';
 import { clamp, wrapAngle } from '../core/math.js';
 import { terrainHeight } from '../core/terrain.js';
 import { ELEM, FX } from './spells.js';
@@ -29,6 +29,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const BOSS_ROOM_PAD = 8;       // a boss notices you this far inside its room's edge
 const RESET_AFTER = 900;       // seconds out of the Warrens before its dead stand again
+const OUT_ARM = 2;             // seconds after a delve's last boss falls before its way out opens
 const LESSON_GAP = 30;         // seconds before a boss's opening lesson is said again (begin)
 // Skrit's fire pots' pools: what standing in one costs a second, and how long it burns (the moves' own are 29 and 6). The
 // healer mends some 22 a second: at 29 for 6 a player who stood in one lived through every fight, at 40 for 8 they fell in
@@ -46,6 +47,7 @@ export class Warrens {
     this.fight = null;             // the boss fight on, if there is one
     this.portalCd = 0;
     this.leftAt = {};              // when you last left each delve, by its key
+    this.outAt = {};               // when the way out of each delve opens, by its key: OUT_ARM after its last boss falls
     this.postT = 0;
     this.warnT = new Map();
   }
@@ -119,6 +121,7 @@ export class Warrens {
     if (t && (sim.tick & 31) === 0) for (const l of t.lairs) if (l.dungeon && !l.add && l.state === 'cleared') l.clearedOnce = true;
     if (!this.inside) { if (was) this.clearGround(); this.fight = null; return; }
     this.dt = dt;
+    this.opening();
     this.stepPacks(dt);
     this.stepBosses(dt);
     // (The Elder Gods' islands: falls, leaps, gust stones, seals, and the party across gaps: src/sim/voidland.js.)
@@ -126,10 +129,31 @@ export class Warrens {
     this.post(dt);
   }
 
+  // The way out, the moment it opens (outAt): its word, a sound there and a ring of light thrown off it. (Then, while it's
+  // open, light turning slowly on the floor before it so it's found: drawFx.) The delves are all a long way from Velscour's
+  // church, so its colour is the spirit's own.
+  opening() {
+    const d = this.delve, at = this.outAt[d.key];
+    if (at === undefined || at < 0 || this.sim.time < at) return;
+    this.outAt[d.key] = -1e9;
+    const [ox, oz] = this.outSpot(d), y = this.sim.world.height(ox, oz);
+    this.warn(OUT_OPEN);
+    this.sim.event(EV.CUE, CUE.PORTAL, ox, y, oz);
+    this.sim.casting.burst(FX.RING, ELEM.SPIRIT, ox, y + 0.15, oz, 0.4, 3.4, 0.7, { light: 12, lightR: 9 });
+  }
+
+  // Where a delve's way out stands (kept, so a tick asks for no new array).
+  outSpot(d) { return (this.outSpots ||= {})[d.key] ||= toWorld(d.exitOut.x, d.exitOut.z, d); }
+
   // What's drawn of a delve each tick (src/sim/sim.worker.js, after the spells' update has cleared the frame's shapes):
-  // its fight's own (spec.draw: a god's light, the set pieces it uses), and the void's.
+  // its fight's own (spec.draw: a god's light, the set pieces it uses), and the void's; and the way out, once it's open.
   drawFx() {
     if (!this.inside || !this.delve) return;
+    const d = this.delve, sim = this.sim;
+    if (this.down.has(d.last) && sim.time >= (this.outAt[d.key] ?? -1e9)) {
+      const [ox, oz] = this.outSpot(d), y = sim.world.height(ox, oz);
+      sim.casting.fx(FX.VORTEX, ELEM.SPIRIT, ox, y + 0.08, oz, 1.1, 0, 1, 0, 0, 0.75, 6, 7, 0, 0.37);
+    }
     const f = this.fight;
     if (f?.spec?.draw) f.spec.draw(this, f, this.bossBodies(f.boss.key).filter((m) => !m.dead));
     if (this.delve.style === 'void') voidDraw(this);
@@ -158,7 +182,9 @@ export class Warrens {
       return;
     }
     const d = this.delve, [ix, iz] = toWorld(d.exitIn.x, d.exitIn.z, d), [ox, oz] = toWorld(d.exitOut.x, d.exitOut.z, d);
-    const cleared = this.down.has(d.last);
+    // (Open OUT_ARM seconds after the last boss falls, not the moment it does: its hoard comes down first, and the way out
+    // opens with a word and a sound of its own, step(). A last boss down in an earlier game's open already.)
+    const cleared = this.down.has(d.last) && sim.time >= (this.outAt[d.key] ?? -1e9);
     // (A sewer's gate into the next sector: you're stood in front of that one's gate back, with your party.)
     const link = !this.fight && (d.links || []).find((l) => near(...toWorld(l.x, l.z, d), 1.6));
     // (A gate shut till a boss has died: its word, now and then, and you stay where you are. src/core/delve-castle.js shut.)
@@ -253,8 +279,8 @@ export class Warrens {
     const t = this.sim.tripo;
     for (const b of BOSSES) if (!d || b.delve === d.key) this.down.delete(b.key);
     if (!d || d === this.delve) { this.fight = null; this.clearGround(); this.flipped.clear(); }
-    if (t) for (const l of t.lairs) if (l.dungeon && (!d || l.delve === d.key)) { if (l.state === 'awake') t.sleep(l); l.state = 'asleep'; l.clearedOnce = false; l.spawned = 0; l.killed = 0; l.moreDone = false; }
-    if (d) delete this.leftAt[d.key];
+    if (t) for (const l of t.lairs) if (l.dungeon && (!d || l.delve === d.key)) { if (l.state === 'awake') t.sleep(l); l.state = 'asleep'; l.clearedOnce = false; l.spawned = 0; l.killed = 0; l.moreDone = false; l.rang = false; }
+    if (d) { delete this.leftAt[d.key]; delete this.outAt[d.key]; } else this.outAt = {};
     this.sim.event(EV.DELVE, DELVE.RESET, d ? DELVES.indexOf(d) : -1);
   }
 
@@ -265,7 +291,9 @@ export class Warrens {
     this.fight = null; this.clearGround();
     // (The clock starts again with the world: a delve left a while ago was left just now.)
     for (const k of Object.keys(this.leftAt)) this.leftAt[k] = 0;
-    if (t) for (const l of t.lairs) if (l.dungeon && (l.clearedOnce || this.down.has(l.key))) l.state = 'cleared';
+    if (t) for (const l of t.lairs) if (l.dungeon && (l.clearedOnce || this.down.has(l.key))) { l.state = 'cleared'; l.rang = true; }
+    // (A way out that was opening opens at once: the clock starts again with the world.)
+    for (const k of Object.keys(this.outAt)) this.outAt[k] = -1e9;
     if (d) {
       const [x, z] = toWorld(d.entry.x, d.entry.z, d);
       this.carry(x, z, d.entry.yaw);
@@ -318,6 +346,7 @@ export class Warrens {
       for (const m of bodies) if (!m.setUp) this.setUp(m, b);
       if (lair.state === 'cleared' || (bodies.length && bodies.every((m) => m.dead) && lair.spawned >= b.models.length)) {
         this.down.add(b.key); lair.state = 'cleared'; lair.clearedOnce = true;
+        if (b.key === this.delve.last) this.outAt[this.delve.key] = sim.time + OUT_ARM;
         if (this.fight?.boss === b) { this.fight.spec?.died?.(this, this.fight, bodies); this.fight = null; this.clearGround(); }
         sim.event(EV.DELVE, DELVE.BOSS_DOWN, BOSSES.indexOf(b));
         // (What its death sets going somewhere else: a curtain going up.)
@@ -376,6 +405,11 @@ export class Warrens {
     const sim = this.sim, p = sim.player, t = sim.tripo, now = sim.time;
     if (!t) return;
     for (const l of t.lairs) {
+      // (A room's pack, the last of it down just now: a quiet two notes, so you know the room's yours. EV.CUE CLEARED.)
+      if (l.dungeon && !l.add && !l.bossLair && l.state === 'cleared' && !l.rang && l.spawned && l.delve === this.delve.key) {
+        l.rang = true;
+        sim.event(EV.CUE, CUE.CLEARED, l.x, sim.world.height(l.x, l.z), l.z);
+      }
       if (!l.dungeon || l.add || l.bossLair || l.state !== 'awake' || l.delve !== this.delve.key) continue;
       // A patrol: its beat, there and back at a walk, each keeping its place in the file; till one of them sees you.
       if (l.walk) {

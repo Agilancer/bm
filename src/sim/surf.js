@@ -142,7 +142,7 @@ export function stepSurf(p, dt, input, sim) {
   if (!p.surfing) {
     p.surfHold = input[INPUT.JUMP_HELD] > 0.5 ? p.surfHold + dt : 0;
     if (input[INPUT.SHIELD] < 0.5 || p.surfHold < HOLD || p.onGround || p.surfCool > 0) return false;
-    p.surfing = true; p.surfAir = true; p.surfSlow = 0; p.surfLanded = false; p.surfUp = -1; p.jumpSeen = input[INPUT.JUMP];
+    p.surfing = true; p.surfAir = true; p.surfSlow = 0; p.surfLanded = false; p.surfUp = -1; p.jumpSeen = input[INPUT.JUMP]; p.jumpBufT = 0;
     p.dodgeT = 0;
   }
   if (input[INPUT.SHIELD] < 0.5) { off(p); return false; }

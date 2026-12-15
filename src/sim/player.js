@@ -70,6 +70,33 @@ const SWING_INFO = {
   blade_stab_block: { heavy: false, fromRight: 0, dmg: 5, poise: 24, stam: 10, width: 0.8 },
 };
 const DODGE_TIME = 0.3, DODGE_COST = 18, DODGE_SPEED = 13;
+// Forgiveness at the edges of a press: a jump still goes for COYOTE seconds after the ground's gone from under you (off a stair,
+// a ledge, a basalt pillar), a jump pressed up to JUMP_BUFFER before you land goes as you land, and a dodge pressed up to
+// DODGE_BUFFER before its cooldown's done goes the moment it is.
+export const COYOTE = 0.11, JUMP_BUFFER = 0.12, DODGE_BUFFER = 0.15;
+// The lens (H.FOV, degrees): opened a little at a run, kicked open by a dodge or a blink and easing back, and drawn in a
+// little while a Firebolt gathers in the hand.
+const FOV_RUN = 3, FOV_KICK = 5, FOV_GATHER = -2.5;
+
+// The timing of a jump, apart from what the jump does (Player.update), so it can be tried on its own
+// (tests/game-feel.test.mjs). p: { onGround, coyoteT, jumpBufT, airJumps, stamina }; pressed: a fresh press this tick; wing:
+// the Wingbell's worn. Returns JUMP_GROUND (off the ground, or within COYOTE of it), JUMP_WING (the second, in the air
+// only once the ground's truly gone) or 0.
+export const JUMP_GROUND = 1, JUMP_WING = 2;
+export function jumpStep(p, pressed, dt, wing) {
+  if (p.onGround) { p.airJumps = 0; p.coyoteT = COYOTE; } else p.coyoteT -= dt;
+  if (pressed) p.jumpBufT = JUMP_BUFFER; else p.jumpBufT -= dt;
+  if (p.jumpBufT <= 0) return 0;
+  if (p.coyoteT > 0 && p.stamina > 6) { p.jumpBufT = 0; p.coyoteT = 0; return JUMP_GROUND; }
+  if (pressed && p.coyoteT <= 0 && wing && !p.airJumps && p.stamina > 4) { p.jumpBufT = 0; p.airJumps = 1; return JUMP_WING; }
+  return 0;
+}
+// And of a dodge: whether one goes this tick. p: { dodgeBufT, dodgeCd, stamina, onGround, coyoteT, surfing }.
+export function dodgeStep(p, pressed, dt) {
+  if (pressed) p.dodgeBufT = DODGE_BUFFER; else p.dodgeBufT -= dt;
+  if (p.dodgeBufT > 0 && p.dodgeCd <= 0 && p.stamina >= DODGE_COST * 0.6 && (p.onGround || p.coyoteT > 0) && !p.surfing) { p.dodgeBufT = 0; return true; }
+  return false;
+}
 const hit = { t: 0, piece: -1, lx: 0, ly: 0, lz: 0, nx: 0, ny: 0, nz: 0 };
 const tmp = new Float32Array(3), tmp2 = new Float32Array(3), sweepDir = new Float32Array([1, 0, 0]);
 
@@ -95,6 +122,7 @@ export class Player {
       struckGround: false, struckWall: false, regenT: 0, swingCount: 0, whiffCount: 0, aggression: 0, lastSwing: -9, knockX: 0, knockZ: 0, weak: 0,
       guard: 0, guardAt: -9, bashed: false, blockEvT: 0, hasShield: false, blockHeld: false,
       surfing: false, surfAir: false, surfHold: 0, surfCool: 0, surfSlow: 0, surfLow: 0, stamina: 100, staminaT: 0, winded: false, dodgeT: 0, dodgeCd: 0, dodgeX: 0, dodgeZ: 0, dodgeSeen: 0, iframes: false, aimWound: false, hits: 0, shoveAt: -9,
+      coyoteT: 0, jumpBufT: 0, dodgeBufT: 0, fovBase: 0, fovKick: 0, edgeGold: 0, edgeCool: 0,
     });
   }
 
@@ -219,17 +247,20 @@ export class Player {
     this.dodgeCd -= dt;
     this.dodgeT -= dt;
     this.iframes = this.dodgeT > 0.08;
-    if (input[INPUT.DODGE] !== this.dodgeSeen) {
-      this.dodgeSeen = input[INPUT.DODGE];
-      if (this.dodgeCd <= 0 && this.stamina >= DODGE_COST * 0.6 && this.onGround && !this.surfing) {
-        const dl = Math.hypot(mx, mz);
-        const lx = dl > 0.1 ? mx / dl : 0, lz = dl > 0.1 ? mz / dl : -1;
-        const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw);
-        this.dodgeX = lx * -cs + lz * sn; this.dodgeZ = lx * sn + lz * cs;
-        this.dodgeT = DODGE_TIME; this.dodgeCd = 0.62;
-        this.spend(DODGE_COST);
-        sim.event(EV.DODGE, this.x, this.y, this.z, lx);
-      }
+    // (A press is held DODGE_BUFFER seconds: one made a hair before the last dodge's cooldown is out still goes, the moment it is.)
+    const dodgePressed = input[INPUT.DODGE] !== this.dodgeSeen;
+    this.dodgeSeen = input[INPUT.DODGE];
+    if (dodgeStep(this, dodgePressed, dt)) {
+      // Once a shot or a cut has gone, what's left of its follow-through is no trap: the dodge cuts it short.
+      if (this.clip !== this.stance.idle && !this.guard && this.recoilT <= 0 && this.t > this.arms.clips[this.clip].hit) this.toIdle();
+      const dl = Math.hypot(mx, mz);
+      const lx = dl > 0.1 ? mx / dl : 0, lz = dl > 0.1 ? mz / dl : -1;
+      const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw);
+      this.dodgeX = lx * -cs + lz * sn; this.dodgeZ = lx * sn + lz * cs;
+      this.dodgeT = DODGE_TIME; this.dodgeCd = 0.62;
+      this.spend(DODGE_COST);
+      this.fovKick = FOV_KICK;
+      sim.event(EV.DODGE, this.x, this.y, this.z, lx);
     }
     if (abil & ABIL.FLY) {
       // The skull's no-clip: fly where you look, through anything (Space up, Shift fast).
@@ -257,21 +288,22 @@ export class Player {
       const v = DODGE_SPEED * clamp(this.dodgeT / DODGE_TIME + 0.2, 0, 1);
       this.vx = this.dodgeX * v; this.vz = this.dodgeZ * v;
     }
-    if (this.onGround) this.airJumps = 0;
-    if (input[INPUT.JUMP] !== this.jumpSeen) {
-      if (this.onGround && this.stamina > 6) {
-        this.spend(8);
-        this.vy = 5.4; this.onGround = false;
-        sim.event(EV.JUMP, this.x, this.y, this.z);
-      } else if (!this.onGround && (abil & ABIL.DOUBLE_JUMP) && !this.airJumps && this.stamina > 4) {
-        // The Wingbell: the air rings back, and holds you up for one more step.
-        this.spend(6);
-        this.airJumps = 1;
-        this.vy = Math.max(this.vy, 0) * 0.3 + 5.0;
-        sim.event(EV.JUMP, this.x, this.y, this.z, 1);
-      }
-    }
+    // (Coyote time: the ground counts as under you for COYOTE seconds after it's gone. And a press is held JUMP_BUFFER
+    // seconds, so one made just before you land jumps as you land.)
+    const jumpPressed = input[INPUT.JUMP] !== this.jumpSeen;
     this.jumpSeen = input[INPUT.JUMP];
+    const jump = jumpStep(this, jumpPressed, dt, !!(abil & ABIL.DOUBLE_JUMP));
+    if (jump === JUMP_GROUND) {
+      this.spend(8);
+      this.vy = 5.4; this.onGround = false;
+      sim.event(EV.JUMP, this.x, this.y, this.z);
+    } else if (jump === JUMP_WING) {
+      // The Wingbell: the air rings back, and holds you up for one more step. (Only once the ground's truly gone: a press
+      // in the coyote's moment is the first jump, not this.)
+      this.spend(6);
+      this.vy = Math.max(this.vy, 0) * 0.3 + 5.0;
+      sim.event(EV.JUMP, this.x, this.y, this.z, 1);
+    }
     // Floatier than it was: lighter on the way up while jump's held, and a gentler fall.
     this.vy -= (this.vy > 0 && input[INPUT.JUMP_HELD] > 0.5 ? 8.5 : 12) * dt;
     const y0 = this.y, ox = this.x, oz = this.z;
@@ -339,6 +371,14 @@ export class Player {
       this.knockX = damp(this.knockX, 0, 8, dt); this.knockZ = damp(this.knockZ, 0, 8, dt);
       if (Math.abs(this.knockX) + Math.abs(this.knockZ) < 0.05) { this.knockX = 0; this.knockZ = 0; }
     }
+    // The lens: a little wider at a run, kicked open by a dodge or a blink (fovKick) and easing back, drawn in while a Firebolt
+    // gathers. And the two edges of the screen fading (edgeGold, edgeCool). All scalars: nothing made a tick.
+    const runK = this.sprinting && this.onGround && this.groundSpeed > WALK ? FOV_RUN : 0;
+    this.fovBase = damp(this.fovBase, runK + (sim.casting.state === 'gather' ? FOV_GATHER : 0), 5, dt);
+    this.fovKick *= Math.exp(-dt * 7);
+    if (this.fovKick < 0.01) this.fovKick = 0;
+    this.edgeGold = Math.max(0, this.edgeGold - dt / 0.45);
+    this.edgeCool = Math.max(0, this.edgeCool - dt / 0.25);
     // Shake.
     this.trauma = Math.max(0, this.trauma - dt * 1.9);
     const tr = this.trauma * this.trauma;
@@ -446,8 +486,10 @@ export class Player {
     const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     const hx = this.x + fx * 0.7, hy = this.y + EYE - 0.35, hz = this.z + fz * 0.7;
     if (sim.time - this.guardAt < GUARD_PERFECT) {
-      sim.event(EV.PARRY, hx, hy, hz);
+      // (1: your own guard, up in time: a ring of its own and a warm gold at the screen's edge. src/main.js, src/gfx/post.js.)
+      sim.event(EV.PARRY, hx, hy, hz, 1);
       sim.hitStop(0.06);
+      this.edgeGold = 1;
       this.trauma = Math.min(1, this.trauma + 0.2);
       // Whoever struck it is thrown off their stride.
       const foe = sim.knights.find((k) => k.x === fromX && k.z === fromZ);
@@ -912,6 +954,8 @@ export class Player {
     snap[H.STAMINA] = this.stamina;
     snap[H.AIM_WOUND] = this.aimWound ? 1 : 0;
     snap[H.DODGE] = Math.max(0, this.dodgeT);
+    snap[H.FOV] = this.dead ? 0 : this.fovBase + this.fovKick;
+    snap[H.EDGE_GOLD] = this.edgeGold; snap[H.EDGE_COOL] = this.edgeCool;
     this.solveViewModel(snap, sim);
   }
 }

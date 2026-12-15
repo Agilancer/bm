@@ -1,6 +1,7 @@
 // Spells on the sim's side: the hands, the mana, everything in the air and on the ground, and what it does to whoever is there.
 // Each tick it writes what's alive as a list of shapes (FX in spells.js) into the snapshot, for src/gfx/spellfx.js to draw.
-import { EV, FX_FLOATS, FX_START, H, INPUT, MAX_FX, SPELL_PALETTE, WEAPONS } from '../core/layout.js';
+import { CUE, EV, FX_FLOATS, FX_START, H, INPUT, MAX_FX, SPELL_PALETTE, WEAPONS } from '../core/layout.js';
+import { velscourGround } from '../core/velscour-ground.js';
 import { SHIELD_FACE_POINT, shieldRise, shieldX, shieldY } from '../core/shield-pose.js';
 import { EYE } from './player.js';
 import { struck } from './ragdoll.js';
@@ -19,7 +20,11 @@ const smooth = (v) => { const t = clamp(v, 0, 1); return t * t * (3 - 2 * t); };
 const SUFFIX = { R: 'r', L: 'l', both: 'both' };
 const RESUME = 0.16;   // after a hold, the cast picks up this long past its hit
 const TICK = 0.18;     // how often a held spell bites
-const tmp = [0, 0, 0], out3 = [0, 0, 0];
+const MOTE_O = { alpha: 0.85, light: 4, lightR: 2.5 };
+const tmp = [0, 0, 0], out3 = [0, 0, 0], aimF = [0, 0, 0], aimE = [0, 0, 0], lockF = [0, 0, 0], lockE = [0, 0, 0];
+// How far either side of the crosshair a staff's shot or a bolt finds a body by itself (Casting.aim): on a desk, and on a
+// touch screen. Radians: 3.5 and 5.5 degrees.
+export const AIM_DESK = 3.5 * Math.PI / 180, AIM_TOUCH = 5.5 * Math.PI / 180;
 // What each staff fires, a spell's bolt from its head. It costs what the spell costs.
 const STAFF_BOLT = { crystal_staff: 'frost', greenwood_staff: 'plague', skullhorn_staff: 'firebolt', gnarled_crook: 'lightning' };
 // The eight elemental staffs fire these, not a spell. mana is the cost of a shot; the rest is each one's own, in land() and the zones.
@@ -37,6 +42,24 @@ const STAFF_SHOT = {
 // A staff fights from far off, so it bites for far less than a blade up close: what a bolt's spell does, times this, times the staff's roll against a sword of 20.
 const STAFF_BITE = 0.55, STAFF_MANA = 2, STAFF_THRIFT = 0.5, STAFF_BLAST = 2.5;   // (Raised when the swords went: this is the left click now, the thing you do between spells.)
 const SPELL_BITE = 0.6;   // every spell against the quicker dying of the overhaul: a firebolt takes a zombie, ten take a knight
+// The reactions (Casting.react): one element on what another has left on a body. Each body can be set off once every
+// REACT_CD seconds, so a held beam's every bite doesn't. REACT_BONUS: what the blow that sets it off does more, by REACT.
+export const REACT = { NONE: 0, THERMAL: 1, SUPER: 2, DETONATE: 3 };
+export const REACT_CD = 1.5;
+const REACT_BONUS = [1, 1.35, 1.25, 1];
+const REACT_ARC = 6, REACT_ARC_SHARE = 0.4, REACT_STUN = 0.35, REACT_BLAST = 3.2, REACT_ROT = 8;
+// Which, if any, this blow sets off: fire on the cold (frozen or chilled) is a Thermal Shock; lightning on the cold or the rot
+// is a Superconduct; fire on the rot, a Detonate. A blow of next to nothing (a tick of a burn) sets off none. Marks the body.
+export function reactionOf(elem, a, dmg, now) {
+  if (!(dmg > 1) || now < (a.reactAt ?? -1e9)) return REACT.NONE;
+  const cold = a.freeze > 0 || a.slow > 0;
+  let r = REACT.NONE;
+  if (elem === ELEM.FIRE && cold) r = REACT.THERMAL;
+  else if (elem === ELEM.FIRE && a.rot > 0) r = REACT.DETONATE;
+  else if (elem === ELEM.STORM && (cold || a.rot > 0)) r = REACT.SUPER;
+  if (r) a.reactAt = now + REACT_CD;
+  return r;
+}
 const STAFF_AHEAD = 0.85;   // how far along the head's ray a bolt starts, as a palm's does
 // What hangs in the air of its own nature, and at the end of its reach stops there and hangs out its time (spend()).
 const HANG = new Set(['lightning', 'orb', 'well', 'singularity']);
@@ -381,6 +404,8 @@ export class Casting {
     // And a staff shot doesn't count as spending, for how soon the mana comes back fast: it's what you do while it does.
     const dry = this.mana < cost;
     if (!dry) this.mana -= cost;
+    // (Heard: a dry click under the shot, so you know it's the weak one. EV.CUE.)
+    else sim.event(EV.CUE, CUE.DRY, from[0], from[1], from[2]);
     // The staff's head as it looses: a flash, a ring thrown off it, and its light on everything near.
     this.burst(FX.FLARE, def.elem, from[0], from[1], from[2], 0.12, 0.42, 0.16, { alpha: sim.third ? 1 : -1, light: 14, lightR: 7 });
     this.burst(FX.SHOCK, def.elem, from[0], from[1], from[2], 0.05, 0.4, 0.2, { alpha: sim.third ? 0.8 : -0.8, ease: 2.6 });
@@ -481,9 +506,10 @@ export class Casting {
     return best ? { k: best, t: bestT } : null;
   }
 
-  // The foe nearest the line of sight, within so many radians.
-  lockOn(sim, range, angle) {
-    const p = sim.player, f = this.forward(p, []), e = this.eye(sim, []), ey = p.y + EYE;
+  // The foe nearest the line of sight, within so many radians. (hostile: only what's turned on you, however near the line:
+  // aim's assist, which mustn't wake a sleeping jelly or a knight minding his own business.)
+  lockOn(sim, range, angle, hostile = false) {
+    const p = sim.player, f = this.forward(p, lockF), e = this.eye(sim, lockE), ey = p.y + EYE;
     let best = null, bestA = angle;
     for (const k of sim.foes) {
       if (k.dead) continue;
@@ -491,7 +517,7 @@ export class Casting {
       if (d > range || d < 0.01) continue;
       const a = Math.acos(clamp((dx * f[0] + dy * f[1] + dz * f[2]) / d, -1, 1));
       // A knight who hasn't turned on you isn't sought out, unless you're looking right at him.
-      if (!k.hostile && a > 0.08) continue;
+      if (!k.hostile && (hostile || a > 0.08)) continue;
       if (a < bestA && sim.world.sees(p.x, ey, p.z, k.x, chestOf(k), k.z)) { bestA = a; best = k; }
     }
     return best;
@@ -507,9 +533,20 @@ export class Casting {
     return best;
   }
 
-  // Where the crosshair lands, a little kindly: on a body if one's right there.
-  aim(sim, range, out) {
-    const p = sim.player, f = this.forward(p, []), e = this.eye(sim, []);
+  // Where the crosshair lands, a little kindly: on a body if one's right there. assist (a staff's shot, a bolt thrown at one
+  // body): kinder, AIM_DESK either side of the crosshair, AIM_TOUCH on a touch screen where a thumb aims, and within the reach;
+  // but a body the crosshair is on is what's hit, never one beside it.
+  aim(sim, range, out, assist = false) {
+    const p = sim.player, f = this.forward(p, aimF), e = this.eye(sim, aimE);
+    if (assist) {
+      const t = this.trace(sim, e[0], e[1], e[2], f[0], f[1], f[2], range);
+      const on = this.foeOn(sim, e[0], e[1], e[2], f[0], f[1], f[2], t, 0, null);
+      if (on && !on.k.keeper) { out[0] = e[0] + f[0] * on.t; out[1] = e[1] + f[1] * on.t; out[2] = e[2] + f[2] * on.t; return on.k; }
+      const lock = this.lockOn(sim, Math.min(range, REACH), sim.touchAssist ? AIM_TOUCH : AIM_DESK, true);
+      if (lock) { out[0] = lock.x; out[1] = chestOf(lock); out[2] = lock.z; return lock; }
+      out[0] = e[0] + f[0] * t; out[1] = e[1] + f[1] * t; out[2] = e[2] + f[2] * t;
+      return null;
+    }
     const lock = this.lockOn(sim, range, 0.06);
     if (lock) { out[0] = lock.x; out[1] = chestOf(lock); out[2] = lock.z; return lock; }
     const t = this.trace(sim, e[0], e[1], e[2], f[0], f[1], f[2], range);
@@ -543,21 +580,29 @@ export class Casting {
     if (a.shock > 0) dmg *= 1.1;
     // Frozen, it takes half again; the first blow on something a Brittle nova froze does double.
     const iced = a.freeze > 0 ? (a.brittle ? 2 : 1.5) : 1;
-    if (a.freeze > 0 && a.brittle && dmg > 1) a.brittle = false;
+    const shatter = a.freeze > 0 && a.brittle && dmg > 1;
+    if (shatter) a.brittle = false;
+    // What one element does to what another has left on it (reactionOf): its bonus is on this blow; what else it does, below.
+    const react = this.reacting ? REACT.NONE : reactionOf(elem, a, dmg, sim.time);
     // (shrug: the share of it the body takes, less than all as a twin does while his brother's hurt worse: src/sim/dungeon.js.
     // Not `ward`: that's a wizard's or a necromancer's pane of light, a count of the blows it has left, and nought with none up.)
-    const dealt = dmg * iced * SPELL_BITE * this.power * (1 + (this.buffs.still?.def.sight || 0)) * (k.shrug ?? 1);
+    const dealt = dmg * iced * REACT_BONUS[react] * SPELL_BITE * this.power * (1 + (this.buffs.still?.def.sight || 0)) * (k.shrug ?? 1);
     k.hp -= dealt;
     k.playerHitT = sim.time;     // (The player had a hand in it: src/sim/sim.worker.js, whose kill it is.)
     // (What struck it last, and a fight's own answer to being struck: src/sim/setpieces.js.)
     k.hitElem = elem;
     if (k.onSpell) k.onSpell(sim, dealt, elem, fromX, fromZ, x, z);
     // What a blow feels like: a white flash on what it struck, the view kicked a little, and for a heavy one or a kill the
-    // world held for a twentieth of a second. (A held spell's bites are small, and don't stop anything.)
+    // world held for a twentieth of a second. (A held spell's bites are small, and don't stop anything.) The flash is each
+    // body's own, so a blast that takes six lights all six; the kick and the hold are the view's, and come once for the lot.
+    const heavy = dealt >= k.maxHp * 0.3 || dealt >= k.hp + dealt;
+    if (dealt > 1 && sim.time > (a.flashAt || 0)) {
+      a.flashAt = sim.time + 0.07;
+      this.burst(FX.FLARE, ELEM.LIGHT, x, y, z, 0.16, heavy ? 0.62 : 0.34, heavy ? 0.1 : 0.07, { alpha: 0.9 });
+    }
     if (dealt > 1 && sim.time > (this.flashT || 0)) {
       this.flashT = sim.time + 0.07;
-      const heavy = dealt >= k.maxHp * 0.3 || dealt >= k.hp + dealt, far = Math.hypot(sim.player.x - x, sim.player.z - z);
-      this.burst(FX.FLARE, ELEM.LIGHT, x, y, z, 0.16, heavy ? 0.62 : 0.34, heavy ? 0.1 : 0.07, { alpha: 0.9 });
+      const far = Math.hypot(sim.player.x - x, sim.player.z - z);
       sim.player.trauma = Math.min(1, sim.player.trauma + (heavy ? 0.16 : 0.05) / (1 + far * 0.08));
       if (heavy && poise > 12 && sim.time > (this.stopAt || 0)) { this.stopAt = sim.time + 0.35; sim.hitStop?.(k.hp <= 0 ? 0.06 : 0.04); }
     }
@@ -565,11 +610,59 @@ export class Casting {
     if (sim.time > this.leechT) { this.leechT = sim.time + 0.25; sim.player.drink(); }
     struck(k, sim, fromX, fromZ, poise);
     k.onHit(sim, kind, fromX, fromZ, poise);
-    // (e: what it really took, for the number that leaps off it: src/ui/dmgnums.js.)
-    sim.event(EV.SPELL_HIT, elem, x, y, z, dealt, sim.mobIndex ? sim.mobIndex(k) : -1);
+    // (e: what it really took, for the number that leaps off it: src/ui/dmgnums.js. g: a reaction, and 8 for a blow that
+    // shattered a brittle freeze or took a third of its life or the last of it, for the number to stand out.)
+    sim.event(EV.SPELL_HIT, elem, x, y, z, dealt, sim.mobIndex ? sim.mobIndex(k) : -1, react | (shatter || (heavy && dealt > 4) ? 8 : 0));
+    if (react) this.react(sim, k, a, react, dmg, x, y, z);
     // Lightning into something that bears a Storm Seed, or stands on one, leaps on from it (src/sim/treespells.js).
     if (elem === ELEM.STORM && !this.relaying) this.relay(sim, k, dmg);
     return k.dead || k.hp <= 0;
+  }
+
+  // What a reaction does past its bonus on the blow that set it off (REACT, reactionOf). Nothing it does sets off another.
+  //   Thermal Shock   fire on the cold: the cold's gone in a burst of steam, and the struck one reels from it a moment.
+  //                   (The reel matters: the first staff chills with every shot, so its Firebolts thaw what it chilled
+  //                   at every turn, and without it that rotation was worse off than before: tools/setpieces/play.mjs at
+  //                   the Wayhouse Dead won 2 in 11 against 6 in 9.)
+  //   Superconduct    lightning through the cold or the rot: it arcs on to the two nearest within 6 paces, and the struck
+  //                   one's held a moment.
+  //   Detonate        fire in the rot: what was left of the rot goes up at once, a blast round it.
+  react(sim, k, a, react, dmg, x, y, z) {
+    this.reacting = true;
+    try {
+      if (react === REACT.THERMAL) {
+        a.freeze = 0; a.slow = 0; a.brittle = false;
+        this.stunFor(sim, k, REACT_STUN);
+        const tall = heightOf(k);
+        for (let i = 0; i < 4; i++) this.burst(FX.PUFF, ELEM.FROST, k.x + (Math.random() - 0.5) * 0.6, k.y + tall * (0.3 + i * 0.18), k.z + (Math.random() - 0.5) * 0.6, 0.3, 1.5, 0.9 + Math.random() * 0.4, { alpha: 0.6, ease: 2.4 });
+        this.burst(FX.FLARE, ELEM.FIRE, x, y, z, 0.3, 1.1, 0.18, { light: 14, lightR: 6 });
+      } else if (react === REACT.SUPER) {
+        this.stunFor(sim, k, REACT_STUN);
+        // (The two nearest, without a list: held in two variables.)
+        let b1 = null, b2 = null, d1 = REACT_ARC, d2 = REACT_ARC;
+        for (const f of sim.foes) {
+          if (f === k || f.dead || !f.hostile || f.keeper) continue;
+          const d = Math.hypot(f.x - k.x, f.z - k.z);
+          if (d < d1) { b2 = b1; d2 = d1; b1 = f; d1 = d; } else if (d < d2) { b2 = f; d2 = d; }
+        }
+        if (b1) this.arcTo(sim, k, b1, dmg, x, y, z);
+        if (b2) this.arcTo(sim, k, b2, dmg, x, y, z);
+      } else if (react === REACT.DETONATE) {
+        const left = a.rot;
+        a.rot = 0;
+        const c = chestOf(k);
+        this.explode(sim, k.x, c, k.z, REACT_BLAST, left * REACT_ROT, ELEM.POISON, 5, 1);
+        this.burst(FX.SHOCK, ELEM.FIRE, k.x, c, k.z, 0.4, REACT_BLAST * 1.2, 0.36, { alpha: 0.9, light: 18, lightR: 8 });
+      }
+    } finally { this.reacting = false; }
+  }
+
+  // A Superconduct's arc from k (struck at x, y, z) to f: a share of the blow, and a moment held.
+  arcTo(sim, k, f, dmg, x, y, z) {
+    const c = chestOf(f), L = Math.hypot(f.x - x, c - y, f.z - z) || 1;
+    this.burst(FX.BOLT, ELEM.STORM, x, y, z, 0.3, 0.2, 0.22, { ax: (f.x - x) / L, ay: (c - y) / L, az: (f.z - z) / L, len: L, extra: 0.9, light: 10, lightR: 6 });
+    this.hurt(sim, f, dmg * REACT_ARC_SHARE, ELEM.STORM, f.x, c, f.z, k.x, k.z, 10);
+    this.stunFor(sim, f, REACT_STUN);
   }
 
   // Stopped where it stands: frozen (and so taking half again) or stunned. One rule for every spell that does it, so a fight
@@ -751,7 +844,8 @@ export class Casting {
     const aim = [0, 0, 0], from = head || this.palm(this.side, 0.85, sim, [0, 0, 0]);
     // (leash: where your eyes were as it left, which it can go no further than REACH from.)
     const p = sim.player, leash = [p.x, p.y + EYE, p.z];
-    this.aim(sim, 90, aim);
+    // (A staff's shot, or a spell thrown at one body, is kindly aimed: aim's assist. A spread of them goes where you look.)
+    this.aim(sim, 90, aim, !!def.staff || !(def.shards > 1));
     // (twin: a branch's second of the same, thrown wide of the first.)
     const n = def.shards || (def.twin ? 2 : 1), spread = def.spread ?? 0.16;
     for (let i = 0; i < n; i++) {
@@ -899,7 +993,15 @@ export class Casting {
     // (Where your last bolt came down: what Old Gulper comes up under. src/sim/setpieces.js.)
     this.landAt = [x, z]; this.landN = (this.landN || 0) + 1;
     // (A staff's shot that found something: mana back for it. STAFF_GIVE in src/sim/spells.js.)
-    if (def.staff && foe && !b.gave) { b.gave = true; this.mana = Math.min(this.maxMana, this.mana + (def.give ?? STAFF_GIVE)); }
+    if (def.staff && foe && !b.gave) {
+      b.gave = true;
+      const give = def.give ?? STAFF_GIVE;
+      this.mana = Math.min(this.maxMana, this.mana + give);
+      // (Seen: a cool mote of it where the shot struck, and the mana bar's answer, EV.CUE. On Velscour's ground a plain
+      // pale one: nothing of Tessariel's blue there. src/core/velscour-ground.js.)
+      this.burst(FX.FLARE, velscourGround(x, z) ? ELEM.BONE : ELEM.SPIRIT, x, y + 0.15, z, 0.08, 0.36, 0.22, MOTE_O);
+      sim.event(EV.CUE, CUE.MOTE, x, y, z, give);
+    }
     const hit = this[`hit_${def.key}`];
     if (hit) { hit.call(this, b, sim, foe, dx, dy, dz, struck); return; }
     switch (def.key) {
@@ -1353,6 +1455,8 @@ export class Casting {
     p.x = out3[0]; p.z = out3[2];
     p.y = Math.max(p.y, sim.world.height(p.x, p.z));
     p.trauma = Math.min(1, p.trauma + 0.3);
+    // (The lens kicked open and a cool edge round the screen as you come out: src/sim/player.js write, src/gfx/post.js.)
+    p.fovKick = 5; p.edgeCool = 1;
     if (mark && !mark.dead) {
       this.hurt(sim, mark, def.dmg, def.elem, mark.x, chestOf(mark), mark.z, sx, sz, 80, 'puncture');
       this.stunFor(sim, mark, def.stun);
