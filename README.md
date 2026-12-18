@@ -991,7 +991,19 @@ the casts, jump, dodge and E. Nothing is moved or handed to it.
     metres on and ten back down every street, every seven seconds (the owner's "weird back and forth"). Now the next of
     Phobos's ways is asked for from a point 14 m on down the one it's walking and joined on there, and any way that comes
     in is taken up from the stretch it's beside, not its first point. `node tools/autoplay/trace.mjs` watches it play
-    headless and counts the turns about (`tools/autoplay/trace-read.mjs`).
+    headless and counts the turns about (`tools/autoplay/trace-read.mjs`). The town's paths and the stretches across
+    country are asked for again the same way, from a point on down the one in hand.
+  - **Done with a point once it's gone by** (`passWay` in `src/ui/autobrain.js`, `tests/passway.test.mjs`). The sim
+    walks it on 120 times a second and auto-play thinks once a frame, so on a slow frame, at a run, it went a metre and
+    more past a point between one thought and the next, and turned round to go back and touch it. Now it's done with a
+    point when it's near it, when the line it went along since last frame passed by it, or when it's already on down the
+    stretch after it (at that stretch's height, in Phobos). Never from the inside of a sharp bend, so it doesn't cut a
+    corner into the wall the way went round; a doorway and a stair are still come at square on. Down the land's roads
+    the same, wider on the shield: carving four to ten metres past a bend's point, it used to turn about and go back
+    uphill to it. And it only stops to turn on the spot for what's well behind it; less than that, it slows as it turns.
+    In Phobos it waits a few seconds for its first way while the city's map comes in, and a map still coming in isn't
+    "No way there from here." `node tools/paths/trips.mjs` walks Phobos as auto-play does (`HITCH=n`: it thinks only
+    every n-th step; `LAG=s`: each way comes in s seconds after it's asked for) and counts the turns about.
   - **Phobos by its streets** (`WAY_COST` in `src/sim/east-nav.js`). In the city a metre of the King's Mile, Ash Lane, the
     Low Road, the High Loop or the Corpse Quay costs a metre; a metre of the alleys between the blocks costs two and a
     half, and one through a house, up a stair or along the wall-walk four. It used to take whatever was shortest: from

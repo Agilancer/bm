@@ -612,7 +612,7 @@ class Nav {
       const m = e.data;
       if (m.type === 'ready') { this.ready = true; this.spawns = m.spawns; this.bounds = m.bounds; return; }
       const c = this.calls.get(m.id);
-      if (c) { this.calls.delete(m.id); c(m.result); }
+      if (c) { this.calls.delete(m.id); c(m.result, m); }
     };
     this.w.onerror = (e) => console.warn('auto-play nav', e.message);
     this.w.postMessage({ type: 'boot', base, opening, lean });
@@ -620,12 +620,15 @@ class Nav {
 
   ask(type, o) {
     return new Promise((resolve) => {
-      if (!this.ready) { resolve(null); return; }
+      if (!this.ready) { resolve(type === 'east' ? undefined : null); return; }
       const id = ++this.id;
       // (An answer that never comes, the thread fallen over, is no answer: nothing waits on it for ever. The east's first ask
       // fetches its map, a slow phone's long walk works for a while: more time for those.)
-      const late = setTimeout(() => { if (this.calls.delete(id)) resolve(null); }, type === 'east' ? 15000 : 4000);
-      this.calls.set(id, (r) => { clearTimeout(late); resolve(r); });
+      // (The east's: undefined for no answer (no map to be had yet, the thread fallen over, too late), null for no way. A way
+      // not to be had while its map came in was counted a miss, and three were "No way there from here.": eastWalk.)
+      const none = type === 'east' ? undefined : null;
+      const late = setTimeout(() => { if (this.calls.delete(id)) resolve(none); }, type === 'east' ? 15000 : 4000);
+      this.calls.set(id, (r, raw) => { clearTimeout(late); resolve(raw?.none || raw?.error ? none : r); });
       this.w.postMessage({ type, id, ...o });
     });
   }
@@ -671,12 +674,16 @@ const segNear = (ax, az, bx, bz, cx, cz) => {
 // further down the way than it can have come since it asked (half as far again as it is from the first point, and a couple
 // of metres), so never one that comes back past it round a wall; never past a doorway's two places (a path's [3]), so a
 // door's still come at square on; and never the last point.
-const TRIM_NEAR = 1.5;
-function trimWay(P, m, y = null) {
+// (Within TRIM_NEAR of the stretch first; failing that, on an open stretch, within TRIM_WIDE. A dodge, a hop on the shield or
+// a busy thread could leave it two metres to one side of the way that came in, and the way kept its first point behind it:
+// a turn back. TRIM_WIDE only where no stretch is within TRIM_NEAR, so a way back round a thin wall isn't taken for the one
+// it's beside. And as far down the way as it can have come, not twelve points: a Phobos way's points are a stride apart.)
+const TRIM_NEAR = 1.5, TRIM_WIDE = 2.5;
+export function trimWay(P, m, y = null) {
   if (!P || P.length < 2) return P;
   const came = dist(P[0][0], P[0][1], m.x, m.z) * 1.5 + 2;
-  let best = -1, bd = TRIM_NEAR, along = 0;
-  for (let i = 0; i + 1 < Math.min(P.length, 12) && along <= came; i++) {
+  let best = -1, bd = TRIM_NEAR, wide = -1, wd = TRIM_WIDE, along = 0;
+  for (let i = 0; i + 1 < Math.min(P.length, 64) && along <= came; i++) {
     const a = P[i], b = P[i + 1];
     if (a[3] >= 0 || b[3] >= 0) break;
     const L = dist(a[0], a[1], b[0], b[1]);
@@ -691,16 +698,74 @@ function trimWay(P, m, y = null) {
     // (Past the stretch's start, the way it runs: not stood short of it.)
     if ((m.x - a[0]) * (b[0] - a[0]) + (m.z - a[1]) * (b[1] - a[1]) > 0) {
       const d = segNear(a[0], a[1], b[0], b[1], m.x, m.z);
-      if (d < bd) { bd = d; best = i; }
+      if (d < bd) { bd = d; best = i; } else if (d < wd) { wd = d; wide = i; }
     }
     along += L;
   }
-  if (best >= 0) P.splice(0, best + 1);
+  if (best < 0) best = wide;
+  if (best >= 0) { P.from = P[best]; P.splice(0, best + 1); }
   return P;
+}
+
+// Done with the first point of its way (P[0]), and on to the next: whatever it's walking by (a path on the town's ground,
+// one across country, the east's). It used to be done with it only once it stood within a hand or two of it, or a stride
+// past it: the sim walks it on at 120 a second and this thinks once a frame, so on a slow frame, at a run, it went a metre
+// and more past a point in one go, was neither on it nor "a stride past", and turned round to go back and touch it. The
+// owner's swinging back and forth. Now it's done with it when any of these is so:
+//  - it's within r of it (and more, up to PASS_CAP, if it went further than that since last frame: a hitch);
+//  - the line it went along since last frame (prev to m) passed within r of it, or within PASS_SWEPT and it's now past it;
+//  - it's already on down the stretch after it (past its start, within o.wide of it; within PASS_DOOR at a doorway or on
+//    a stair, at the stretch's own height there on the east's ways).
+// But never from the inside of a sharp bend at it, unless it's within r: from there the line to the next point cuts the
+// corner the way went round, into whatever it went round (unless that line passes as near the corner as r).
+// A doorway's two places, and a stair, are still come at square on: it's only done with them once it's through or on.
+// o: { r, wide, y(p): a point's height (the east's ways) }. Shifts P; how many.
+export const PASS_SWEPT = 0.9, PASS_CAP = 1.5, PASS_DOOR = 0.5;
+export function passWay(P, m, prev, o = {}) {
+  const r = o.r ?? 0.4, wide = o.wide ?? 2, y = o.y || null;
+  // (prev: where it stood last frame. Not when it's come a long way at once: a fall caught, a seal, a lost frame or ten.)
+  const moved = prev ? dist(prev.x, prev.z, m.x, m.z) : 0, swept = prev && moved > 1e-3 && moved < 6;
+  const my = m.y ?? 0, level = (q, k, h) => !y || Math.abs(y(q) - h) < (k < 0.2 ? 0.6 : 0.3);
+  let n = 0;
+  while (P.length > 1) {
+    const q = P[0], b = P[1], qx = q[0], qz = q[1], k = dist(m.x, m.z, qx, qz);
+    const sx = b[0] - qx, sz = b[1] - qz, L = Math.hypot(sx, sz);
+    // (Tight: a doorway's place, or the foot or a tread of a stair, where the way climbs more than a step a stride.)
+    const tight = q[3] >= 0 || b[3] >= 0 || (y && Math.abs(y(b) - y(q)) > 0.3 && Math.abs(y(b) - y(q)) > 0.3 * L);
+    let done = level(q, k, my) && k < (tight ? (q[3] >= 0 ? 0.3 : r) : Math.min(PASS_CAP, Math.max(r, moved * 0.75)));
+    if (done || L < 0.05) { if (!done) break; P.from = P.shift(); n++; continue; }
+    // (Past it the way the stretch after it runs, and not on the inside of the bend there: the way in from the point before
+    // it, or else the way it's been going since last frame.)
+    const t = ((m.x - qx) * sx + (m.z - qz) * sz) / L, f = P.from;
+    const fx = f ? qx - f[0] : moved > 0.02 ? m.x - prev.x : qx - m.x, fz = f ? qz - f[1] : moved > 0.02 ? m.z - prev.z : qz - m.z, F = Math.hypot(fx, fz);
+    let inside = false;
+    if (t > 0 && F > 0.01 && (fx * sx + fz * sz) / (F * L) < 0.9) {
+      const turn = fx * sz - fz * sx, side = sx * (m.z - qz) - sz * (m.x - qx);
+      inside = turn * side > 0 && segNear(m.x, m.z, b[0], b[1], qx, qz) > r;
+    }
+    if (swept) {
+      const s = segNear(prev.x, prev.z, m.x, m.z, qx, qz), R = tight ? (q[3] >= 0 ? 0.3 : r) : r;
+      const lv = level(q, s, my) || (prev.y !== undefined && level(q, s, prev.y));
+      done = lv && (s < R || (!tight && s < PASS_SWEPT && t > 0 && !inside));
+    }
+    // (On down the stretch after it, at the stretch's height there on the east's ways: a street under a bridge isn't the bridge.)
+    if (!done && t > 0 && !inside && segNear(qx, qz, b[0], b[1], m.x, m.z) < (tight ? PASS_DOOR : wide)) {
+      const u = Math.min(1, t / L);
+      done = !y || Math.abs(y(q) + (y(b) - y(q)) * u - my) < (tight ? 0.6 : 1.2);
+    }
+    if (!done) break;
+    P.from = P.shift(); n++;
+  }
+  return n;
 }
 // The point of a way (walked out, not one of the east's long way's nodes still to be walked: [2] 2) the first that's at least
 // k metres on down it from where it stands; or its last walked-out point; or null if there's none past the first.
 const AHEAD_ASK = 14;
+// (The motor's: turned from its next step by more than TURN_SLOW radians it slows, by more than TURN_STOP it stops and turns
+// first; its look led round a bend no more than LOOK_LEAD off its step.)
+const TURN_SLOW = 0.6, TURN_STOP = 1.35, LOOK_LEAD = 0.35;
+// (How long it stands for a new leg's way in the east, seconds: the east's map can take a few to come in.)
+const EAST_WAIT = 4.5, EAST_COLD = 4;
 function aheadOn(P, m, k) {
   let x = m.x, z = m.z, run = 0, last = null;
   for (let i = 0; i < P.length; i++) {
@@ -1170,6 +1235,9 @@ export class Brain {
     this.t += dt;
     this.snap = snap;
     const m = this.me(snap);
+    // (Where it stood last frame, and where it stands now: the line between is what it went along since, passWay's.)
+    const pv = (this.prevPos ||= { x: m.x, z: m.z, y: m.y }), nw = (this.herePos ||= { x: m.x, z: m.z, y: m.y });
+    pv.x = nw.x; pv.z = nw.z; pv.y = nw.y; nw.x = m.x; nw.z = m.z; nw.y = m.y;
     const g = this.o.game;
     // Fallen, with no opening to catch it (?noopening): up again, as R does.
     if (snap[H.GAME] === 2) {
@@ -3694,10 +3762,19 @@ export class Brain {
     const F = this.legFrom;
     if (W?.road && F?.road && this.t - this.wayT > 4 && segNear(F.x, F.z, W.x, W.z, m.x, m.z) > 40) { this.macro = null; return; }
     // At each point once it's within its reach (a point down a road, ON; the steps' tighter, so it's square on to them), or
-    // has gone on past it the way it came.
-    const reach = (q) => (q === this.macro.at(-1) ? g.near : q.r ?? 3.5);
-    const past = (q) => !q.stair && q !== this.macro.at(-1) && F && dist(m.x, m.z, q.x, q.z) < 6 && (m.x - q.x) * (q.x - F.x) + (m.z - q.z) * (q.z - F.z) > 0;
-    while (W && !W.seal && (dist(m.x, m.z, W.x, W.z) < reach(W) || past(W))) { this.legFrom = this.macro.shift(); this.sub = null; W = this.macro[0]; }
+    // went by within it since last frame, or has gone on past it the way it came.
+    // (Past it: on beyond it from where it came, and near it, or nearer the point after it than this one is and beside the
+    // stretch to it. At a run, and on the shield above all, it carves wide of a bend's point: four to ten metres past one, it
+    // used to turn round, 150 degrees and more, and go back uphill to touch it. Not a delve's steps: those it comes at square on.)
+    const reach = (q) => (q === this.macro.at(-1) ? g.near : q.r ?? 3.5), pv = this.prevPos, sp = Math.hypot(m.vx, m.vz);
+    const swept = (q) => pv && dist(pv.x, pv.z, m.x, m.z) < 6 && segNear(pv.x, pv.z, m.x, m.z, q.x, q.z) < reach(q);
+    const past = (q) => {
+      if (q.stair || q === this.macro.at(-1) || !F || (m.x - q.x) * (q.x - F.x) + (m.z - q.z) * (q.z - F.z) <= 0) return false;
+      if (dist(m.x, m.z, q.x, q.z) < (!q.road ? 6 : m.surf ? 16 : Math.min(12, 6 + sp * 0.4))) return true;
+      const N = this.macro[1];
+      return !!q.road && !!N && !N.seal && dist(m.x, m.z, N.x, N.z) < dist(q.x, q.z, N.x, N.z) && segNear(q.x, q.z, N.x, N.z, m.x, m.z) < (m.surf ? 14 : 8);
+    };
+    while (W && !W.seal && (dist(m.x, m.z, W.x, W.z) < reach(W) || swept(W) || past(W))) { this.legFrom = this.macro.shift(); this.sub = null; W = this.macro[0]; }
     if (!W) { this.halt(); return; }
     if (W.seal) {
       if (dist(m.x, m.z, W.x, W.z) < 2.2) { this.useSeal(W); return; }
@@ -3727,14 +3804,23 @@ export class Brain {
       if (fresh && pre?.for === leg && pre.pts?.length) { this.sub = pre.pts; pre.pts.trim = true; this.subFor = leg; this.subT = this.t; this.subTo = [leg.x, leg.z]; this.pre = null; this.noWay = null; fresh = false; }
       if (fresh) { this.sub = null; this.noWay = null; }
       if (!this.subAsk && this.nav.ready && (fresh || this.t - this.subT > 12 || (this.subTo && dist(this.subTo[0], this.subTo[1], leg.x, leg.z) > 2.5))) {
-        this.subFor = leg; this.subT = this.t; this.subTo = [leg.x, leg.z]; this.subAsk = true;
+        // (The same place, or near it, and a path in hand: the fresh one asked for from a point on down this one, AHEAD_ASK
+        // metres on, and joined on there, as the east's are (eastWalk). Asked from where it stood, it came back starting from
+        // there, a few metres behind it by the time it was in, and it turned back to it.)
+        const same = !fresh && !this.subHere && this.sub?.length > 1 && this.subTo && dist(this.subTo[0], this.subTo[1], leg.x, leg.z) <= 2.5 ? this.sub : null;
+        const S = same && aheadOn(same, m, AHEAD_ASK);
+        this.subFor = leg; this.subT = this.t; this.subTo = [leg.x, leg.z]; this.subAsk = true; this.subHere = false;
         const want = leg, avoid = this.avoid(this.me(this.o.game.currentSnap()), true).concat(this.lockedDoors());
-        this.nav.ask('path', { from: [m.x, m.z], to: [leg.x, leg.z], avoid, touch: leg === g ? g.touch : null, polite: true }).then((pts) => {
+        this.nav.ask('path', { from: S ? [S[0], S[1]] : [m.x, m.z], to: [leg.x, leg.z], avoid, touch: leg === g ? g.touch : null, polite: true }).then((pts) => {
           this.subAsk = false;
           if (this.subFor !== want) return;
           this.subT = this.t;
-          // (No way there: said so, for whoever sent it to leave it be. walk() below, and loot() and approach().)
-          if (pts?.length) { this.sub = pts; pts.trim = true; this.noWay = null; } else { this.sub = null; this.noWay = { t: this.t }; }
+          // (Joined on at S, if it hasn't gone past S yet; gone past it, the fresh one's trimmed to where it is.)
+          const k = S && this.sub === same ? same.indexOf(S) : -1;
+          if (pts?.length && k >= 0) { const from = same.from; pts = same.slice(0, k).concat(pts); pts.from = from; }
+          // (No way there: said so, for whoever sent it to leave it be. walk() below, and loot() and approach(). From a point on
+          // down its way, it keeps the way it has: the next ask is from where it stands.)
+          if (pts?.length) { this.sub = pts; pts.trim = true; this.noWay = null; } else if (S) { this.subT = this.t - 12; this.subHere = true; } else { this.sub = null; this.noWay = { t: this.t }; }
         });
       }
       if (this.noWay) {
@@ -3755,13 +3841,10 @@ export class Brain {
         if (!this.nav.ready && this.t > 12) { if (!this.door(dt, m, leg.x - m.x, leg.z - m.z)) this.steer(leg.x - m.x, leg.z - m.z, false); } else this.halt();
         return;
       }
-      // On to the next point once it's at this one, or has gone by it: not from a stride short of it, since the way on from
-      // a corner is only clear from the corner. The two places either side of a doorway it stands on, each in turn.
-      while (P.length > 1) {
-        const [qx, qz, , door] = P[0], k = dist(m.x, m.z, qx, qz);
-        const gone = (m.x - qx) * (P[1][0] - qx) + (m.z - qz) * (P[1][1] - qz) > 0;
-        if (k < (door >= 0 ? 0.3 : 0.4) || (gone && k < 0.8 && !(door >= 0))) P.shift(); else break;
-      }
+      // On to the next point once it's at this one, or has gone by it, or is on down the stretch after it (passWay): not from
+      // a stride short of it, since the way on from a corner is only clear from the corner. The two places either side of a
+      // doorway it stands on, or goes through, each in turn.
+      passWay(P, m, this.prevPos, { r: 0.4, wide: 2 });
       [tx, tz] = P[0];
       const k = dist(m.x, m.z, tx, tz);
       // Someone standing on the very place it's making for (one of the townsfolk just inside their door: they're stepped
@@ -3818,12 +3901,22 @@ export class Brain {
       const sx = hx, sz = hz, far = Math.min(L, 45), aim = [m.x + hx * far, m.z + hz * far];
       const lp = this.loc;
       if (!lp || (!lp.pending && (lp.leg !== W || this.t - lp.t > 6 || dist(m.x, m.z, lp.to[0], lp.to[1]) < 5))) {
+        // (On the same leg, with a stretch in hand: the next asked for from a point on down it, and joined on there, as the
+        // town's paths are, so it doesn't come back starting from a few metres behind it.)
+        const old = lp?.leg === W && !lp.here && lp.pts?.length > 1 ? lp.pts : null, S = old && aheadOn(old, m, AHEAD_ASK);
         const ask = this.loc = { leg: W, t: this.t, to: aim, pts: lp?.leg === W ? lp.pts : null, pending: true };
-        this.nav.ask('local', { from: [m.x, m.z], to: aim }).then((pts) => { if (this.loc === ask) { ask.pending = false; ask.pts = pts; ask.t = this.t; if (pts) pts.trim = true; } });
+        this.nav.ask('local', { from: S ? [S[0], S[1]] : [m.x, m.z], to: aim }).then((pts) => {
+          if (this.loc !== ask) return;
+          ask.pending = false; ask.t = this.t;
+          const k = S && ask.pts === old ? old.indexOf(S) : -1;
+          if (pts?.length && k >= 0) { const from = old.from; pts = old.slice(0, k).concat(pts); pts.from = from; }
+          // (None from S: kept to the stretch it has, and asked again from where it stands next time.)
+          if (pts?.length) { ask.pts = pts; pts.trim = true; } else if (S) { ask.t = this.t - 6; ask.here = true; } else ask.pts = pts;
+        });
       }
       const pts = this.loc?.pts;
       if (pts?.trim) { pts.trim = false; trimWay(pts, m); }
-      while (pts && pts.length > 1 && dist(m.x, m.z, pts[0][0], pts[0][1]) < 1.2) pts.shift();
+      if (pts) passWay(pts, m, this.prevPos, { r: 1.2, wide: 2.5 });
       if (pts?.length && dist(m.x, m.z, pts[0][0], pts[0][1]) > 0.5) {
         const k = dist(m.x, m.z, pts[0][0], pts[0][1]);
         hx = (pts[0][0] - m.x) / k; hz = (pts[0][1] - m.z) / k;
@@ -3875,10 +3968,17 @@ export class Brain {
       // street, every seven seconds. The owner's "weird back and forth".)
       const same = P0?.length > 1 && dist(W.x, W.z, E.to[0], E.to[1]) <= 2.5 ? P0 : null, S = same && aheadOn(same, m, AHEAD_ASK);
       const from = S ? [S[0], S[4] ?? m.y, S[1]] : (([x, z]) => [x, m.y, z])(intoEast(m.x, m.z));
-      const ask = this.eastWay = { leg: W, t: this.t, to: [W.x, W.z], pts: P0, pending: true };
+      // (A leg's misses counted afresh on each new leg: three on one leg, not three since the last way that came in.)
+      if (E?.leg !== W) this.eastMiss = 0;
+      const ask = this.eastWay = { leg: W, t: this.t, to: [W.x, W.z], pts: P0, pending: true, at: [m.x, m.z], ahead: !!S };
       this.nav.ask('east', { from, to: [W.x, W.z, W.y ?? null], r }).then((pts) => {
         if (this.eastWay !== ask) return;
         ask.pending = false; ask.t = this.t;
+        // (No answer, as against no way: the east's map still coming in, or let go and fetched again, or the thread too slow.
+        // Asked again, and not a miss: three of those on a phone, the map coming in, and it gave up on where it was going.)
+        // (Not for ever, though: the map not to be had at all, it's a miss each time after the fourth. EAST_COLD.)
+        if (pts === undefined && (this.eastCold = (this.eastCold || 0) + 1) <= EAST_COLD) { if (!ask.pts) ask.t = -1e9; return; }
+        if (pts) this.eastCold = 0;
         // (Joined on at S, if it hasn't gone past S yet: what's left of the way it has, to S, then the new one on from there.)
         const k = S && ask.pts ? ask.pts.indexOf(S) : -1;
         if (pts?.length && k >= 0) pts = ask.pts.slice(0, k).concat(pts);
@@ -3887,24 +3987,34 @@ export class Brain {
       });
     }
     const P = this.eastWay?.leg === W ? this.eastWay.pts : null;
-    if (P?.trim) { P.trim = false; trimWay(P, m, (p) => p[4] ?? m.y); }
-    // (A new leg with no way in yet: stood a moment for it, up to a second and a half, not set off across country. Straight at
-    // the place, then the way coming in a second later round the other side of a yard or down a gate's flight, it turned back
-    // three to six metres, after every pick-up and every errand begun: the Outwall's round-3 run B.)
-    if (!P && this.eastWay?.leg === W && this.eastWay.pending && !P0 && this.t - this.eastWay.t < 1.5) { this.halt(); return true; }
+    if (P?.trim) {
+      P.trim = false; trimWay(P, m, (p) => p[4] ?? m.y);
+      // (It moved on while it waited, a fight or the fall-through below, and the way came in from where it had been: its first
+      // point six metres and more back, and not beside it. Asked again from here, not walked back to: that was a 179-degree
+      // turn and thirteen metres back, outside the Charnel Gate. Once a leg: a way that takes longer to work out than it waits
+      // for one would be asked for again and again.)
+      const E2 = this.eastWay, at = E2.at;
+      if (!E2.ahead && at && this.eastRedo !== W && dist(m.x, m.z, at[0], at[1]) > 4 && dist(m.x, m.z, P[0][0], P[0][1]) > 6) { this.eastRedo = W; E2.pts = null; E2.t = -1e9; E2.at = null; this.halt(); return true; }
+    }
+    // (A new leg with no way in yet: stood a while for it, not set off across country. Straight at the place, then the way
+    // coming in a second later round the other side of a yard or down a gate's flight, it turned back three to six metres,
+    // after every pick-up and every errand begun: the Outwall's round-3 run B. A second and a half, as it was, wasn't enough
+    // while the east's map came in, or for a long way over Phobos on a phone: off across country it went, and the way came
+    // in twelve metres behind it. EAST_WAIT.)
+    if (!P && this.eastWay?.leg === W && this.eastWay.pending && !P0 && this.t - this.eastWay.t < EAST_WAIT) { this.halt(); return true; }
     if (!P) {
       if ((this.eastMiss || 0) >= 3) { this.eastMiss = 0; this.eastWay = null; this.say('No way there from here.'); this.lost(); return true; }
       return false;
     }
-    // On to the next point once it's at it (at its height: a bridge over the street isn't the street), or has gone by it; a point
-    // of the long way's, not walked out yet, once it's near.
+    // On to the next point once it's at it (at its height: a bridge over the street isn't the street), or has gone by it, or is
+    // on down the stretch after it at that stretch's height (passWay); a point of the long way's, not walked out yet, once it's near.
+    // (At its height: within a hand of it, or a metre once it's all but stood on it. Within two metres, as it was, a stair's
+    // foot was ticked off from the ground before its first tread, and it turned up the flight from under it: in under the
+    // stair, and there for good. tools/paths/trips.mjs. A stair's a tight stretch to passWay: only within r, on it.)
     while (P.length > 1) {
-      // (At its height: within a hand of it, or a metre once it's all but stood on it. Within two metres, as it was, a stair's
-      // foot was ticked off from the ground before its first tread, and it turned up the flight from under it: in under the
-      // stair, and there for good. tools/paths/trips.mjs.)
-      const q = P[0], k = dist(m.x, m.z, q[0], q[1]), dy = Math.abs((q[4] ?? m.y) - m.y), level = dy < (k < 0.2 ? 0.6 : 0.3);
-      const gone = (m.x - q[0]) * (P[1][0] - q[0]) + (m.z - q[1]) * (P[1][1] - q[1]) > 0;
-      if ((level && (k < 0.5 || (gone && k < 0.8))) || (q[2] === 2 && k < 3)) P.shift(); else break;
+      if (passWay(P, m, this.prevPos, { r: 0.5, wide: 2, y: (p) => p[4] ?? m.y })) continue;
+      if (P[0][2] === 2 && dist(m.x, m.z, P[0][0], P[0][1]) < 3) { P.shift(); continue; }
+      break;
     }
     const [tx, tz] = P[0], k = dist(m.x, m.z, tx, tz);
     if (P.length === 1 && k < 0.35) { this.halt(); return true; }
@@ -4145,7 +4255,9 @@ export class Brain {
     if (aim) { yaw = Math.atan2(aim.x - m.x, aim.z - m.z) + aim.w + lead; this.pitch = Math.atan2(aim.y - (m.y + 1.62), Math.max(1, dist(m.x, m.z, aim.x, aim.z))) + (this.t < (this.liftT ?? 0) ? this.lift : 0); }
     if (yaw === null || yaw === undefined) {
       yaw = w ? Math.atan2(w.x, w.z) : inp.yaw;
-      if (w && this.look && !fight && !w.strafe) yaw += clamp(wrap(Math.atan2(this.look[0] - m.x, this.look[1] - m.z) - yaw), -0.5, 0.5);
+      // (Its eyes no more than LOOK_LEAD off its next step: at half a radian, its look round a bend and the step it was taking
+      // were as far apart as the motor's slow-down below, and every bend it went round it went round at half its pace.)
+      if (w && this.look && !fight && !w.strafe) yaw += clamp(wrap(Math.atan2(this.look[0] - m.x, this.look[1] - m.z) - yaw), -LOOK_LEAD, LOOK_LEAD);
     }
     // A hand on a mouse: it speeds into a turn and eases out of it, and no faster than a person sweeps the view (quicker in a
     // fight, slow and steady on a shield). Through Input.look, so the hands sway with it as they do for the mouse.
@@ -4179,11 +4291,14 @@ export class Brain {
     // keep to its line round a bend. Turned well away from its next step (a sharp corner, a new way to go), it slows, or
     // turns on the spot first. (In a fight, and on the shield, it moves while it turns: backing off, sidestepping, running
     // from something, carving.)
+    // (Slowed by how far it's turned from it, down to a crawl, and only stopped to turn on the spot for what's well behind it,
+    // TURN_STOP. It stopped dead for anything past a radian, as it was: a corner's point gone by on a slow frame, or a fresh way
+    // a little to one side, and it stood and turned a second or two, every time, which made each to-and-fro worse.)
     if (!w.strafe && !fight && !surf) {
       const off = Math.abs(wrap(Math.atan2(w.x, w.z) - inp.yaw));
-      if (off > 1.0) { mx = 0; mz = 0; } else if (off > 0.6) { mx *= 0.5; mz *= 0.5; }
+      if (off > TURN_STOP) { mx = 0; mz = 0; } else if (off > TURN_SLOW) { const f = Math.max(0.2, Math.cos(off) / Math.cos(TURN_SLOW)); mx *= f; mz *= f; }
       // (A turn on the spot takes a second at most. One that goes on is its look held somewhere else: let go.)
-      this.turnT = off > 1.0 ? (this.turnT || 0) + dt : 0;
+      this.turnT = off > TURN_STOP ? (this.turnT || 0) + dt : 0;
       if (this.turnT > 2) { this.face = null; this.look = null; }
     } else this.turnT = 0;
     const L = Math.max(1, Math.hypot(mx, mz));
