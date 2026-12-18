@@ -24,7 +24,10 @@ const CSS = `
 #dmgNums b small { display: block; font: 700 12px/1 Cinzel, 'Trajan Pro', Georgia, serif; letter-spacing: .08em; text-transform: uppercase; -webkit-text-stroke: 1px #0a0705; }
 #dmgNums b small:empty { display: none; }
 body.cinematic #dmgNums, body.paused #dmgNums { display: none; }
+#dmgNums b:not(.on) { display: none; }
+body.touch #dmgNums b { will-change: auto; }
 `;
+// (A number that isn't showing isn't in the page, and on a phone none holds a layer of the GPU's for good: src/ui/critterwords.js.)
 const rgb = (e) => { const c = ELEM_LIGHT[e] || [1, 1, 1], f = (v) => Math.round(255 * Math.min(1, 0.5 + v * 0.6)); return `rgb(${f(c[0])},${f(c[1])},${f(c[2])})`; };
 
 /** Which way, and how far in pixels, the n-th number drifts across as it rises: each the other way from the last. */
@@ -66,7 +69,7 @@ export class DmgNums {
       if (n.tag.textContent !== name) n.tag.textContent = name;
     }
     const cls = `${n.v >= most ? 'big' : ''}${n.react ? ' react' : n.crit ? ' crit' : ''}${n.plain && (n.react || n.crit) ? ' plain' : ''}`;
-    if (cls !== n.cls) { n.cls = cls; n.el.className = cls; }
+    if (cls !== n.cls) { n.cls = cls; n.el.className = cls; n.on = false; }
     const text = String(Math.round(n.v));
     if (text !== n.text) { n.text = text; n.num.textContent = text; }
   }
@@ -88,6 +91,7 @@ export class DmgNums {
         }
       }
       n.el.style.opacity = op.toFixed(2);
+      if (n.on !== op > 0) { n.on = op > 0; n.el.classList.toggle('on', n.on); }
     }
   }
 }

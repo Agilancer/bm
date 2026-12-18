@@ -2,7 +2,7 @@
 // into the folk buffer (src/folk/layout.js) for the renderer to skin. It runs a frame for each of the screen's, when they ask
 // (TownClient.pace), or else at 60 a second at its own pace; the fight's thread never waits on it, and it never waits on the fight.
 //
-// main -> here:  { type: 'boot', buffer, base, lean }   then the inbox (FIN) every frame, and
+// main -> here:  { type: 'boot', buffer, base, lean, crowd }   then the inbox (FIN) every frame, and
 //                { type: 'talk', i }  the player's opened (or, i = -1, shut) a word with someone
 //                { type: 'flags', flags: [...] }  what's happened that the town knows of (quests, the player's arrival)
 //                { type: 'name', name }  what the player's called
@@ -43,7 +43,7 @@ const events = [];
 const emit = (e) => events.push(e);
 const carry = new Float32Array(8), headAt = new Float32Array(3);
 
-async function boot({ buffer, base, lean }) {
+async function boot({ buffer, base, lean, crowd = 0 }) {
   shared = !!buffer;
   if (lean) gaps = POSE_GAP_LEAN;
   map = mapFolk(buffer || new ArrayBuffer(FOLK_BYTES));
@@ -60,7 +60,9 @@ async function boot({ buffer, base, lean }) {
   life = new Life({ ground, town, clips, emit, people: FOLK });
   talk = new Talk(life, { lines: { ...LA, ...LB, ...LC, ...LLAND, ...LPHOBOS, ...LHUBS, ...LROAD }, scenes: SCENES, smalltalk: SMALLTALK }, emit);
   // (Phobos's street crowd: fewer of them on a phone.)
-  if (lean) { life.crowdCap = Math.min(life.crowdCap, CROWD_LEAN); life.lean = true; }
+  // (crowd: the tier's, src/gfx/gpu.js folkCrowd, fewer again once a phone's browser has closed the game; the renderer loads
+  // the same first few bodies, src/gfx/folk.js.)
+  if (lean) { life.crowdCap = Math.min(life.crowdCap, CROWD_LEAN, crowd || CROWD_LEAN); life.lean = true; }
   // Each body's skeleton out of its model (the mesh is the renderer's), one fetch a model. A few models at a time, and each
   // file let go as soon as its skeletons are read: there are 153 of them, 185 MB with their pictures, and asked for all at
   // once they were all held at once, by a thread that wants a few kilobytes of each (src/core/files.js dropFile).

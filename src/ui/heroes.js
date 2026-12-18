@@ -156,6 +156,7 @@ export class HeroTalk {
       #heroLayer .bub::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -6px; border: 6px solid transparent; border-top-color: rgba(244,236,218,.94); border-bottom: 0; }
       #heroLayer .bub.party { background: rgba(214,228,252,.95); } #heroLayer .bub.party::after { border-top-color: rgba(214,228,252,.95); }
       #heroLayer .mark { position: absolute; left: 0; top: 0; font: bold 22px Georgia, serif; color: #ffe27a; text-shadow: 0 0 4px #000, 0 0 2px #000; will-change: transform; transition: opacity .3s; }
+      body.touch #heroLayer .tag, body.touch #heroLayer .bub, body.touch #heroLayer .mark { will-change: auto; }
       #heroLayer .mark.anger { color: #ff4a3a; } #heroLayer .mark.love { color: #ff8fb0; } #heroLayer .mark.gloom { color: #9fb2d8; } #heroLayer .mark.music { color: #c8f0ff; }
       body.cinematic #heroLayer { display: none; }
       #heroTalk { position: fixed; z-index: 12; left: 50%; bottom: max(3vh, 14px); transform: translateX(-50%); width: min(680px, 94vw); padding: 13px 18px 10px; display: none; flex-direction: column;
@@ -230,7 +231,7 @@ export class HeroTalk {
         const near = h.dist < 12;
         const u = h.tagU || (h.tagU = h.tag.querySelector('u'));
         const line = near ? `Level ${h.p.level} ${CLASSES[h.p.cls].title}` : '';
-        if (u.textContent !== line || !h.tagW) { u.textContent = line; h.tagW = h.tag.offsetWidth; h.tagH = h.tag.offsetHeight; }
+        if (u.textContent !== line || !h.tagW) { css(h.tag, 'display', ''); h.tag._off = 0; u.textContent = line; h.tagW = h.tag.offsetWidth; h.tagH = h.tag.offsetHeight; }
       }
       h.scr = s; h.k = k; h.fade = fade;
       placed.push(h);
@@ -268,6 +269,9 @@ export class HeroTalk {
       css(h.mark, 'opacity', marked ? Math.min(1, h.markT * 3, h.fade).toFixed(2) : 0);
       if (marked) css(h.mark, 'transform', `translate(${s[0].toFixed(1)}px, ${top.toFixed(1)}px) translate(-50%, -100%) scale(${k.toFixed(3)})`);
     }
+    // (On a phone, a tag, bubble or mark that's faded out is taken out of the page once its fade's done: each held a layer of
+    // the GPU's for good, three times the screen's pixels a side on an iPhone. src/ui/critterwords.js.)
+    if (document.body.classList.contains('touch')) { const now = performance.now(); for (const h of this.heroes) if (h.tag) { gone(h.tag, 0, now); gone(h.bub, 400, now); gone(h.mark, 350, now); } }
     this.stepConvos(dt);
     if (this.open) this.stepTalk(dt);
     if ((this.scanT -= dt) <= 0) { this.scanT = 0.25; this.scan(snap); }
@@ -764,6 +768,7 @@ export class HeroTalk {
       if (this.deep) { if (near) this.logLine(channel, h.p.name, text); return; }
       h.bub.textContent = text;
       h.bub.className = 'bub' + (channel === 'party' ? ' party' : '');
+      css(h.bub, 'display', ''); h.bub._off = 0;   // (in the page to be measured, if a phone had taken it out: gone)
       h.bubW = h.bub.offsetWidth; h.bubH = h.bub.offsetHeight;   // (Measured once per line, for the stacking in update.)
       h.bubbleT = Math.min(8, 2.4 + text.length * 0.055);
       if (near) this.logLine(channel, h.p.name, text);
@@ -1055,4 +1060,11 @@ const QUIET = /greet|gossip|convo|chat|idle|lisandra_|knight_|first_sight|absent
 
 // A style set only when it changes: a frame's worth of writes to the page is otherwise a frame's worth of style work.
 const css = (el, k, v) => { const c = el._css || (el._css = {}); v = String(v); if (c[k] !== v) { c[k] = v; el.style[k] = v; } };
+// (Out of the page once it's been see-through `ms` on end; back the moment it isn't.)
+const gone = (el, ms, now) => {
+  const o = el._css?.opacity;
+  if (o === undefined || +o > 0) { el._off = 0; css(el, 'display', ''); return; }
+  if (!el._off) el._off = now;
+  if (now - el._off >= ms) css(el, 'display', 'none');
+};
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));

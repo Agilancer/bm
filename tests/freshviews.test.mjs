@@ -21,7 +21,7 @@ Object.assign(globalThis, { GPUTexture, GPUTextureView, GPUBuffer, GPUBindGroup,
 const store = new Map();
 globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
 
-const { FreshViews, wantFreshViews } = await import('../src/gfx/freshviews.js');
+const { FreshViews, bypassFresh, wantFreshViews } = await import('../src/gfx/freshviews.js');
 const { beginRun } = await import('../src/core/lastrun.js');
 
 // errors: what each round's scopes say, in turn, by filter: { validation, 'out-of-memory', internal }.
@@ -235,4 +235,30 @@ test('on where WebKit\'s own WebGPU is, and by ?fresh', () => {
   assert.equal(wantFreshViews(new URLSearchParams('fresh=1')), true);
   ua('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1');
   assert.equal(wantFreshViews(new URLSearchParams('fresh=0')), false);
+});
+
+test('a mip maker\'s or packer\'s scratch views and bind groups, made in bypassFresh, are never kept track of or stood in for', async () => {
+  const d = device(), c = clock(), fv = new FreshViews(d, { every: 20, now: c.now });
+  const tex = new GPUTexture('picture');
+  let scratch, sg;
+  const back = bypassFresh(() => {
+    scratch = tex.createView({ baseMipLevel: 1, mipLevelCount: 1 });
+    sg = d.createBindGroup({ layout: {}, entries: [{ binding: 0, resource: scratch }] });
+    const enc = d.createCommandEncoder();
+    enc.beginRenderPass({ colorAttachments: [{ view: scratch, loadOp: 'clear', storeOp: 'store' }] });
+    given = []; enc.beginComputePass().setBindGroup(0, sg);
+    return 7;
+  });
+  assert.equal(back, 7, 'what fn gives back');
+  assert.equal(fv.viewOf.has(scratch), false, 'its view isn\'t kept track of');
+  assert.equal(fv.groupOf.has(sg), false, 'nor its bind group');
+  assert.equal(given[0], sg, 'and its pass is given its own');
+  assert.equal(fv.used.length, 0, 'nothing of it is down for the next round');
+  // (Outside it, as ever.)
+  const view = tex.createView();
+  assert.equal(fv.viewOf.has(view), true);
+  assert.equal(fv.skip, 0);
+  // (And a throw inside leaves it as it was.)
+  assert.throws(() => bypassFresh(() => { throw new Error('no'); }));
+  assert.equal(fv.skip, 0);
 });

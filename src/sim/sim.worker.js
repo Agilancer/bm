@@ -39,7 +39,7 @@ import { HeroPlay } from './heroplay.js';
 import { MOB_KEYS, TRIG } from '../core/heroes.js';
 import { Slimes } from './slimes.js';
 import { Tumblers } from './tumblers.js';
-import { TripoEmpty, TripoWorld } from './tripo.js';
+import { TripoEmpty, TripoWorld, keepRigs } from './tripo.js';
 import { Warrens } from './dungeon.js';
 import { Perils } from './perils.js';
 import { foeOf } from './foes.js';
@@ -663,6 +663,7 @@ const fetchJSON = (path) => getFile(path, 'json');
 async function boot(msg) {
   const sim = new Sim();
   sim.lean = !!msg.lean;
+  if (msg.rigs) keepRigs(msg.rigs);
   const base = msg.base;
   setOpeningTerrain(msg.opening);
   if (msg.buffer) {

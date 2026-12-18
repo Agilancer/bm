@@ -448,7 +448,7 @@ async function boot(plan, poolSize) {
   setOpeningTerrain(OPENING_ENABLED);
   const simWorker = new Worker(new URL('./sim/sim.worker.js', import.meta.url), { type: 'module' });
   // The townsfolk, on a thread of their own (src/folk/). The sim has where they stand, to bump you off them.
-  const town = new TownClient(BASE, isolated, !!gpu.mobile);
+  const town = new TownClient(BASE, isolated, !!gpu.mobile, gpu.tier.folkCrowd || 0);
   renderer.folk = new FolkBodies(renderer, town.map);
   town.onReady = (m) => renderer.folk.setBeds(m.beds);
   if (town.buffer) simWorker.postMessage({ type: 'folk', buffer: town.buffer });
@@ -511,7 +511,7 @@ async function boot(plan, poolSize) {
     } catch (e) { console.warn('heroes', e); cast = []; }
   }
   renderer.heroCast = cast;
-  simWorker.postMessage({ type: 'boot', buffer, hz, base: BASE, opening: OPENING_ENABLED, heroes: cast, hour: renderer.hour, lean: !!gpu.mobile });
+  simWorker.postMessage({ type: 'boot', buffer, hz, base: BASE, opening: OPENING_ENABLED, heroes: cast, hour: renderer.hour, lean: !!gpu.mobile, rigs: gpu.tier.tripoRigs || 0 });
 
   const hud = new Hud(gpu, plan, poolSize, isolated, input);
   const start = performance.now();
@@ -1938,6 +1938,7 @@ class GameView {
     }
     const m = c.middle(), got = this.critters.take(c, landLevel(c.x, c.z));
     if (!got) return false;
+    noteEvent('pick critter');   // (for the trail, should the browser close the game just after: src/core/lastrun.js)
     this.critterLook.caught(c);
     if (this.critterLook.hover === c) this.critterLook.hover = null;
     // A run of ripe catches, each within four seconds of the one before: each one's bell a semitone higher, up to eight. (One

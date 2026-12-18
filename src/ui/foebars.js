@@ -66,6 +66,8 @@ const CSS = `
 #foeBars div.rot s em.r { display: block; background: #74e04a; }
 #foeBars div.stun s em.s { display: block; background: #ffe45a; }
 body.cinematic #foeBars, body.paused #foeBars { display: none; }
+#foeBars div.off { display: none; }
+body.touch #foeBars div { will-change: auto; }
 `;
 
 export class FoeBars {
@@ -78,8 +80,8 @@ export class FoeBars {
     this.bars = [];
     for (let i = 0; i < MOST; i++) {
       const el = document.createElement('div'); el.innerHTML = '<u></u><i></i><s><em class="b"></em><em class="c"></em><em class="r"></em><em class="s"></em></s>';
-      this.layer.append(el);
-      this.bars.push({ el, ghostEl: el.children[0], fill: el.children[1], op: '0', tf: '', f: -1, g: -1, cls: '' });
+      el.className = 'off'; this.layer.append(el);
+      this.bars.push({ el, ghostEl: el.children[0], fill: el.children[1], op: '0', tf: '', f: -1, g: -1, cls: '', off: true });
     }
     this.list = [];
     // (The trailing bar's value and wait, by who it's for: the bodies, then the jellies, then the tumblers. -1: none yet.)
@@ -148,12 +150,15 @@ export class FoeBars {
             if (Math.abs(g - b.g) > 0.004) { b.g = g; b.ghostEl.style.transform = `scaleX(${g.toFixed(3)})`; }
             let cls = e.calm ? 'calm' : '';
             if (e.aff) for (const [bit, name] of PIPS) if (e.aff & bit) cls += ` ${name}`;
-            if (cls !== b.cls) { b.cls = cls; b.el.className = cls; }
+            if (cls !== b.cls) { b.cls = cls; b.el.className = cls; b.off = false; }
             op = Math.min(1, (FAR - e.d) / 6).toFixed(2);
           }
         }
       }
       if (op !== b.op) { b.op = op; b.el.style.opacity = op; }
+      // (A bar no one has isn't in the page: no layer held for it. src/ui/critterwords.js.)
+      const off = op === '0' || op === '0.00';
+      if (off !== b.off) { b.off = off; b.el.classList.toggle('off', off); }
     }
   }
 }

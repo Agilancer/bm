@@ -64,9 +64,38 @@ export const EAST_DOOR = [9240, 0];
 // nav thread for long: a way the near search can't walk out is left to the long way's nodes, asked again on the way.)
 const ROOMY = 0.62, CLOSE_COST = 1.6, FINE_BUDGET = 16000, ROUTE_BUDGET = 40000, AHEAD = 40;
 
+// A binary heap of numbers (a node, or a half-metre cell's key) by f, in two flat arrays kept and used again by every search:
+// it was an array of [f, n] pairs, a new one each push, up to a couple of million of them in a long way across the east.
+// (Ordered as that was, ties and all: the same ways come out of it.)
+class FlatHeap {
+  constructor(n = 1 << 12) { this.k = new Float64Array(n); this.f = new Float64Array(n); this.n = 0; }
+  clear() { this.n = 0; }
+  push(key, f) {
+    if (this.n >= this.k.length) { const K = new Float64Array(this.k.length * 2), F = new Float64Array(this.k.length * 2); K.set(this.k); F.set(this.f); this.k = K; this.f = F; }
+    const K = this.k, F = this.f;
+    let i = this.n++;
+    while (i > 0) { const p = (i - 1) >> 1; if (F[p] <= f) break; K[i] = K[p]; F[i] = F[p]; i = p; }
+    K[i] = key; F[i] = f;
+  }
+  pop() {
+    const K = this.k, F = this.f, top = K[0], n = --this.n;
+    if (n > 0) {
+      const key = K[n], f = F[n];
+      let i = 0;
+      for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && F[c + 1] < F[c]) c++; if (F[c] >= f) break; K[i] = K[c]; F[i] = F[c]; i = c; }
+      K[i] = key; F[i] = f;
+    }
+    return top;
+  }
+  // (Back to its first size once a search has grown it far: not held at a long way's size between asks.)
+  shrink() { if (this.k.length > 1 << 16) { this.k = new Float64Array(1 << 12); this.f = new Float64Array(1 << 12); } this.n = 0; }
+}
+
 export class EastNav {
-  constructor(buf, world) {
+  // cacheMax: how many of the half-metre cells' landings are kept (land): fewer on a phone (src/sim/nav.worker.js).
+  constructor(buf, world, { cacheMax = 60000 } = {}) {
     this.world = world;
+    this.heap = new FlatHeap();
     const dv = new DataView(buf instanceof ArrayBuffer ? buf : buf.buffer, buf.byteOffset || 0);
     const [magic, TW, TH, nodes, edges] = [0, 4, 8, 12, 16].map((o) => dv.getUint32(o, true));
     if (magic !== 0x54534145) throw new Error('east.bin: not a walking map');
@@ -104,7 +133,12 @@ export class EastNav {
     }
     this.g = new Float32Array(nodes); this.par = new Int32Array(nodes); this.seen = new Uint32Array(nodes); this.shut = new Uint32Array(nodes);
     this.stamp = 0; this.spent = 0;
+    // (Each landing worked out: its height, and whether it fits, is roomy, is on the land, by its cell and height; in flat
+    // arrays, a slot each, and only the slot in the map. It was a four-element array each, sixty thousand of them.)
+    this.cacheMax = Math.max(64, cacheMax | 0);
     this.cache = new Map();
+    this.cG = new Float64Array(this.cacheMax); this.cB = new Uint8Array(this.cacheMax);
+    this.lv = [0, false, false, false];
     // (Which pieces are got to from the gate road at all: a roof, a sealed room, a wall's top are never a way's end, or a
     // wide place asked for (a fort, a hub) had its nearest sixty-four all up on its roofs.)
     this.live = new Uint8Array(nodes);
@@ -151,20 +185,25 @@ export class EastNav {
   }
   fits(x, z, y, r = BODY) { const t = this.tmp; t[0] = x; t[2] = z; this.world.resolve(t, r, y + 0.2, true); return Math.abs(t[0] - x) + Math.abs(t[2] - z) < 0.004 && headroom(this.world, x, z, y); }
   // The place a body comes down on stepping into cell (i, j) from height y: [its height, fits, roomy], cached.
+  // (What's given back is one array, used again by the next ask: read it before asking another.)
   land(i, j, y) {
     const key = (j * GW + i) * 8192 + Math.round(y * 4) + 4096;
-    let v = this.cache.get(key);
-    if (v === undefined) {
-      if (this.cache.size > 60000) this.cache.clear();   // (a few streets' worth: kept small for a phone)
+    let slot = this.cache.get(key);
+    if (slot === undefined) {
+      if (this.cache.size >= this.cacheMax) this.cache.clear();   // (a few streets' worth: kept small for a phone)
       const x = X0 + (i + 0.5) * CELL, z = Z0 + (j + 0.5) * CELL, g = this.ground(x, z, y);
       const ok = this.fits(x, z, g), W = this.world;
       // (Roomy: clear of walls by more than a body, and no drop of more than a step within a hand of it either: a stair's
       // open side, a spiral's newel, a deck's edge are walked along in their middles.)
       let edge = false;
       if (ok) for (const [dx, dz] of [[0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]]) if (g - Math.max(W.heightFor(x + dx, z + dz, g), W.topUnder(x + dx, z + dz, g + 0.2)) > 1.2) { edge = true; break; }
-      v = [g, ok, ok && !edge && this.fits(x, z, g, ROOMY), g <= W.landAt(x, z) + 0.05];
-      this.cache.set(key, v);
+      slot = this.cache.size;
+      this.cG[slot] = g;
+      this.cB[slot] = (ok ? 1 : 0) | (ok && !edge && this.fits(x, z, g, ROOMY) ? 2 : 0) | (g <= W.landAt(x, z) + 0.05 ? 4 : 0);
+      this.cache.set(key, slot);
     }
+    const v = this.lv, b = this.cB[slot];
+    v[0] = this.cG[slot]; v[1] = (b & 1) !== 0; v[2] = (b & 2) !== 0; v[3] = (b & 4) !== 0;
     return v;
   }
 
@@ -190,13 +229,12 @@ export class EastNav {
   // ---- the long way: A* over the nodes, from any of `from` (node -> cost so far) to any of `goal` (a Set), or null.
   coarse(from, goal, tx, tz, budget = 3000000) {   // (a walk across the whole east is a million pops and more)
     if (++this.stamp > 4e9) { this.stamp = 1; this.seen.fill(0); this.shut.fill(0); }
-    const S = this.stamp, heap = [];
-    const push = (n, f) => { heap.push([f, n]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= f) break; [heap[i], heap[p]] = [heap[p], heap[i]]; i = p; } };
-    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= heap[i][0]) break; [heap[i], heap[c]] = [heap[c], heap[i]]; i = c; } } return top[1]; };
+    const S = this.stamp, heap = this.heap;
+    heap.clear();
     const h = (n) => Math.hypot(this.x[n] - tx, this.z[n] - tz);
-    for (const [n, c] of from) { this.seen[n] = S; this.g[n] = c; this.par[n] = -1; push(n, c + h(n)); }
-    while (heap.length && budget-- > 0) {
-      const n = pop();
+    for (const [n, c] of from) { this.seen[n] = S; this.g[n] = c; this.par[n] = -1; heap.push(n, c + h(n)); }
+    while (heap.n && budget-- > 0) {
+      const n = heap.pop();
       if (this.shut[n] === S) continue;
       this.shut[n] = S;
       if (goal.has(n)) { const out = []; for (let k = n; k >= 0; k = this.par[k]) out.push(k); return out.reverse(); }
@@ -206,7 +244,7 @@ export class EastNav {
         const ng = this.g[n] + this.eLen[e] * 0.1 * (this.costOf(n) + this.costOf(m)) * 0.5;
         if (this.seen[m] === S && ng >= this.g[m]) continue;
         this.seen[m] = S; this.g[m] = ng; this.par[m] = n;
-        push(m, ng + h(m));
+        heap.push(m, ng + h(m));
       }
     }
     return null;
@@ -220,9 +258,9 @@ export class EastNav {
     const si = Math.floor((fx - X0) / CELL), sj = Math.floor((fz - Z0) / CELL);
     if (si < i0 || si > i1 || sj < j0 || sj > j1) return null;
     const key = (i, j, y) => ((j - j0) * (i1 - i0 + 1) + (i - i0)) * 8192 + Math.round(y * 4) + 4096;
-    const G = new Map(), P = new Map(), Y = new Map(), shut = new Set(), heap = [];
-    const push = (k, f) => { heap.push([f, k]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= f) break; [heap[i], heap[p]] = [heap[p], heap[i]]; i = p; } };
-    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= heap[i][0]) break; [heap[i], heap[c]] = [heap[c], heap[i]]; i = c; } } return top[1]; };
+    const G = new Map(), P = new Map(), Y = new Map(), shut = new Set(), heap = this.heap;
+    heap.clear();
+    const push = (k, f) => heap.push(k, f), pop = () => heap.pop();
     const hOf = (x, z) => { let b = Infinity; for (const m of marks) b = Math.min(b, Math.max(0, Math.hypot(x - m[0], z - m[1]) - m[3])); return b; };
     const at = (k) => { const c = Math.floor(k / 8192), i = i0 + (c % (i1 - i0 + 1)), j = j0 + Math.floor(c / (i1 - i0 + 1)); return [i, j]; };
     // (The start: where the feet are, as the sim has them; or, wedged against something, the nearest free place round it.)
@@ -231,7 +269,7 @@ export class EastNav {
     G.set(s, 0); P.set(s, -1); Y.set(s, sy); push(s, hOf(fx, fz));
     let found = -1, mark = -1;
     const b0 = budget;
-    while (heap.length && budget-- > 0) {
+    while (heap.n && budget-- > 0) {
       const k = pop();
       if (shut.has(k)) continue;
       shut.add(k);
@@ -318,6 +356,9 @@ export class EastNav {
   // to about AHEAD metres on, then the long way's nodes on from there (close = 2: not walked out yet: ask again on the way).
   // Null: there's no way there.
   route(from, to, r = 1) {
+    try { return this.routeOn(from, to, r); } finally { this.heap.shrink(); }
+  }
+  routeOn(from, to, r = 1) {
     const [fx, fy, fz] = from, [tx, tz] = to, ty = to[2] ?? null;
     this.spent = 0;
     const left = (cap = FINE_BUDGET) => Math.max(0, Math.min(cap, ROUTE_BUDGET - this.spent));

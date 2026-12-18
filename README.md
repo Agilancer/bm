@@ -2978,7 +2978,8 @@ What it was, biggest first:
   sixty-six thousand colliders it never asks for. It's built on a thread of its own now and handed over
   (`buildSitesApart`, `src/core/sites.worker.js`), and that thread ended, which gives back all it used at once. Phobos's
   near cells are built the same way, one asked for at a time (`src/gfx/phobos-near.js`): each was a tenth to a fifth of a
-  second's stop on a PC. A phone keeps ten of them up, not thirty.
+  second's stop on a PC. A phone keeps six of them up, not thirty (fewer once its browser has closed the game: see
+  "Coming out of a seal by Phobos" below), and its builder's thread is ended when it's had nothing to build for 3 s.
 - **A function that keeps what it named.** A function that makes others which live on keeps every variable any of them
   names: the road bed's build list, 6.5 MB, in every thread. Emptied by hand (`src/core/roadbed.js`).
 - **What's found at start, found once.** Each seal's flattest ground was searched for as the file was read, 0.75 s in
@@ -3513,6 +3514,56 @@ and its limit. **Looked at, left:** auto-play's walking thread (above); the unde
 every kind, for those that come up from the graves); the skinned bodies' corners (48 and 36 bytes a corner where 24 might
 do); the world map's three canvases (21 MB, which the corner map draws from); `#mapRing` a layer the screen's size, and
 the life number's 650 x 302; and the delves' floor and distance grids kept in the page (some 20 MB).
+
+**Coming out of a seal by Phobos (December 2026).** An iPhone 17 Pro Max, the game on its home screen: out of a seal by
+Phobos, a tap on a gilded critter, the screen white for half a second and the game back at its start. Coming out there, four
+things came in at once and none waited on another: the city's cells built from near (fourteen kept), its street crowd and
+every one of Castle Velscour's people (all of them 1,600 m short of the wall, together), and the lairs' monsters, every model,
+bake and packing at once. And the catch itself woke a pulse through a filter, which wants a picture of its own made there
+and then, over HUD pools that each held a layer of the GPU's whether they were showing anything or not. Now:
+
+- **Fewer cells, the builder let go** (`src/gfx/phobos-near.js`). A phone builds at 75 m and lets go at 115, and keeps six
+  (`phobosKeep`); a cell let go goes before the next is put up, and as soon as the GPU's done with it, not half a second
+  later. The builder's thread, with its copy of the city, is ended once it's had nothing to do for 3 s.
+- **The townsfolk by where you are** (`src/gfx/folk.js`). The crowd waits till you're within 350 m of the wall, and only
+  the first `folkCrowd` of them (six; the town's thread has the same number about the streets); the castle's people till
+  you're at its end of the city. Whoever's waiting waits apart, and the rest load round them. On a phone nothing loads while
+  the city's cells are coming, and a body's three pictures are made one after another.
+- **Monsters one at a time** (`src/gfx/tripo-slots.js`). On a phone a monster's model, skin and weapons are made before the
+  next is begun, and fewer are kept (`tripoModels`, `tripoSkins`, `tripoProps`; the simulation's rigs, `tripoRigs`,
+  `src/sim/tripo.js`). The bake's thread is ended after 5 s with nothing to bake.
+- **One-off views left alone** (`bypassFresh` in `src/gfx/freshviews.js`). The mip maker's and the packer's views and bind
+  groups, a mip's each and used once, are no longer copied and kept track of on WebKit.
+- **No layer for what isn't showing** (`src/ui/critterwords.js`, `dmgnums.js`, `foebars.js`, `heroes.js`). A pooled word,
+  mote, number or bar that isn't showing is out of the page (`display: none`); on a phone none keeps `will-change`, a hero's
+  tag, bubble or mark is taken out once its fade's done, the motes are eight (four a catch) and glow by their gradient alone,
+  and the pulse they end in is a swell (`scale`), with no filter and no reflow forced to start it.
+- **Lighter again after a crash.** `lighten` in `src/gfx/gpu.js` steps every one of these down at levels 1 and 2. And the
+  note's trail says `phobos cells`, `folk phobos`, `folk castle`, `tripo load` and `pick critter` as they happen.
+- **Auto-play's walking thread** keeps its heap at what its searches want (it began at a million, 8 MB), lets the east's
+  map file go once it's read, and the east's searches use two flat arrays where they made a pair for every push, with a
+  phone's map keeping 16,000 of its landings, not 60,000 (the same ways, all forty of a random sample). The thread itself is
+  still kept when auto-play's off: see "Tried and taken back", above.
+
+Measured as the README's third pass was (`tools/memory/raw.mjs`, `PHONE=iphone`, headless on the software GPU), standing at
+the road before the Drawbridge Gate (9240, 0) after a teleport from the town, three runs each:
+
+| | Before | After |
+| --- | --- | --- |
+| The page's process 60 s outside Phobos | 1,211 to 1,286 MB | 1,009 to 1,135 MB |
+| The same once garbage is collected | 1,157 to 1,224 MB | 1,000 to 1,075 MB |
+| Its highest in the minute after the teleport | 1,261 to 1,286 MB | 1,235 to 1,270 MB |
+| Its highest as a critter's caught (one run each; in neither did the catch add to it: it's where it started) | 1,251 MB | 1,037 MB |
+| Buffers asked of the GPU | 289 to 297 MB | 279 to 283 MB |
+| Phobos's cells up, and its builder's thread | 3, kept | 1, ended |
+| The townsfolk's bodies loaded in that minute | 4 or 5 | 1 |
+| Layers the page is painted in (the town; there) | 46 of 129; 42 of 125 | 18 of 26; 14 of 23 |
+
+The layers weigh the same, about 50 MB at an iPhone's three pixels to the point: four of them are the screen's size and
+are most of it. What went are the forty-odd little ones. And at that spot only three cells were near enough to be built
+before, so the teleport's own peak moved least; nearer the wall, or inside it, there are more. **Not known:** whether
+this is the crash: nothing here has run on an iPhone, and the GPU process's own figures swing 150 MB from run to run of
+the same code here, so they aren't in the table. `JetsamEvent` (above) would say.
 
 ### What has and hasn't been tested
 

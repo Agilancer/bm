@@ -1,7 +1,7 @@
 // Getting the most out of whatever GPU is there: the high-performance adapter, every limit and useful
 // feature it offers, and a quality tier picked from what it is.
 import { lanes } from '../core/files.js';
-import { FreshViews, wantFreshViews } from './freshviews.js';
+import { FreshViews, bypassFresh, wantFreshViews } from './freshviews.js';
 
 const WANTED_FEATURES = [
   'rg11b10ufloat-renderable', 'float32-filterable', 'timestamp-query', 'indirect-first-instance',
@@ -21,7 +21,11 @@ export const TIERS = {
   // GPU pays dearly for. Also the Low setting on a PC.
   // Start without MSAA: dropping it after warmup rebuilds pipelines, shadows,
   // particles and grass while the original GPU resources are still resident.
-  mobile: { name: 'Mobile', lean: true, scaleMax: 1.0, maxPixels: 750000, shadowSize: 1024, cascades: 2, splits: [20, 80, 80], msaa: 1, grassSpacing: 0.2, grassRadius: 20, grassCap: 16000, particles: 18000, ao: false, shafts: false, pom: 0, texScale: 0.25, mapScale: 0.5, texCap: 256, texCapNear: 512, terrainN: 128, bloom: 3, sim: 90, aniso: 2, lights: 2, bloodSize: 1024, emit: 0.4 },
+  mobile: { name: 'Mobile', lean: true, scaleMax: 1.0, maxPixels: 750000, shadowSize: 1024, cascades: 2, splits: [20, 80, 80], msaa: 1, grassSpacing: 0.2, grassRadius: 20, grassCap: 16000, particles: 18000, ao: false, shafts: false, pom: 0, texScale: 0.25, mapScale: 0.5, texCap: 256, texCapNear: 512, terrainN: 128, bloom: 3, sim: 90, aniso: 2, lights: 2, bloodSize: 1024, emit: 0.4,
+    // (How much of what streams in near Phobos a phone holds at once: the city's cells built from near (src/gfx/phobos-near.js),
+    // its street crowd (src/gfx/folk.js), and the monsters' models, coloured skins, weapons and rigs (src/gfx/tripo-slots.js,
+    // src/sim/tripo.js). A PC's tiers have none of these, and keep what they always did.)
+    phobosKeep: 6, folkCrowd: 6, tripoModels: 4, tripoSkins: 5, tripoProps: 6, tripoRigs: 6 },
 };
 
 // (On a phone, a model's picture is at most texCap a side, 256: the crowds, the beasts, the townsfolk, the heroes. Those seen
@@ -31,12 +35,18 @@ export const TIERS = {
 // sharper close than the level before this pass had them all: 256, then 192.)
 // Level 2, for one closed again after that: smaller still, and less of everything the GPU holds or draws that isn't the
 // game itself: a quarter fewer pixels, shadows a quarter the size, half the grass and the sparks.
+// And at either level, less of what streams in round Phobos: fewer of the city's cells kept built from near, fewer of its
+// street crowd, and fewer monsters' models, skins, weapons and rigs kept (src/gfx/phobos-near.js, src/gfx/folk.js,
+// src/gfx/tripo-slots.js, src/sim/tripo.js). An iPhone's browser closed the game there, December 2026.
 export function lighten(tier, level) {
   if (level <= 0) return tier;
   const near = (n) => Math.min(tier.texCapNear || tier.texCap || n, n);
-  if (level === 1) return { ...tier, texCap: Math.min(tier.texCap || 192, 192), texCapNear: near(256) };
+  const cap = (k, n) => Math.min(tier[k] || n, n);
+  const streams = { tripoModels: cap('tripoModels', 3), tripoSkins: cap('tripoSkins', 4), tripoProps: cap('tripoProps', 4), tripoRigs: cap('tripoRigs', 4) };
+  if (level === 1) return { ...tier, texCap: Math.min(tier.texCap || 192, 192), texCapNear: near(256), phobosKeep: cap('phobosKeep', 4), folkCrowd: cap('folkCrowd', 4), ...streams };
   return { ...tier, texCap: Math.min(tier.texCap || 160, 160), texCapNear: near(192), shadowSize: Math.min(tier.shadowSize, 512), maxPixels: Math.round((tier.maxPixels || 750000) * 0.75),
-    grassCap: Math.round(tier.grassCap / 2), particles: Math.round(tier.particles / 2), bloodSize: Math.min(tier.bloodSize, 512) };
+    grassCap: Math.round(tier.grassCap / 2), particles: Math.round(tier.particles / 2), bloodSize: Math.min(tier.bloodSize, 512),
+    phobosKeep: cap('phobosKeep', 3), folkCrowd: cap('folkCrowd', 2), ...streams };
 }
 
 // The PC tiers by what they ask of memory: Ultra and High the same pictures, Medium a quarter of them, Low less again.
@@ -176,7 +186,12 @@ export class MipGen {
     return this.pipelines.get(format);
   }
 
+  // (Its views and bind groups are a mip's, used once: never stood in for, src/gfx/freshviews.js bypassFresh.)
   generate(texture, format, layers, mipCount, encoder, firstLayer = 0) {
+    bypassFresh(() => this.mips(texture, format, layers, mipCount, encoder, firstLayer));
+  }
+
+  mips(texture, format, layers, mipCount, encoder, firstLayer) {
     const pipe = this.pipeline(format);
     for (let layer = firstLayer; layer < firstLayer + layers; layer++) {
       for (let mip = 1; mip < mipCount; mip++) {

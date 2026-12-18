@@ -31,6 +31,15 @@ export function wantFreshViews(params = new URLSearchParams(globalThis.location?
   return /AppleWebKit/.test(ua) && !/(Chrome|Chromium|Edg|OPR|Firefox|SamsungBrowser)\//.test(ua);
 }
 
+// (The one installed: bypassFresh.)
+let live = null;
+
+/** fn run with nothing it makes or uses on the GPU stood in for or remembered: the scratch views and bind groups that are made,
+ *  used in one encoder and dropped, a mip at a time (the mip maker, src/gfx/gpu.js MipGen; the packer, src/gfx/astc.js encode).
+ *  Each was copied and kept track of, hundreds as a city's townsfolk or a lair's monsters came in; and being used once they
+ *  gather nothing worth making again. Synchronous only: anything fn starts and leaves to later is tracked as ever. */
+export function bypassFresh(fn) { return live?.on ? live.bypass(fn) : fn(); }
+
 export class FreshViews {
   /** every: seconds between rounds. now: a clock in seconds (for tests; it also times the budget). */
   constructor(device, { every = 20, now = () => performance.now() / 1000 } = {}) {
@@ -44,7 +53,14 @@ export class FreshViews {
     this.queue = null;              // this round's, as it goes
     this.dead = new WeakSet();      // textures and buffers destroyed, and the canvas's own textures
     this.nextAt = now() + every;
+    this.skip = 0;                  // >0 inside bypass
     this.install();
+    live = this;
+  }
+
+  bypass(fn) {
+    this.skip++;
+    try { return fn(); } finally { this.skip--; }
   }
 
   install() {
@@ -55,7 +71,7 @@ export class FreshViews {
     const nativeView = this.nativeView, nativeGroup = this.nativeGroup;
     TP.createView = function (desc) {
       const v = nativeView.call(this, desc);
-      if (self.on && !self.dead.has(this)) self.viewOf.set(v, { tex: this, desc: desc && { ...desc }, at: self.clock(), used: -1, round: -1, now: null, next: null });
+      if (self.on && !self.skip && !self.dead.has(this)) self.viewOf.set(v, { tex: this, desc: desc && { ...desc }, at: self.clock(), used: -1, round: -1, now: null, next: null });
       return v;
     };
     for (const P of [TP, BP]) {
@@ -67,7 +83,7 @@ export class FreshViews {
       GPUCanvasContext.prototype.getCurrentTexture = function () { const t = get.call(this); self.dead.add(t); return t; };
     }
     device.createBindGroup = function (desc) {
-      if (!self.on || !desc?.entries?.some((e) => self.viewOf.has(e.resource))) return nativeGroup.call(this, desc);
+      if (!self.on || self.skip || !desc?.entries?.some((e) => self.viewOf.has(e.resource))) return nativeGroup.call(this, desc);
       // Made with the views standing in for the game's now, so one made and let go often (younger than a round) doesn't
       // feed the game's own views ids. What it was asked for is kept, the entries copied, and a buffer's binding with them,
       // so what's made again binds what this did.
@@ -81,11 +97,11 @@ export class FreshViews {
     device.createCommandEncoder = function (...a) { self.tick(); return encoder.apply(this, a); };
     for (const C of [GPURenderPassEncoder, GPUComputePassEncoder]) {
       const set = C.prototype.setBindGroup;
-      C.prototype.setBindGroup = function (i, g, ...rest) { return set.call(this, i, (g && self.use(self.groupOf, g)) || g, ...rest); };
+      C.prototype.setBindGroup = function (i, g, ...rest) { return set.call(this, i, (g && !self.skip && self.use(self.groupOf, g)) || g, ...rest); };
     }
     const begin = CE.beginRenderPass;
     CE.beginRenderPass = function (desc) {
-      if (!self.on) return begin.call(this, desc);
+      if (!self.on || self.skip) return begin.call(this, desc);
       const swap = (v) => (v && self.use(self.viewOf, v)) || v;
       const d = { ...desc, colorAttachments: (desc.colorAttachments || []).map((c) => c && { ...c, view: swap(c.view), ...(c.resolveTarget ? { resolveTarget: swap(c.resolveTarget) } : {}) }) };
       if (desc.depthStencilAttachment) d.depthStencilAttachment = { ...desc.depthStencilAttachment, view: swap(desc.depthStencilAttachment.view) };
