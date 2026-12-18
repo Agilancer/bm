@@ -3,7 +3,7 @@
 import { FX_FLOATS, FX_START, H, MAX_FX } from '../core/layout.js';
 import { ELEM, ELEM_LIGHT, FX, FX_CARRIED } from '../sim/spells.js';
 import { COMMON, MAX_LIT } from './shaders.js';
-import { mipCountFor } from './gpu.js';
+import { deferDestroy, mipCountFor } from './gpu.js';
 import { SHIELD_CELL, SHIELD_NAMES, SHIELD_OUTLINE } from './shieldshapes.js';
 
 // Each element's colours in linear light, white-hot first, down to the deep shade its edges fall off through.
@@ -23,7 +23,7 @@ fn rampStop(e: u32, i: u32) -> vec3f {
     vec3f(1.0, 1.0, 1.0), vec3f(0.44, 0.95, 1.0), vec3f(0.05, 0.58, 0.74), vec3f(0.008, 0.11, 0.15),        // spirit
     vec3f(1.0, 0.74, 0.42), vec3f(0.58, 0.4, 0.26), vec3f(0.24, 0.19, 0.15), vec3f(0.03, 0.024, 0.018)      // stone
   );
-  return R[e * 4u + i];
+  return R[min(e * 4u + min(i, 3u), 47u)];
 }
 fn rampColor(e: u32, t: f32) -> vec3f {
   let s = clamp(t, 0.0, 1.0) * 2.999;
@@ -95,7 +95,9 @@ const FLAME_ROOM = 1.4;   // and a flame's than the flame
     }
     case 13u: {
       // A ghost of the shield: flat, upright, its face along the way it flies.
-      let side = normalize(cross(vec3f(0.0, 1.0, 0.0), I.a.xyz));
+      // (Flying straight up or down, no side to take from it: any will do, and no NaN.)
+      let sideRaw = cross(vec3f(0.0, 1.0, 0.0), I.a.xyz); let sideLen = length(sideRaw);
+      let side = select(vec3f(1.0, 0.0, 0.0), sideRaw / sideLen, sideLen > 1e-5);
       vp = (F.view * vec4f(I.p.xyz + side * q.x * size + vec3f(0.0, q.y * size * 1.25, 0.0), 1.0)).xyz;
       o.uv = q;
     }
@@ -564,9 +566,9 @@ fn mark(uv: vec2f, dir: vec2f, A: f32, B: f32, kindF: f32, fill: f32, size: f32,
       let far = F.invViewProj * vec4f(ndc, 0.5, 1.0);
       let dir = far.xyz / far.w - F.camPos.xyz;
       let fwd = -vec3f(F.view[0].z, F.view[1].z, F.view[2].z);
-      let w = F.camPos.xyz + dir / dot(dir, fwd) * scene;
+      let w = F.camPos.xyz + dir / max(dot(dir, fwd), 1e-4) * scene;
       let d = w - I.p.xyz;
-      uv = d.xz / I.p.w;
+      uv = d.xz / max(I.p.w, 1e-4);
       let tall = clamp(I.p.w * 0.35, 0.6, 1.5);
       keep = 1.0 - smoothstep(tall * 0.45, tall, abs(d.y));
       if (keep <= 0.0) { discard; }
@@ -718,8 +720,9 @@ fn jitter(v: f32) -> f32 { return fract(sin(v * 91.7) * 43758.5453); }
   let T = F.camPos.w;
   let toCam = F.camPos.xyz - in.p;
   let dist = length(toCam);
-  let v = toCam / dist;
-  var n = normalize(cross(dpdx(in.p), dpdy(in.p)));
+  let v = toCam / max(dist, 1e-4);
+  let nRaw = cross(dpdx(in.p), dpdy(in.p)); let nLen = length(nRaw);
+  var n = select(vec3f(0.0, 1.0, 0.0), nRaw / nLen, nLen > 1e-12);
   if (dot(n, v) < 0.0) { n = -n; }
   let ndv = max(dot(n, v), 0.0);
   let fres = pow(1.0 - ndv, 3.0);
@@ -818,7 +821,7 @@ struct V { @builtin(position) pos: vec4f, @location(0) p: vec3f, @location(1) n:
   let t = textureSample(shieldTex, clampSmp, in.uvk.xy);
   let toCam = F.camPos.xyz - in.p;
   let dist = length(toCam);
-  let v = toCam / dist;
+  let v = toCam / max(dist, 1e-4);
   let kind = in.uvk.z;                 // 0 its face, 1 its edge, 2 its rear
   var n = normalize(in.n);
   var tone = 0.8;
@@ -937,7 +940,10 @@ export class SpellFX {
     this.shieldPaint(plain);
   }
 
+  // (The paint it wore before, its plain gold, let go once the frames drawn with it are done.)
   shieldPaint(tex) {
+    if (this.shieldTex && this.shieldTex !== tex) deferDestroy(this.r.device, this.shieldTex);
+    this.shieldTex = tex;
     this.shieldBG = this.r.device.createBindGroup({ layout: this.bglShield, entries: [{ binding: 0, resource: { buffer: this.shieldBuf } }, { binding: 1, resource: tex.createView() }] });
   }
 

@@ -323,7 +323,8 @@ export class AstcPacker {
         // Each level of each drawn into a target of its size and copied into its own slot of one buffer to map, a row to
         // 256 bytes; the 'seen' flag after them.
         read = device.createBuffer({ size: SLOT * mips * 2 + 256, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
-        for (let m = 0; m < mips; m++) {
+        // (Its views and bind groups are the trial's, used once: never stood in for, src/gfx/freshviews.js bypassFresh.)
+        bypassFresh(() => { for (let m = 0; m < mips; m++) {
           const [w, h] = sizes[m];
           for (const [tex, layer] of [[plain, 0], [packed, LAYER]]) {
             const target = device.createTexture({ size: [w, h], format: 'rgba8unorm', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
@@ -337,7 +338,7 @@ export class AstcPacker {
             enc.copyTextureToBuffer({ texture: target }, { buffer: read, offset: targets.length * SLOT, bytesPerRow: ROW, rowsPerImage: h }, [w, h]);
             targets.push(target);
           }
-        }
+        } });
         enc.copyBufferToBuffer(done.seen, 0, read, targets.length * SLOT, 4);
         device.queue.submit([enc.finish()]);
       });

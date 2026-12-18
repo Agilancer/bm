@@ -14,7 +14,7 @@ import { LISANDRA_FORMS } from '../core/lisandra.js';
 import { VillageWalker } from './village-walker.js';
 import { parseGLB } from '../core/glb.js';
 import { dropFile, getFile, watchFiles } from '../core/files.js';
-import { CHARS_START, CTRL, C, C_SIZE, EV, EV_CAPACITY, EV_FLOATS, H, INPUT, MAX_CHARS, PLAN_FLOATS, PLAN_OBS, PLAN_TACTICS, SNAP_FLOATS, TOTAL_BYTES, WEAPONS, mapShared } from '../core/layout.js';
+import { CHARS_START, CTRL, C, C_SIZE, EV, EV_CAPACITY, EV_FLOATS, H, INPUT, MAX_CHARS, PLAN_OBS, PLAN_SLICE, PLAN_SLICES, PLAN_TACTICS, SNAP_FLOATS, TOTAL_BYTES, WEAPONS, mapShared } from '../core/layout.js';
 import { ArmsRig, ClipBank, Rig } from './anim.js';
 import { Casting } from './casting.js';
 import { CRAB_SCALE, Crab } from './crab.js';
@@ -515,7 +515,9 @@ class Sim {
   // Tell the planner threads what the duel looks like, and take in what they've worked out.
   plan() {
     if (!this.shared || this.tick % 12) return;
-    const k = this.knights[0], p = this.player, pl = this.shared.plan;
+    const k = this.knights[0], p = this.player, pl = this.shared.plan, ctrl = this.shared.ctrl;
+    // (Odd while it's written: the planners read it only whole. src/core/layout.js)
+    Atomics.add(ctrl, CTRL.PLAN_SEQ, 1);
     pl[0] = Math.hypot(k.x - p.x, k.z - p.z);
     pl[1] = k.hp / k.maxHp; pl[2] = p.hp / p.maxHp; pl[3] = k.stam / 100; pl[4] = k.bleeds.length;
     pl[5] = p.aggression;
@@ -527,17 +529,20 @@ class Sim {
     pl[10] = st.attacks > 2 ? st.landed / st.attacks : 0.4;
     pl[11] = p.swingCount > 2 ? Math.min(1, p.hits / p.swingCount) : 0.5;
     pl[12] = p.swingCount > 2 ? Math.min(1, (st.blocks + st.rolls) / p.swingCount) : 0.4;
-    Atomics.add(this.shared.ctrl, CTRL.PLAN_SEQ, 1);
+    Atomics.add(ctrl, CTRL.PLAN_SEQ, 1);
     if (this.tick % 60 === 0) {
-      let best = -1e9, total = 0;
-      const scores = [];
+      let best = -1e9, total = 0, rollouts = 0;
+      const scores = this.planScores ||= new Float32Array(PLAN_TACTICS);
+      // (Each planner thread's slice, summed.)
       for (let i = 0; i < PLAN_TACTICS; i++) {
-        const sum = pl[PLAN_OBS + i * 2], n = pl[PLAN_OBS + i * 2 + 1];
+        let sum = 0, n = 0;
+        for (let j = 0; j < PLAN_SLICES; j++) { const o = PLAN_OBS + j * PLAN_SLICE + i * 2; sum += pl[o]; n += pl[o + 1]; }
         const s = n > 0 ? sum / n : 0;
-        scores.push(s); total += n;
+        scores[i] = s; total += n;
         if (s > best) best = s;
       }
-      this.rollouts = pl[PLAN_FLOATS - 1];
+      for (let j = 0; j < PLAN_SLICES; j++) rollouts += pl[PLAN_OBS + j * PLAN_SLICE + PLAN_TACTICS * 2];
+      this.rollouts = rollouts;
       if (total > 10) {
         for (let i = 0; i < PLAN_TACTICS; i++) this.tacticWeights[i] = Math.exp((scores[i] - best) * 1.5) + 0.12;
       }
@@ -571,7 +576,12 @@ class Sim {
       case 6: k.startAttack(this, Object.values(ATTACKS)[b | 0]); break;
       case 7: k.x = b; k.z = c; k.y = this.world.height(k.x, k.z); break;
       case 50: this.wilds?.debug(a, b, c); break;   // (the living land's own: src/sim/wilds.js)
-      case 19: p.x = b; p.z = c; p.y = this.world.height(p.x, p.z); break;
+      // To (b, c) as you stand. From inside a delve, out of it as the beacon takes you (its fight called off, its ground
+      // cleared, your party with you); and never with the way you were moving or leaping carried along.
+      case 19:
+        if (this.warrens?.inside) this.warrens.home(b, c, p.yaw);
+        else { p.x = b; p.z = c; p.y = this.world.height(p.x, p.z); p.vx = 0; p.vz = 0; p.vy = 0; p.leaping = null; p.surfing = false; }
+        break;
       case 26: this.warrens?.toPortal(a); break;   // you and your party to delve a's portal (src/sim/dungeon.js toPortal)
       // The beacon stone: you and your party home to (b, c) facing a, by Bellmourn's seal (src/ui/beacon.js, src/sim/dungeon.js home).
       case 28: if (this.warrens) this.warrens.home(b, c, a); else { p.x = b; p.z = c; p.y = this.world.height(b, c); } break;
@@ -671,7 +681,7 @@ async function boot(msg) {
     sim.input = sim.shared.input;
   } else {
     sim.input = new Float32Array(INPUT.SIZE);
-    self.addEventListener('message', (e) => { if (e.data.input) sim.input.set(e.data.input); });
+    self.addEventListener('message', (e) => { if (e.data?.input) sim.input.set(e.data.input); });
   }
   sim.input[INPUT.YAW] = Math.PI;
   const [clipsMeta, clipsBin, black, silver, arms2h, arms1h, village, crabBuf, heartBuf, hydraBuf, spellAttack, spellRaise, armsStaff] = await Promise.all([
@@ -784,8 +794,13 @@ async function boot(msg) {
   sim.restartSeen = sim.input[INPUT.RESTART];
   sim.cmdSeen = sim.input[INPUT.CMD];
   // Placing the player from a save, asked for by the render thread.
+  // (A message that throws is logged and dropped: it mustn't take the world down with it.)
   self.addEventListener('message', (e) => {
     const m = e.data;
+    if (!m || typeof m !== 'object' || m.input) return;
+    try { onMessage(m); } catch (err) { console.error(err); if (m.type === 'place') self.postMessage({ type: 'placed', id: m.id, error: err.message }); }
+  });
+  function onMessage(m) {
     if (m.type === 'openingName') sim.opening?.named();
     if (m.type === 'openingSkip') sim.opening?.skip();
     if (m.type === 'openingPose' && sim.opening) sim.opening.pose = m.b;
@@ -816,11 +831,8 @@ async function boot(msg) {
     if (m.type === 'skills') { sim.casting.setSkills(m.ranks); return; }
     if (m.type === 'warden') { sim.wardenWanted = true; return; }
     if (m.type !== 'place') return;
-    try { sim.place(m.data); self.postMessage({ type: 'placed', id: m.id }); } catch (err) {
-      console.error(err);
-      self.postMessage({ type: 'placed', id: m.id, error: err.message });
-    }
-  });
+    sim.place(m.data); self.postMessage({ type: 'placed', id: m.id });
+  }
   self.postMessage({ type: 'ready', bytes: TOTAL_BYTES });
   // (Booted with no page and no clock, for the checks that play it out in Node, tools/dungeon/fight.mjs: whoever booted it
   // steps it.)
@@ -922,6 +934,7 @@ function phDoors(m) {
 }
 
 self.addEventListener('message', (e) => {
+  if (!e.data || typeof e.data !== 'object') return;
   // Where the townsfolk stand (src/folk/layout.js bodies: x, z, radius, y), for the player to bump into.
   if (e.data.type === 'folk') { globalThis.folkBodies = mapFolk(e.data.buffer).bodies; return; }
   if (e.data.type === 'phDoor' || e.data.type === 'phDoors') { phDoors(e.data); return; }

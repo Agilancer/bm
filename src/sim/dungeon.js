@@ -206,7 +206,7 @@ export class Warrens {
     if (up) {
       this.portalCd = 3;
       this.carry(up.x + Math.sin(up.yaw) * 4, up.z + Math.cos(up.yaw) * 4, up.yaw);
-      this.inside = false; this.leftAt[d.key] = sim.time;
+      this.inside = false; this.leftAt[d.key] = sim.time; this.leaving();
       sim.event(EV.DELVE, DELVE.LEAVE, this.downIn(d), DELVES.indexOf(d));
       return;
     }
@@ -216,7 +216,7 @@ export class Warrens {
       // Out in front of its portal on the land, facing away from it.
       const o = d.portal;
       this.carry(o.x + Math.sin(o.yaw) * 4, o.z + Math.cos(o.yaw) * 4, o.yaw);
-      this.inside = false; this.leftAt[d.key] = sim.time;
+      this.inside = false; this.leftAt[d.key] = sim.time; this.leaving();
       sim.event(EV.DELVE, cleared ? DELVE.CLEAR : DELVE.LEAVE, this.downIn(d), DELVES.indexOf(d));
       if (cleared) this.resetAll(d);
     }
@@ -231,7 +231,7 @@ export class Warrens {
     if (this.inside) {
       const was = this.delve;
       if (this.fight) this.resetAll(was);
-      this.inside = false; this.leftAt[was.key] = this.sim.time;
+      this.inside = false; this.leftAt[was.key] = this.sim.time; this.leaving();
       this.sim.event(EV.DELVE, DELVE.LEAVE, this.downIn(was), DELVES.indexOf(was));
     }
     this.portalCd = 3;
@@ -245,7 +245,7 @@ export class Warrens {
     if (this.inside) {
       const was = this.delve;
       if (this.fight) this.resetAll(was);
-      this.inside = false; this.leftAt[was.key] = this.sim.time;
+      this.inside = false; this.leftAt[was.key] = this.sim.time; this.leaving();
       this.sim.event(EV.DELVE, DELVE.LEAVE, this.downIn(was), DELVES.indexOf(was));
     }
     this.portalCd = 3;
@@ -310,6 +310,9 @@ export class Warrens {
   // All of it is sim.perils' (src/sim/perils.js): the marks drawn first that then go off, the patches that burn, what flies.
 
   clearGround() { this.sim.perils.clear(); }
+  // Out of a delve by any way but walking: step() won't see it go (inside's already false by then), so what's on its
+  // ground, and what its monsters had working, goes now, not out onto the land with you.
+  leaving() { this.fight = null; this.clearGround(); this.sim.foeWorks.length = 0; }
 
   // Where a body at (x, z) should step to, out of every mark it's in (or null if it's clear). For the party.
   danger(x, z, pad = 0.8) { return this.sim.perils.danger(x, z, pad); }

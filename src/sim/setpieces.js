@@ -1015,7 +1015,7 @@ export const FIGHTS = {
           if (m.gone > 0 || m.dead || Math.hypot(x - m.x, z - m.z) > 1.4) return;
           m.gone = 10; m.buried = true;
           T.sim.casting.burst(FX.PUFF, ELEM.VOID, m.x, m.y + 1.4, m.z, 0.6, 2.6, 0.7, { alpha: 0.9 });
-          MOVES.seekers(T.P, m, T.p, K(m, 1.6), { n: 2 });
+          MOVES.seekers(T.P, m, T.p, K(F.real, 1.6), { n: 2 });
           if (F.sit) FIGHTS.sitters.rise(T, F);
           T.call(F, 'shade', 8, true);
         };

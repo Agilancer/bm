@@ -262,3 +262,21 @@ test('a mip maker\'s or packer\'s scratch views and bind groups, made in bypassF
   assert.throws(() => bypassFresh(() => { throw new Error('no'); }));
   assert.equal(fv.skip, 0);
 });
+
+test('one whose texture or buffer is destroyed while the GPU is still answering is never handed out', async () => {
+  const d = device(), c = clock(); new FreshViews(d, { every: 20, now: c.now });
+  const tex = new GPUTexture('going'), buf = new GPUBuffer(), keep = new GPUTexture('staying');
+  const gTex = d.createBindGroup({ entries: [{ binding: 0, resource: tex.createView() }] });
+  const gBuf = d.createBindGroup({ entries: [{ binding: 0, resource: keep.createView() }, { binding: 1, resource: { buffer: buf } }] });
+  const gOk = d.createBindGroup({ entries: [{ binding: 0, resource: keep.createView() }] });
+  frame(d, gTex, gBuf, gOk);
+  c.t = 21; frame(d, gTex, gBuf, gOk);
+  // (Destroyed after the round made its stand-ins, before the scopes come back.)
+  tex.destroy(); buf.destroy();
+  await answered();
+  const [a, b, ok] = frame(d, gTex, gBuf, gOk);
+  assert.equal(a, gTex, 'its texture went while the GPU answered');
+  assert.equal(b, gBuf, 'its buffer went while the GPU answered');
+  assert.notEqual(ok, gOk, 'the rest are handed out as ever');
+  assert.equal(d.scopes, 0);
+});

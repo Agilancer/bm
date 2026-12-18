@@ -102,6 +102,15 @@ const ACCENTS = {
   beacon: { notes: [147], parts: [[0.5, 0.6, 2.6], [1, 1, 2.2], [2.4, 0.4, 1.3], [3.01, 0.25, 0.9], [4.2, 0.12, 0.5]], g: 0.2 },
 };
 
+// A one-shot's nodes let go of the moment it's done: left joined, a phone's WebKit was seen to keep them, and every sound
+// played. (src is the source; the rest, what it ran through.)
+function gone(src, ...nodes) { src.onended = () => { try { src.disconnect(); for (const x of nodes) x.disconnect(); } catch { /* gone already */ } }; }
+// The sounds made here, a note at a time, kept a few at most: a bell's is nine seconds, 1.7 MB. The oldest made goes first.
+const MADE_KEPT = 8;
+function kept(cache, key, buf) { const ks = Object.keys(cache); if (ks.length >= MADE_KEPT) delete cache[ks[0]]; cache[key] = buf; }
+// A few at a time, on a phone: thirty-six files decoded at once, beside the title's music, was each one's whole PCM held together.
+const decodeLanes = (n) => { let free = n; const wait = []; return async (fn) => { if (free) free--; else await new Promise((r) => wait.push(r)); try { return await fn(); } finally { const w = wait.shift(); if (w) w(); else free++; } }; };
+
 export class Audio {
   // ctx and dest: the title's context and its Volume, so the title and the game share one line out.
   constructor(base, ctx = null, dest = null, ambience = 1) {
@@ -145,9 +154,10 @@ export class Audio {
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const nd = this.noise.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-    await Promise.all([...CORE].map(async (n) => {
+    const lane = decodeLanes(PHONE ? 3 : 16);
+    await Promise.all([...CORE].map((n) => lane(async () => {
       this.buffers[n] = slim(ctx, await ctx.decodeAudioData(await getFile(`${this.base}assets/game/audio/${n}.mp3`)));
-    }));
+    })));
     this.lastAt = {};
     this.ready = true;
     if (this.wantStart) this.start();
@@ -210,7 +220,7 @@ export class Audio {
     if (!this.ready) return;
     this.fetchBuffer(name).then((buf) => {
       const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
-      g.gain.value = gain; s.buffer = buf; s.connect(g); g.connect(this.master); s.start();
+      g.gain.value = gain; s.buffer = buf; s.connect(g); g.connect(this.master); gone(s, g); s.start();
     }).catch(() => {});
   }
 
@@ -223,7 +233,7 @@ export class Audio {
       if (n !== this.voiceN) return;
       try { this.voiceSrc?.stop(); } catch { /* already ended */ }
       const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
-      g.gain.value = gain; s.buffer = buf; s.connect(g); g.connect(this.master); s.start();
+      g.gain.value = gain; s.buffer = buf; s.connect(g); g.connect(this.master); gone(s, g); s.start();
       this.voiceSrc = s;
     }).catch(() => {});
   }
@@ -406,7 +416,9 @@ export class Audio {
       g.connect(p);
       p.connect(this.master);
       if (wet) p.connect(this.reverb);
+      gone(src, g, p);
     }
+    if (x === null || x === undefined) gone(src, g);
     src.start();
   }
 
@@ -435,7 +447,7 @@ export class Audio {
         ring[k] = (v + ring[nx]) * 0.5 * damp;
         k = nx;
       }
-      cache[key] = buf;
+      kept(cache, key, buf);
     }
     const src = ctx.createBufferSource();
     src.buffer = buf;
@@ -445,6 +457,7 @@ export class Audio {
     p.panningModel = PANNING; p.distanceModel = 'inverse'; p.refDistance = 2.5; p.rolloffFactor = 1.1;
     if (p.positionX) { p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; } else p.setPosition(x, y, z);
     src.connect(g); g.connect(p); p.connect(this.master); p.connect(this.reverb);
+    gone(src, g, p);
     src.start();
   }
 
@@ -480,7 +493,7 @@ export class Audio {
       let peak = 0;
       for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(d[i]));
       for (let i = 0; i < len; i++) d[i] *= (0.9 / peak) * Math.min(1, i / 24) * (i > len - sr ? (len - i) / sr : 1);
-      cache[hz] = buf;
+      kept(cache, hz, buf);
     }
     const src = ctx.createBufferSource();
     src.buffer = buf;
@@ -491,6 +504,7 @@ export class Audio {
     p.panningModel = PANNING; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = 1;
     if (p.positionX) { p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; } else p.setPosition(x, y, z);
     src.connect(g); g.connect(p); p.connect(this.master); p.connect(this.reverb);
+    gone(src, g, p);
     src.start();
   }
 

@@ -85,6 +85,8 @@ test('a monster model keeps its colour picture, not its whole file, and its plai
     const given = [];
     const r = {
       chars: [], tier: { texScale: 1 }, astc: { ready: Promise.resolve(), on: false },
+      // (What's let go goes once the GPU's done with what was sent: src/gfx/gpu.js deferDestroy.)
+      device: { queue: { onSubmittedWorkDone: () => Promise.resolve() } },
       makeSkinned: () => ({ srcBuf: thing(), IB: thing(), sideVB: thing(), outBuf: thing(), palette: thing(), params: thing() }), addLod: (sk) => { sk.lodIB = sk.IB; },
       imageTexture: async () => thing(), bitmapTexture: async (blob) => { given.push(blob); return thing(); },
     };
@@ -116,6 +118,8 @@ test("a monster model or skin that failed isn't kept, gives back what it made, a
     let maps = 0, skinFails = true;
     const r = {
       chars: [], tier: { texScale: 1 }, astc: { ready: Promise.resolve(), on: false },
+      // (What's let go goes once the GPU's done with what was sent: src/gfx/gpu.js deferDestroy.)
+      device: { queue: { onSubmittedWorkDone: () => Promise.resolve() } },
       makeSkinned: () => ({ srcBuf: thing('src'), IB: thing('IB'), sideVB: thing('side'), outBuf: thing('out'), palette: thing('pal'), params: thing('par') }), addLod: (sk) => { sk.lodIB = thing('lod'); },
       // (The second map of the first try doesn't decode.)
       imageTexture: async () => { maps++; if (maps === 2) throw new Error('no decode'); return thing(`map${maps}`); },
@@ -129,7 +133,8 @@ test("a monster model or skin that failed isn't kept, gives back what it made, a
     assert.deepEqual(gone.sort(), ['IB', 'lod', 'map1', 'out', 'pal', 'par', 'side', 'src']);
     gone.length = 0;
     const m = await t.model(id);
-    // (A model that came gives back only those pose buffers, at once: each monster has its own, cloneSkinned.)
+    await new Promise((ok) => setTimeout(ok, 0));
+    // (A model that came gives back only those pose buffers, once the GPU's done: each monster has its own, cloneSkinned.)
     assert.deepEqual(gone.sort(), ['out', 'pal', 'par']);
     assert.equal(asked.filter(([n]) => n === (roster[id].src || id)).length, 2);
     assert.equal(m.nrm.name, 'map3');

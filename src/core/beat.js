@@ -10,7 +10,11 @@ const SRC = 'let t = 0; onmessage = (e) => { clearInterval(t); t = e.data > 0 ? 
 
 export function beat(ms, fn) {
   let w;
-  try { w = new Worker(URL.createObjectURL(new Blob([SRC], { type: 'text/javascript' }))); } catch { return null; }
+  // (The blob's address let go once the worker's surely read its script from it: the address kept the blob for good. Not
+  // at once: not every browser has read it by the time the worker's made.)
+  let u = null;
+  try { u = URL.createObjectURL(new Blob([SRC], { type: 'text/javascript' })); w = new Worker(u); } catch { if (u) URL.revokeObjectURL(u); return null; }
+  setTimeout(() => URL.revokeObjectURL(u), 10000);
   w.onmessage = () => { if (document.hidden) fn(performance.now()); };
   const set = () => w.postMessage(document.hidden ? ms : 0);
   document.addEventListener('visibilitychange', set);

@@ -289,8 +289,9 @@ export class Lands {
   go(s) {
     this.close();
     // (Out to the side of the face, so you don't arrive standing on it with the list up again.)
+    // (As the beacon does: your party with you, and out of a delve properly if you were down one: src/sim/dungeon.js home.)
     const a = Math.atan2(-s.z, -s.x);
-    this.o.cmd(19, 0, s.x + Math.cos(a) * 5.5, s.z + Math.sin(a) * 5.5);
+    this.o.cmd(28, Math.atan2(Math.cos(a), Math.sin(a)), s.x + Math.cos(a) * 5.5, s.z + Math.sin(a) * 5.5);
     this.awake.add(s.key);
     this.o.audio.once('lock_unlock', 0.7);
     this.o.hud.tip(s.name, 3);

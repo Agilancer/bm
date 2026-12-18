@@ -219,19 +219,28 @@ const state = { started: false, paused: false, gameShown: 0 };
 async function enableIsolation() {
   if (window.crossOriginIsolated || !('serviceWorker' in navigator) || !window.isSecureContext) return false;
   // One try. If the page comes back still not isolated, the game runs on message passing instead.
-  if (sessionStorage.getItem('bm-coi-tried')) return false;
+  // (And with no session storage to remember the try by, none: a reload that can't know it's been tried could loop.)
   try {
+    if (sessionStorage.getItem('bm-coi-tried')) return false;
     sessionStorage.setItem('bm-coi-tried', '1');
+  } catch { return false; }
+  try {
     const reg = await navigator.serviceWorker.register(settings.keep === 'yes' ? 'coi-sw.js?keep=1' : 'coi-sw.js');
-    if (!navigator.serviceWorker.controller) {
+    const sw = navigator.serviceWorker;
+    // Reloaded only once the worker's really there to answer the reload: it's taken the page (controllerchange), or at
+    // least it's active, so the next load goes through it. Not there in time, the game starts as it is, on messages,
+    // rather than flash white and come back no better off.
+    const ready = () => !!sw.controller || reg.active?.state === 'activated';
+    if (!ready()) {
       await new Promise((resolve) => {
-        const sw = reg.installing || reg.waiting || reg.active;
-        if (sw && sw.state === 'activated') resolve();
-        else if (sw) sw.addEventListener('statechange', () => { if (sw.state === 'activated') resolve(); });
-        else resolve();
-        setTimeout(resolve, 4000);
+        const to = setTimeout(done, 8000);
+        function done() { clearTimeout(to); sw.removeEventListener('controllerchange', done); resolve(); }
+        sw.addEventListener('controllerchange', done);
+        const w = reg.installing || reg.waiting || reg.active;
+        if (w) w.addEventListener('statechange', () => { if (w.state === 'activated' || w.state === 'redundant') done(); });
       });
     }
+    if (!ready()) return false;
     location.reload();
     return true;
   } catch (e) {
@@ -300,7 +309,10 @@ async function main() {
     title.start();
     boot(plan, pool);
   };
-  const consented = localStorage.getItem(CONSENT_KEY);
+  // (Storage can refuse even to be read: a private window, a phone's settings. Then it's asked each time, and that's all.)
+  const consentGet = () => { try { return localStorage.getItem(CONSENT_KEY); } catch { return null; } };
+  const consentSet = (v) => { try { localStorage.setItem(CONSENT_KEY, v); } catch { /* not kept */ } };
+  const consented = consentGet();
   if (consented === 'all') { go(plan.pool); return; }
   if (consented === 'few') { go(1); return; }
   $('card').innerHTML = `<b>Bellmourn is asking to use your hardware.</b><br>
@@ -311,14 +323,14 @@ async function main() {
   // (the click also lets the title's sound play, so it needn't ask for one)
   $('allow').onclick = () => {
     title.unlock();
-    localStorage.setItem(CONSENT_KEY, 'all');
+    consentSet('all');
     $('card').textContent = 'Preparing...';
     $('buttons').innerHTML = '';
     go(plan.pool);
   };
   $('few').onclick = () => {
     title.unlock();
-    localStorage.setItem(CONSENT_KEY, 'few');
+    consentSet('few');
     $('buttons').innerHTML = '';
     go(1);
   };
@@ -383,14 +395,18 @@ async function boot(plan, poolSize) {
     if (leaving) return;
     console.error('device lost', info.reason, info.message);
     renderDiagnostics.fail(new Error(info.message || 'no message'), `device lost (${info.reason})`);
-    let last = 0;
-    try { last = +sessionStorage.getItem(GPU_LOST_AT) || 0; } catch { /* no storage */ }
+    let last = 0, noStore = false;
+    try { last = +sessionStorage.getItem(GPU_LOST_AT) || 0; } catch { noStore = true; }
     // (Nor a third time in ten minutes, however far apart: a device that keeps taking its GPU back isn't going to stop.)
     let times = [];
-    try { times = JSON.parse(sessionStorage.getItem(GPU_LOST_AT + 's') || '[]').filter((t) => Date.now() - t < 600000); } catch { /* no storage */ }
-    if (Date.now() - last < 60000 || times.length >= 2) {
+    try { times = JSON.parse(sessionStorage.getItem(GPU_LOST_AT + 's') || '[]'); if (!Array.isArray(times)) times = []; times = times.filter((t) => Date.now() - t < 600000); } catch { noStore = true; }
+    // (And with no storage to count them in, never by itself: a reload that can't remember the last would loop. The
+    // player's asked instead.)
+    if (noStore || Date.now() - last < 60000 || times.length >= 2) {
       noteRun({ ended: document.hidden ? 'hidden' : 'gpu', gpu: gpuNote?.() || '' });
       failOnTitle('The graphics reset again. Reload the page to carry on: your game is kept for Continue.');
+      $('buttons').innerHTML = '<button class="big" id="gpuReload">RELOAD</button>';
+      $('gpuReload').onclick = () => { leaving = true; location.reload(); };
       await Promise.race([keepForReset?.(), new Promise((r) => setTimeout(r, 3000))]).catch(() => {});
       return;
     }
@@ -1013,10 +1029,13 @@ async function boot(plan, poolSize) {
   // A save's card in the Save and Load windows (src/saves.js setCard): who, their level, where, the quest followed, the time played,
   // and a small picture of the game as it was. The picture is taken as the game is paused, and every minute and a half of play.
   let thumb = null, thumbT = 0;
-  const grabThumb = () => new Promise((res) => {
+  // (One at a time: a second asked for while one waits on its frame gets the same. And a frame that never comes, the page
+  // hidden, gives the hook back rather than leaving it on.)
+  let grabbing = null;
+  const grabThumb = () => grabbing || (grabbing = new Promise((res) => {
     if (!input.enabled || title.up) { res(null); return; }
-    const prev = game.onFrame, to = setTimeout(() => res(null), 1500);
-    game.onFrame = () => {
+    const prev = game.onFrame;
+    const hook = () => {
       game.onFrame = prev;
       prev?.();
       clearTimeout(to);
@@ -1029,7 +1048,9 @@ async function boot(plan, poolSize) {
       } catch (e) { console.warn('save picture', e); }
       res(thumb);
     };
-  });
+    const to = setTimeout(() => { if (game.onFrame === hook) game.onFrame = prev; res(null); }, 1500);
+    game.onFrame = hook;
+  }).finally(() => { grabbing = null; }));
   setCard(() => {
     const s = game.currentSnap();
     return { name: townUI.name || '', level: pack.level || 1, where: s ? whereWords(s[H.PX], s[H.PY], s[H.PZ]) : '', quest: followedFor(townUI.quests)?.title || '', played: Math.round(played), thumb };
@@ -1153,7 +1174,7 @@ async function boot(plan, poolSize) {
   };
   title.onMenu = async (a) => {
     if (a === 'new') {
-      if (saves.auto() && !(await title.confirm({ title: 'New Game', text: 'Start the fight over from the beginning? The game you were playing stays in Continue until you play on.', yes: 'New Game' }))) return;
+      if (saves.auto() && !(await title.confirm({ title: 'New Game', text: 'Start the fight over from the beginning? The game you were playing is let go from Continue. Anything saved in a slot is kept.', yes: 'New Game', danger: true }))) return;
       saves.clearAuto();
       openingHUD?.reset();
       shared.input[INPUT.RESTART] += 1;   // (taken up on the first step after the world is let go)

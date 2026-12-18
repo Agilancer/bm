@@ -221,7 +221,9 @@ export class Drops {
   }
 
   take(d) {
-    this.list.splice(this.list.indexOf(d), 1);
+    const i = this.list.indexOf(d);
+    if (i < 0) return;
+    this.list.splice(i, 1);
     // What it is, by its sound: coin, a life or mana orb, a scroll, a gem or a stone, a robe, a skull, a staff or a shield.
     const t = d.item.type;
     const bank = d.coins ? 'coin' : t === 'orb' ? 'orb' : t === 'spell' ? 'scroll' : d.gem ? 'gem' : t === 'robe' ? 'takeRobe' : t === 'skull' ? 'takeThing' : 'takeGear';

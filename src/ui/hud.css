@@ -585,3 +585,15 @@ body:not(.touch) #qTrack .qt-more { font-size: calc(12 * var(--du)); }
 @media (hover: hover) { body:not(.touch) #qTrack .qt-q:hover { box-shadow: inset 0 0 0 1px rgba(236, 202, 126, .6); } }
 /* (The Critter camera's button sits over everything: out of the way of the quest log, the pause, a menu and the big map.) */
 body:is(.quest-log, .paused, .menu-up, .map-open) #critCam { visibility: hidden; }
+/* On a phone, no layer kept for what's still most of the time, and no glow repainted every frame for ever: each was a
+   compositor layer, or a full repaint sixty times a second, that a phone's browser counts against the page's memory. The
+   glows that say something (mana low, the opening's call to cast, auto-play on, the ticker's call) still pulse, in two
+   steps, painted twice a beat instead of every frame. The haze over the opening's waking eyes goes without its blur, as the
+   menus' cards already do (index.html). Nothing here moves anything. */
+body.touch #foeArmor > i, body.touch .meter > i, body.touch #mana > i, body.touch #stam > i,
+body.touch #opening .op-bubble, body.touch #ticker .tk-call { will-change: auto; }
+body.touch #opening .op-eyes.hazy { backdrop-filter: none; -webkit-backdrop-filter: none; }
+body.touch #mana.low { animation-timing-function: steps(2, jump-none); }
+body.touch.op-cast #bCast { animation-timing-function: steps(2, jump-none); }
+body.touch #autoBtn.on img { animation-timing-function: steps(2, jump-none); }
+body.touch #ticker.on { animation-timing-function: steps(2, jump-none); }

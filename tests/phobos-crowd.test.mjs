@@ -13,7 +13,8 @@ import { Town } from '../src/folk/town.js';
 import { Life, ACT } from '../src/folk/brain.js';
 import { Talk } from '../src/folk/talk.js';
 import { CROWD, FOLK, PEOPLE } from '../src/folk/people.js';
-import { LINES } from '../src/folk/lines/phobos.js';
+import { LINES, loadSays } from '../src/folk/lines/phobos.js';
+await loadSays();
 import { HAUNTS, cityIn } from '../src/core/east.js';
 import { phobosHouses, phobosLanes, phobosStalls } from '../src/core/phobos-build.js';
 import { bedOf, phobosHomes } from '../src/folk/phobos-homes.js';
@@ -220,4 +221,46 @@ test('the stalls: a keeper behind every counter near you, facing out; the King\'
   run(40, 8, [0, 0, 0]);
   assert.ok(life.stalls.every((q) => !q.keeper), 'a stall is kept with you gone');
   assert.ok(life.folk.filter((me) => me.crowd).every((me) => me.parked && !me.stall), 'a keeper stayed up');
+});
+
+// A phone keeps only the first few of the crowd about (crowdCap); those a quest wants come up past it, in their own
+// district while you're in it (src/folk/questcrowd.js), and only those.
+test('quest folk: the list is the quests\' own, and a phone\'s crowd cap never keeps them parked in their district', async () => {
+  const { QUEST_CROWD, questUp } = await import('../src/folk/questcrowd.js');
+  const { QUESTS } = await import('../src/folk/lines/quests.js');
+  const { RULES } = await import('../src/folk/quests.js');
+  const ids = new Set(CROWD.map((p) => p.id)), want = new Set();
+  for (const q of Object.values(QUESTS)) if (ids.has(q.giver)) want.add(q.giver);
+  for (const r of Object.values(RULES)) for (const st of r.steps || []) for (const x of [].concat(st.talk || [])) if (ids.has(x)) want.add(x);
+  assert.deepEqual([...QUEST_CROWD].sort(), [...want].sort(), 'src/folk/questcrowd.js QUEST_CROWD is out of step with the quests');
+  // (Bounded: a district's handful, never the city's.)
+  const by = {};
+  for (const p of CROWD) if (QUEST_CROWD.has(p.id)) by[p.area] = (by[p.area] || 0) + 1;
+  for (const [k, n] of Object.entries(by)) assert.ok(n <= 8, `${k}: ${n} quest folk at once`);
+
+  const clips = new FolkClips(J('assets/game/folk/clips.json'), AB('assets/game/folk/clips.bin'));
+  const village = J('assets/game/village.json'), interior = J('assets/game/interior/interior.json'), folk = J('assets/game/folk/folk.json');
+  const town = new Town(village, interior, J('assets/game/folk/spots.json'));
+  const life = new Life({ ground: new Ground(village, interior, [-80, -75, 110, 80]), town, clips, emit: () => {}, people: FOLK });
+  const rigs = new Map();
+  for (const me of life.folk) {
+    let m = me.p.body;
+    if (!folk.models[m]) m = folk.swaps?.[m]?.base || (me.child ? 'boy_1' : 'worker');
+    if (!rigs.has(m)) rigs.set(m, new FolkRig(parseGLB(AB(`assets/game/folk/${folk.models[m].glb}`)), clips, {}));
+    life.setRig(me.i, rigs.get(m));
+  }
+  const crowd = life.folk.filter((me) => me.crowd), dt = 1 / 20;
+  for (const cap of [2, 4, 6]) {
+    life.crowdCap = cap;
+    // The middle of each of three districts in turn, a minute in each, at midday.
+    for (const key of ['wharf', 'mages', 'barbican']) {
+      const d = DISTRICTS[key];
+      for (let k = 0; k < 1200; k++) life.update(dt, { hour: 12, day: 0, player: [d.x, 0, d.z], dangers: [], yaw: 0 });
+      const mine = crowd.filter((me) => me.crowdK >= cap && QUEST_CROWD.has(me.id) && me.p.area === key && !me.abed);
+      assert.ok(mine.length, `${key} has quest folk past the cap`);
+      for (const me of mine) assert.ok(!me.parked, `cap ${cap}: ${me.id}, a quest's, kept parked in ${key}`);
+      // (And nobody else past the cap, nor quest folk of a district you're not in.)
+      for (const me of crowd) if (me.crowdK >= cap && !questUp(me.p, d.x, d.z)) assert.ok(me.parked, `cap ${cap}: ${me.id} up in ${key}`);
+    }
+  }
 });

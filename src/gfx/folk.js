@@ -7,6 +7,8 @@ import { inHall } from '../core/testhall.js';
 import { F, F_PALETTE, FIN, FOLK_STRIDE, SLOT_HEAD, readFolk } from '../folk/layout.js';
 import { SKIRT_JOINTS } from '../folk/rig.js';
 import { CROWD_LEAN, FOLK as PEOPLE } from '../folk/people.js';
+import { QUEST_CROWD, QUEST_LET_GO, questUp } from '../folk/questcrowd.js';
+import { deferDestroy } from './gpu.js';
 import { CITY, CRAG } from '../core/east.js';   // (the town's people and those posted out in the land)
 import { noteEvent } from '../core/lastrun.js';
 import { HEAD_BIT, headFit, hatPrim, headPieces } from '../folk/hats.js';
@@ -30,6 +32,7 @@ export class FolkBodies {
   constructor(renderer, map) {
     this.r = renderer; this.map = map;
     this.bodies = new Array(PEOPLE.length).fill(null);
+    this.made = new Map();   // a body loaded -> its mesh's key and the pictures it wears (load: unload)
     this.slot = null;
     this.scratch = new Float32Array(80 * 8);
     this.info = new Float32Array([0, 1, 0, 1]);    // no heartbeat, its own paint, not steel, flesh
@@ -45,9 +48,19 @@ export class FolkBodies {
     const folk = await (await fetch(`${base}assets/game/folk/folk.json`)).json();
     const geo = new Map(), tex = new Map();
     const file = (f) => fetch(`${base}assets/game/folk/${f}`).then((res) => { if (!res.ok) throw new Error(`${f}: ${res.status}`); return res; });
+    // (Each picture with how many bodies wear it, so one let go (a phone's quest folk, below) takes its pictures with it
+    // when nobody else wears them.)
     const texture = (f, format) => {
-      if (!tex.has(f)) tex.set(f, file(f).then((res) => res.blob()).then((b) => r.bitmapTexture(b, format, r.tier.texScale)));
-      return tex.get(f);
+      let e = tex.get(f);
+      if (!e) tex.set(f, e = { p: file(f).then((res) => res.blob()).then((b) => r.bitmapTexture(b, format, r.tier.texScale)), n: 0 });
+      e.n++;
+      return e.p;
+    };
+    const untexture = (f) => {
+      const e = tex.get(f);
+      if (!e || --e.n > 0) return;
+      tex.delete(f);
+      e.p.then((t) => deferDestroy(r.device, t), () => {});
     };
     // (A body's three pictures: on a phone one after another, so only one is ever being decoded and packed at a time.)
     const maps = async (c, n, mm) => {
@@ -60,6 +73,22 @@ export class FolkBodies {
     const model = (m) => {
       if (!geo.has(m)) geo.set(m, file(folk.models[m].glb).then((res) => res.arrayBuffer()).then((buf) => this.mesh(parseGLB(buf), folk.models[m], donors.has(m))));
       return geo.get(m);
+    };
+    // A body let go of: its own buffers, its pictures if nobody else wears them, and its mesh if nobody else has it (not a
+    // head donor's, which a swap may want again). Then it's waiting to be loaded again, as at the start.
+    const unload = (i) => {
+      const b = this.bodies[i], k = this.made.get(i);
+      if (!b || !k) return;
+      this.bodies[i] = null; this.made.delete(i);
+      deferDestroy(r.device, b.outBuf, b.palette, b.params, b.ubo);
+      for (const q of b.parts || []) deferDestroy(r.device, q.srcBuf, q.outBuf, q.palette, q.params, q.IB, q.sideVB, q.lodIB, q.ubo);
+      for (const f of k.files) untexture(f);
+      geo.get(k.mk)?.then((g) => {
+        if (--g.live > 0 || donors.has(k.mk)) return;
+        geo.delete(k.mk);
+        deferDestroy(r.device, g.base.srcBuf, g.base.IB, g.base.sideVB, g.base.lodIB);
+      }, () => {});
+      left.add(i);
     };
     // (Whoever's nearest you next, each time: the town's, when you start in it; a small town's own people when you've come
     // to it by a seal before the last of Bellmourn's are in. Someone the town's thread hasn't placed yet waits their turn.)
@@ -81,12 +110,24 @@ export class FolkBodies {
     const lean = !!r.tier.lean;
     const crowdN = lean ? Math.min(CROWD_LEAN, r.tier.folkCrowd || CROWD_LEAN) : Infinity;
     const crowd = PEOPLE.filter((p) => p.crowd);
-    for (const k of left) if (PEOPLE[k].crowd && crowd.indexOf(PEOPLE[k]) >= crowdN) left.delete(k);
+    // (Past the phone's few, only those a quest wants, src/folk/questcrowd.js: loaded as you come into their district, and
+    // let go of again once you've gone well out of it. The town's thread lets them about the same way, src/folk/brain.js crowdOn.)
+    const asked = (k) => lean && PEOPLE[k].crowd && crowd.indexOf(PEOPLE[k]) >= crowdN && QUEST_CROWD.has(PEOPLE[k].id);
+    for (const k of left) if (PEOPLE[k].crowd && crowd.indexOf(PEOPLE[k]) >= crowdN && !asked(k)) left.delete(k);
     const open = (k) => {
       const px = this.map.inbox[FIN.PX];
       if (PEOPLE[k].late) return px >= CRAG.x - CRAG.a - 400;
+      if (asked(k)) return questUp(PEOPLE[k], px, this.map.inbox[FIN.PZ]);
       if (PEOPLE[k].crowd) return px >= CITY.x - CITY.a - 350;
       return true;
+    };
+    let lookedAt = 0;
+    const letGo = () => {
+      const now = performance.now();
+      if (now - lookedAt < 3000) return;
+      lookedAt = now;
+      const px = this.map.inbox[FIN.PX], pz = this.map.inbox[FIN.PZ];
+      for (const i of this.made.keys()) if (asked(i) && !questUp(PEOPLE[i], px, pz, QUEST_LET_GO)) unload(i);
     };
     const next = () => {
       const px = this.map.inbox[FIN.PX], pz = this.map.inbox[FIN.PZ];
@@ -97,9 +138,12 @@ export class FolkBodies {
     };
     const nap = (ms) => new Promise((res) => setTimeout(res, ms));
     let wave = null;
-    while (left.size) {
+    // (A phone with quest folk to load and let go of keeps on: whoever's let go waits in `left` again.)
+    const keepOn = lean && PEOPLE.some((p, k) => asked(k));
+    while (left.size || keepOn) {
       // (On a phone, never while the city's cells are coming in: the two together were what closed it. src/gfx/phobos-near.js.)
       if (lean) for (let n = 0; n < 60 && r.phobosNear?.waiting; n++) await nap(250);
+      if (keepOn) letGo();
       // (The town's own all in: loaded, as it was once only the crowd and the castle's were left.)
       if (!this.loaded) { let rest = false; for (const k of left) if (!PEOPLE[k].crowd && !PEOPLE[k].late) { rest = true; break; } if (!rest) this.loaded = true; }
       const i = next();
@@ -112,6 +156,9 @@ export class FolkBodies {
         const m = folk.models[mk];
         const g = await model(mk);
         const sk = g.used++ ? r.cloneSkinned(g.base) : g.base;
+        g.live = (g.live || 0) + 1;
+        const made = { mk, files: [swap?.c || m.c, m.n, m.m] };
+        this.made.set(i, made);
         const [alb, nrm, mr] = await maps(swap?.c || m.c, m.n, m.m);
         const ubo = r.device.createBuffer({ size: UBO_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
         // (A palette swap with no paint of its own: its base's paint, recoloured in the shader by info.x, swapCode.)
@@ -144,6 +191,7 @@ export class FolkBodies {
           if (dg.cut) {
             const worn = wornHead(dg.cut, g.head, HEAD_BIT);
             const [da, dn, dr] = await maps(dm.c, dm.n, dm.m);
+            made.files.push(dm.c, dm.n, dm.m);
             part(worn.prim, da, dn, dr);
             r.device.queue.writeBuffer(sk.params, 32, new Float32Array([...g.head.J, 1]));
             fit = worn.fit || fit;

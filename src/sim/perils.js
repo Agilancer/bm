@@ -36,6 +36,12 @@ export class Perils {
   }
 
   clear() { this.marks.length = 0; this.shots.length = 0; this.arcs.length = 0; this.jobs.length = 0; }
+  // Everything still on the ground or in the air that `mine(from)` owns (a fight that's over, out in the land where others'
+  // marks must stay): gone. (In place, so the lists keep their arrays.)
+  purge(mine) {
+    const keep = (list, own) => { let n = 0; for (const x of list) if (!mine(own(x))) list[n++] = x; list.length = n; };
+    keep(this.marks, (k) => k.from); keep(this.shots, (s) => s.from); keep(this.arcs, (a) => a.m?.from);
+  }
   get busy() { return this.marks.length + this.shots.length + this.arcs.length + this.jobs.length > 0; }
 
   // Everyone it can hurt: you, and the other Tessariels who are up.

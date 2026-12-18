@@ -276,6 +276,7 @@ export class WorldBosses {
       sim.event(EV.WILD, WILD.BOSS_DOWN, F.i, m.x, sim.world.height(m.x, m.z), m.z, F.lvl, F.hit ? 1 : 0);
       this.note(`${F.B.key} down (${F.hit ? 'yours too' : 'theirs'})`);
       for (const l of F.adds) this.w.drop(l);
+      P.purge((b) => !!b && (b === m || F.adds.includes(b.lair)));
       const help = F.help;
       sim.heroWorld?.later?.(rnd(8, 14), () => sim.heroWorld?.sendBack?.(help));
       sim.heroWorld?.cheer?.(help);
@@ -285,6 +286,7 @@ export class WorldBosses {
     // Left, or beaten: gone back where it came from, whole.
     F.lostT = p.dead || d > BOSS.leave ? F.lostT + dt : 0;
     if (F.lostT > (p.dead ? 8 : 25)) {
+      P.purge((b) => !!b && (b === m || F.adds.includes(b.lair)));
       this.w.drop(F.lair); for (const l of F.adds) this.w.drop(l);
       sim.heroWorld?.sendBack?.(F.help);
       sim.event(EV.WILD, WILD.BOSS_GONE, F.i, p.dead ? 2 : 1);

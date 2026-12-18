@@ -972,7 +972,8 @@ export class Casting {
             const c = chestOf(k), d = Math.hypot(k.x - x, c - y, k.z - z);
             if (d > (b.def.lashReach || 7) || !k.hostile) continue;
             this.hurt(sim, k, b.def.lash, elem, k.x, c, k.z, x, z, 8);
-            this.burst(FX.BOLT, elem, x, y, z, 0.7, 0.7, 0.2, { ax: (k.x - x) / d, ay: (c - y) / d, az: (k.z - z) / d, len: d, extra: 1.1 });
+            // (No lash to draw from a ball that's in its chest: a way with no length is no way, and NaN in the light.)
+            if (d > 1e-4) this.burst(FX.BOLT, elem, x, y, z, 0.7, 0.7, 0.2, { ax: (k.x - x) / d, ay: (c - y) / d, az: (k.z - z) / d, len: d, extra: 1.1 });
           }
         }
         break;
