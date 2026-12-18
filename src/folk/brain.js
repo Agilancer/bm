@@ -10,7 +10,8 @@ import { PLACES, ROUND, T_CLEAR, wearsT } from './town.js';
 import { DAYS, WORK, WORK_OF, LEISURE } from './days.js';
 import { RACK, SMITH_CLIPS, STATIONS, inYard, newKitState, pumpAt } from './smithy.js';
 import { AXE_SAID } from './lines/smithy.js';
-import { CHATTER, LINES as CROWD_LINES, MEETS } from './lines/phobos.js';
+import { CHATTER, LINES as CROWD_LINES, MEETS, loadSays, nearCity } from './lines/phobos.js';
+import { questUp } from './questcrowd.js';
 import { PHOBOS } from '../core/phobos-data.js';
 import { CITY, cityIn } from '../core/east.js';
 import { phobosLanes, phobosStalls } from '../core/phobos-build.js';
@@ -254,11 +255,13 @@ export class Life {
     this.dangers = world.dangers || [];
     // (In City State Phobos, inside its wall: the street crowd's up. The way you face, for where they turn up.)
     this.inCity = cityIn(world.player[0], world.player[2]) < 1;
+    // (The crowd's own words, read in as you come toward the city: src/folk/lines/phobos.js loadSays.)
+    if (nearCity(world.player[0])) loadSays().catch(() => {});
     this.yaw = world.yaw ?? this.yaw ?? 0;
     // (Most of the crowd to set down at once, as when you come into the city or are put down in it: a cut, so anywhere round
     // you will do, in sight or not. One or two at a time, as you walk on: out of sight.)
     let away = 0;
-    for (const me of this.crowd) if (me.abed) continue; else if (me.parked ? this.inCity && me.crowdK < this.crowdCap && !(me.p.area && farFrom(me.p.area, world.player)) : !me.p.area && Math.hypot(me.x - world.player[0], me.z - world.player[2]) > RECALL) away++;
+    for (const me of this.crowd) if (me.abed) continue; else if (me.parked ? this.inCity && crowdOn(me, this) && !(me.p.area && farFrom(me.p.area, world.player)) : !me.p.area && Math.hypot(me.x - world.player[0], me.z - world.player[2]) > RECALL) away++;
     this.burst = away >= 6;
     this.clock += dt;
     if (first || this.jumped(world)) this.place();
@@ -1087,6 +1090,9 @@ const ROAD_LEAVE = 300;
 // Each of them lives in a district of their own (src/folk/people.js CROWD area, PHOBOS.districts): they walk its streets, and
 // are about while you're within AREA_REACH of its edge; away from it, parked. (Those with no district go about with you.)
 const AREA_REACH = 120;
+// Whether one of the crowd may be about: one of the first crowdCap of them (fewer on a phone), or someone a quest wants
+// and you in their district (src/folk/questcrowd.js).
+export const crowdOn = (me, life) => me.crowdK < life.crowdCap || (!!life.player && questUp(me.p, life.player[0], life.player[2]));
 const DISTRICT = Object.fromEntries(PHOBOS.districts.map((d) => [d.key, d]));
 const farFrom = (key, [px, , pz]) => { const d = DISTRICT[key]; return !!d && Math.hypot(px - d.x, pz - d.z) > d.r + AREA_REACH; };
 const inArea = (key, x, z, pad = 25) => { const d = DISTRICT[key]; return !d || Math.hypot(x - d.x, z - d.z) < d.r + pad; };
@@ -1115,7 +1121,7 @@ function* roam(me, key) {
     // (Their hours abed: home to it, below.)
     if (abedNow(me, life.hour)) { yield* phSleep(me, key); if (abedNow(me, life.hour)) yield; continue; }
     const [px, , pz] = life.player, area = me.p.area && DISTRICT[me.p.area];
-    if (!life.inCity || me.crowdK >= life.crowdCap || (area && Math.hypot(px - area.x, pz - area.z) > area.r + AREA_REACH)) { me.parked = true; me.moving = 0; me.pairWith = null; yield; continue; }
+    if (!life.inCity || !crowdOn(me, life) || (area && Math.hypot(px - area.x, pz - area.z) > area.r + AREA_REACH)) { me.parked = true; me.moving = 0; me.pairWith = null; yield; continue; }
     if (area ? me.parked : me.parked || Math.hypot(me.x - px, me.z - pz) > RECALL) {
       if (!(area ? setDownIn(me) : setDown(me, me.parked ? 18 : SET_NEAR))) { yield* wait(me, 1, key); continue; }
     }
@@ -1263,7 +1269,7 @@ function* phSleep(me, key) {
   try {
     while (me.alive(key)) {
       const [px, , pz] = life.player, d = Math.hypot(H.x - px, H.z - pz), up = abedNow(me, life.hour);
-      const show = life.inCity && me.crowdK < life.crowdCap && d < (inBed ? ABED_HIDE : ABED_SHOW);
+      const show = life.inCity && crowdOn(me, life) && d < (inBed ? ABED_HIDE : ABED_SHOW);
       if (!up && (!inBed || (!me.seen && d > 6))) break;
       if (show && !inBed && up) {
         // (Abed already when you come by: put down in it, as the townsfolk in Bellmourn are when you come into town.)

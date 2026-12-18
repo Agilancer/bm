@@ -94,7 +94,9 @@ export class Hydra extends Beast {
 
   // The player takes hp off directly; this works out what the blow landed on. The body shrugs off half of it.
   takeBlow(sim, amount) {
+    // (Read once: a blow that came without a ray, a spell's, mustn't land where the last swing did.)
     const part = this.owner.get(this.rayPiece);
+    this.rayPiece = -1;
     if (!part) { this.hp = Math.min(this.maxHp, this.hp + amount * 0.5); return; }
     if (part.kind === 'neck') {
       const nk = this.necks[part.k];

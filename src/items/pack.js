@@ -94,7 +94,7 @@ export class Pack {
     return false;
   }
 
-  remove(entry) { this.entries.splice(this.entries.indexOf(entry), 1); }
+  remove(entry) { const i = this.entries.indexOf(entry); if (i >= 0) this.entries.splice(i, 1); }
 
   // Tidies the pack: the beacon stone in the corner, staffs, then skulls, shields, what's worn head to foot, and gems last, the rarest of each first. If it
   // won't all fit that way, biggest first; if not even that, it stays as it was. False then.
@@ -191,8 +191,9 @@ export class Pack {
     this.beaconCd = Math.max(0, Math.min(COOLDOWN, +d?.beaconCd || 0));
     this.owesBeacon = false;
     if (!d) { this.startingKit(); return; }
-    Object.assign(this.slots, d.slots);
-    this.entries = d.entries;
+    // (Only the slots there are, and a list of what's carried that is one: a save gone wrong loads as much as it can.)
+    if (d.slots && typeof d.slots === 'object') for (const k of Object.keys(this.slots)) if (k in d.slots) this.slots[k] = d.slots[k] || null;
+    this.entries = Array.isArray(d.entries) ? d.entries : [];
     // A gem of no kind there is goes; a cut there isn't (a save from another day, or one gone wrong) becomes the nearest there is.
     const gemOk = (g) => g?.type !== 'gem' || (GEMS[g.kind] ? ((g.grade = gemGrade(g.grade)), true) : false);
     this.entries = this.entries.filter((e) => e?.item && gemOk(e.item));

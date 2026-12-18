@@ -4,7 +4,7 @@
 // sets mix: the hat of one, the boots of another. What you wear in each slot picks the set for that part (pickSets); a part
 // with nothing worn, or nothing made for what's worn, is as the sculpt came. Skin, hair and eyes never change.
 import { ROBES } from '../items/items.js';
-import { mipCountFor } from './gpu.js';
+import { deferDestroy, mipCountFor } from './gpu.js';
 
 export const SKIN_PARTS = ['head', 'shoulders', 'chest', 'legs', 'feet'];   // by their number in parts.png, from 1
 const BASE = 'assets/game/player/';
@@ -112,6 +112,6 @@ export class BodySkin {
     const old = this.tex;
     this.tex = tex;
     // (The last one may still be in a frame on its way to the screen.)
-    if (old) setTimeout(() => old.destroy(), 1500);
+    deferDestroy(device, old);
   }
 }

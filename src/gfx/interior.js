@@ -28,7 +28,8 @@ struct G { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) t
     let seed = fract(layer) * 2.0;
     if (layer > 105.5) { p.y += sin(F.camPos.w * 1.1 + seed * 40.0) * 0.09; p += right * sin(F.camPos.w * 0.7 + seed * 23.0) * 0.05; }
     if (layer > 104.5 && layer < 105.5) {
-      let up = normalize(cross(right, toC));
+      let upRaw = cross(right, toC); let upLen = length(upRaw);
+      let up = select(vec3f(0.0, 1.0, 0.0), upRaw / upLen, upLen > 1e-5);
       p += right * uv.x + up * uv.y;
       uv = vec2f(sign(uv.x), sign(uv.y)) * 0.5 + 0.5;
     } else {

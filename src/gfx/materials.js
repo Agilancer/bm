@@ -179,7 +179,7 @@ fn untileC(l: i32, uv: vec2f, dx: vec2f, dy: vec2f, k: f32) -> vec4f {
   let p = in.p;
   let toCam = F.camPos.xyz - p;
   let dist = length(toCam);
-  let v = toCam / dist;
+  let v = toCam / max(dist, 1e-4);
   var gmUv = (p.xz - F.ground.xy) * F.ground.z;
   let gm = textureSampleLevel(groundMap, clampSmp, gmUv, 0.0);
   let inMap = step(0.0, gmUv.x) * step(gmUv.x, 1.0) * step(0.0, gmUv.y) * step(gmUv.y, 1.0);
@@ -798,7 +798,7 @@ fn flatMaterial(id: u32, p: vec3f, t: f32) -> vec4f {
   let p = in.p;
   let toCam = F.camPos.xyz - p;
   let dist = length(toCam);
-  let v = toCam / dist;
+  let v = toCam / max(dist, 1e-4);
   var n0 = normalize(in.n);
   var o: Out;
   o.depth = in.viewZ;
@@ -1018,7 +1018,7 @@ fn flatMaterial(id: u32, p: vec3f, t: f32) -> vec4f {
     }
     if (lay >= 120u && lay < 130u) {
       // Jelly: dark and clear where you look straight through it, lit at the rim, its own glow in it; white for a moment when struck.
-      let L = SLIME_LOOK[lay - 120u];
+      let L = SLIME_LOOK[min(lay - 120u, 8u)];
       let fres = pow(1.0 - clamp(abs(dot(n0, v)), 0.0, 1.0), 2.2);
       let heart = smoothstep(0.35, 0.95, in.uv.x) * (1.0 - fres);
       albedo = L.rgb * mix(0.55, 0.18, heart);
@@ -1462,7 +1462,7 @@ fn evalWounds(p: vec3f, nb: vec3f, piece: u32, time: f32, pxSize: f32) -> Wound 
   let p = in.p;
   let toCam = F.camPos.xyz - p;
   let dist = length(toCam);
-  let v = toCam / dist;
+  let v = toCam / max(dist, 1e-4);
   var n0 = normalize(in.n);
   if (!front) { n0 = -n0; }
   // A sharper mip of the paint on a phone, or fine work like the visor's grille averages away at its resolution.
@@ -1673,8 +1673,8 @@ fn evalWounds(p: vec3f, nb: vec3f, piece: u32, time: f32, pxSize: f32) -> Wound 
     let lq = floor(r2 / 16.0);
     let dq = r2 - lq * 16.0;
     var DYES = array<f32, 16>(0.0, 0.025, 0.05, 0.075, 0.1, 0.125, 0.16, 0.2, 0.26, 0.32, 0.38, 0.8, 0.85, 0.9, 0.94, 0.97);
-    let hd = DYES[u32(dq)];
-    let hl = DYES[u32(lq)];
+    let hd = DYES[min(u32(max(dq, 0.0)), 15u)];
+    let hl = DYES[min(u32(max(lq, 0.0)), 15u)];
     let amt = (aq + 1.0) / 4.0;
     let vs = 0.55 + vq * 0.05;
     let mx = max(albedo.r, max(albedo.g, albedo.b));
@@ -1700,7 +1700,7 @@ fn evalWounds(p: vec3f, nb: vec3f, piece: u32, time: f32, pxSize: f32) -> Wound 
     // of it; not its skin, nor anything pale on it, the whites of the eyes, teeth, a white beard's own white.)
     var HAIR = array<vec3f, 8>(vec3f(0.0), vec3f(0.012, 0.010, 0.009), vec3f(0.035, 0.019, 0.011), vec3f(0.085, 0.036, 0.016),
       vec3f(0.15, 0.045, 0.018), vec3f(0.26, 0.19, 0.095), vec3f(0.17, 0.165, 0.16), vec3f(0.42, 0.41, 0.39));
-    let hairTo = HAIR[u32(hq)] * clamp(sqrt(mx / 0.06), 0.45, 1.7);
+    let hairTo = HAIR[min(u32(max(hq, 0.0)), 7u)] * clamp(sqrt(mx / 0.06), 0.45, 1.7);
     let hairK = head * (1.0 - skin) * select(0.0, 1.0, hq > 0.5) * (1.0 - smoothstep(0.22, 0.38, mx));
     albedo = mix(mix(mix(rd, rl, light), albedo, max(skin, head)), hairTo, hairK);
   } else if (C.info.x >= 10.0) {
@@ -1886,7 +1886,7 @@ fn shadeTrue(p: vec3f, n: vec3f, v: vec3f, albedo: vec3f, rough: f32, metal: f32
     let r = L.posR.w;
     if (d2 > r * r) { continue; }
     let att = pow(max(1.0 - d2 / (r * r), 0.0), 2.0) / max(d2, 0.25);
-    c += brdf(n, v, normalize(d), albedo, f0, rough, metal) * L.colI.rgb * L.colI.w * att;
+    c += brdf(n, v, d * inverseSqrt(max(d2, 1e-8)), albedo, f0, rough, metal) * L.colI.rgb * L.colI.w * att;
   }
   return c;
 }
@@ -1939,7 +1939,7 @@ struct V { @builtin(position) pos: vec4f, @location(0) p: vec3f, @location(1) n:
 @fragment fn fs(in: V, @builtin(front_facing) front: bool) -> Out {
   let toCam = F.camPos.xyz - in.p;
   let dist = length(toCam);
-  let v = toCam / dist;
+  let v = toCam / max(dist, 1e-4);
   var n = normalize(in.n);
   if (!front) { n = -n; }
   let tex = textureSampleBias(albedoTex, repeatSmp, in.uv, select(0.0, -0.8, LEAN));
@@ -2037,7 +2037,7 @@ struct V { @builtin(position) pos: vec4f, @location(0) p: vec3f, @location(1) n:
     if (ember) { c = vec3f(c.b, c.g * 0.42 + c.b * 0.07, c.r * 0.45); }
     let toCam = F.camPos.xyz - in.p;
     let dist = length(toCam);
-    c = applyFog(c, in.p, -toCam / dist, dist);
+    c = applyFog(c, in.p, -toCam / max(dist, 1e-4), dist);
     var out: Out;
     out.color = vec4f(c, 1.0);
     out.depth = in.viewZ;
@@ -2063,7 +2063,7 @@ struct V { @builtin(position) pos: vec4f, @location(0) p: vec3f, @location(1) n:
   }
   let toCam = F.camPos.xyz - in.p;
   let dist = length(toCam);
-  let v = toCam / dist;
+  let v = toCam / max(dist, 1e-4);
   var n0 = normalize(in.n);
   if (!front) { n0 = -n0; }
   var albedo = textureSample(albedoTex, repeatSmp, in.uv).rgb;
@@ -2138,7 +2138,7 @@ fn vn2(p: vec2f) -> f32 {
 @fragment fn fs(in: V, @builtin(front_facing) front: bool) -> Out {
   let toCam = F.camPos.xyz - in.p;
   let dist = max(length(toCam), 0.01);
-  let v = toCam / dist;
+  let v = toCam / max(dist, 1e-4);
   var n0 = normalize(in.n);
   if (!front) { n0 = -n0; }
   var albedo = textureSample(albedoTex, repeatSmp, in.uv).rgb;
@@ -2282,7 +2282,7 @@ fn makeBlade(root: vec3f, packed_: u32, t: f32, side: f32, width0: f32) -> V {
   let shadow = shadowQuick(p, o.viewZ);
   let toCam = F.camPos.xyz - p;
   let dist = length(toCam);
-  let v = toCam / dist;
+  let v = toCam / max(dist, 1e-4);
   let nl = max(dot(n, F.sunDir.xyz), 0.0);
   let backlit = pow(max(dot(-v, F.sunDir.xyz), 0.0), 4.0) * t * select(1.7, 0.95, LEAN);
   var c = alb * (F.sunColor.rgb * (nl * 0.28 + backlit * 0.3 + 0.05) * shadow + mix(F.groundAmb.rgb, F.skyAmb.rgb, 0.65 + 0.3 * t) * (0.65 + 0.5 * t));

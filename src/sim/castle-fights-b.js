@@ -179,8 +179,9 @@ export const FIGHTS_B = {
       if ((f.runT = (f.runT ?? 12) + dt) > 34 && m.state === 0 && !m.script && !f.turn) {
         f.runT = 0; f.swingT = -5;
         const [x, z] = shadowAt(W, 0);
-        f.run = { stage: 'call', t: 0, mk: show(P, x, z, SHADOW.r, ARCANE, 'shadow') }; f.hold = true; m.noTurn = true;
+        // (The ground cleared first: clearing it after would take the shadow too.)
         W.clearGround();
+        f.run = { stage: 'call', t: 0, mk: show(P, x, z, SHADOW.r, ARCANE, 'shadow') }; f.hold = true; m.noTurn = true;
         m.script = stand;
         W.warn(WARN.reg_run, 4);
         sim.casting.burst(FX.SHOCK, ARCANE, m.x, m.y + 2, m.z, 1.4, 10, 0.7, { light: 10, lightR: 12 });
@@ -336,8 +337,10 @@ export const FIGHTS_B = {
         return;
       }
       if ((f.shriekT = (f.shriekT ?? 12) + dt) > 30 && m.state === 0 && !m.script && !f.turn && m.perform({ clip: 'roar', secs: 4 })) {
-        f.shriekT = 0; f.shriek = { t: 0, mk: show(P, cx, cz, GREAT_CAGE[2], STORM, 'cage') }; f.hold = true; m.noTurn = true;
+        f.shriekT = 0;
+        // (The ground cleared first: clearing it after would take the cage too.)
         W.clearGround();
+        f.shriek = { t: 0, mk: show(P, cx, cz, GREAT_CAGE[2], STORM, 'cage') }; f.hold = true; m.noTurn = true;
         W.warn(WARN.mat_shriek, 4);
       }
     },

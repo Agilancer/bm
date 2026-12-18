@@ -775,7 +775,7 @@ export class Title {
     const auto = save ? null : saves.auto();
     const list = [...Array(SLOT_COUNT).keys()].map((k) => k + 1).filter((i) => slot[i]).sort((x, y) => slot[y].at - slot[x].at);
     const card = (key, d) => {
-      const c = d.card || {}, thumb = typeof c.thumb === 'string' && c.thumb.startsWith('data:image/') ? c.thumb : '';
+      const c = d.card || {}, thumb = typeof c.thumb === 'string' && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(c.thumb) ? c.thumb : '';
       const sum = Array.isArray(d.summary) ? d.summary : [], big = key === 'auto';
       const playedW = c.played != null ? `${playedWords(c.played)} played` : sum.find((t) => /played/.test(t)) || '';
       const badge = big ? '<span class="m-tag ready m-badge">Autosave</span>' : `<span class="m-tag m-badge">Slot <i class="m-n">${key}</i></span>`;

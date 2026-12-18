@@ -13,7 +13,7 @@
 //
 // Nothing is done to a hero who wears nothing: their body is the one the renderer built for them, untouched.
 import { accessor, imageBytes, parseGLB } from '../core/glb.js';
-import { mipCountFor } from './gpu.js';
+import { deferDestroy, mipCountFor } from './gpu.js';
 import { IVORY, PROP_PALS, bareHead, bodyClass, lookOf, outfitRamps, paleLift, paled, rampFor, shapeShows } from '../items/partygear.js';
 import { fillFrom, goldOf, growInto, hsvOf, fromHsv, linesOf, lumOf, lumRange, matchLum, paintProp, polishGold, propMetal, rampMap, trimOf, wideOf } from './recolour.js';
 
@@ -213,12 +213,11 @@ export class HeroLooks {
   put(ci, c, st) {
     const was = this.r.chars[ci];
     this.r.chars[ci] = c;
-    if (was && was !== st.orig) setTimeout(() => this.free(was), 1500);   // (it may still be in a frame on its way)
+    if (was && was !== st.orig) this.free(was);   // (once the frames on their way are drawn: deferDestroy)
   }
 
   free(c) {
-    for (const t of c.maps || []) t.destroy?.();
-    for (const b of [c.srcBuf, c.outBuf, c.palette, c.params, c.IB, c.sideVB, c.lodIB !== c.IB ? c.lodIB : null, c.ubo]) b?.destroy?.();
+    deferDestroy(this.r.device, c.maps || [], c.srcBuf, c.outBuf, c.palette, c.params, c.IB, c.sideVB, c.lodIB, c.ubo);
   }
 
   // ---- the body -------------------------------------------------------------------------------------------------------
@@ -304,7 +303,8 @@ export class HeroLooks {
       ctx.fillRect(0, 0, W, H);
       const g = Math.round(size * gut), n = size - 2 * g;
       for (let k = 0; k < files.length; k++) {
-        const bmp = await createImageBitmap(imageBytes(files[k].glb, img), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+        // (Decoded at the size it's drawn at, not its own, 2048 or 4096 a side, and then shrunk.)
+        const bmp = await createImageBitmap(imageBytes(files[k].glb, img), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', resizeWidth: Math.max(1, n), resizeHeight: Math.max(1, n), resizeQuality: 'high' });
         const x0 = (k % cols) * size, y0 = Math.floor(k / cols) * size;
         ctx.drawImage(bmp, x0 + g, y0 + g, n, n);
         bmp.close();
@@ -317,7 +317,11 @@ export class HeroLooks {
       }
       return { cv, ctx, W, H, colour };
     };
-    const [alb, nrm, mr] = await Promise.all([paint(0, S, true), paint(1, S / 2, false), paint(2, S / 2, false)]);
+    // (On a phone one after another: three pictures of a whole party's bodies drawn and read back at once was three canvases
+    // and every source picture decoded at full size, together.)
+    const [alb, nrm, mr] = r.tier.lean
+      ? [await paint(0, S, true), await paint(1, S / 2, false), await paint(2, S / 2, false)]
+      : await Promise.all([paint(0, S, true), paint(1, S / 2, false), paint(2, S / 2, false)]);
     // The colours, group by group, over the group's own texels.
     const groupNo = Object.fromEntries(GROUPS.map((g, i) => [g, i + 1]));
     const want = GROUPS.filter((g) => rec.colours[g]);
@@ -546,8 +550,9 @@ export class HeroLooks {
       p = (async () => {
         const glb = await this.kitGlb(id);
         if (!pal || pal === 'own') return this.r.buildProp(glb);
-        const made = await this.r.buildProp(glb);
-        const t = await this.canvasTexture(await this.propPicture(glb, pal, true), 'rgba8unorm-srgb');
+        // (Its own picture never made: the painted one's all it wears. It was made, uploaded and left on the GPU, unseen.)
+        const made = await this.r.buildProp(glb, { skipTexture: true });
+        const t = made.tex = await this.canvasTexture(await this.propPicture(glb, pal, true), 'rgba8unorm-srgb');
         made.bg = this.r.device.createBindGroup({ layout: this.r.bglProp, entries: [{ binding: 0, resource: t.createView() }, { binding: 1, resource: { buffer: made.ubo } }] });
         // (Its glint's y: 1, its metal is in its picture's alpha, its own steel's before it was painted.)
         this.r.device.queue.writeBuffer(made.ubo, 0, new Float32Array([0, 1, 0, 0]));

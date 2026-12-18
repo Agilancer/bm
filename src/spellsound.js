@@ -91,6 +91,8 @@ export class SpellSound {
     o.connect(og); og.connect(env);
     o.start(t);
     o.stop(t + dur + 0.03);
+    // (All let go once it's done: the panner too, never the master it ends in.)
+    o.onended = () => { try { for (const x of [src, f, o, og, env]) x.disconnect(); if (end !== this.audio.master) end.disconnect(); } catch { /* gone */ } };
   }
 
   // (Each time a little higher or lower, six in a hundred either way, so a spell cast over and over isn't one sound repeated.)
@@ -166,6 +168,7 @@ export class SpellSound {
     g.gain.setTargetAtTime(0.3, t, 0.07);
     src.connect(f); f.connect(g); o.connect(og); og.connect(g); g.connect(this.audio.master);
     src.start(t, Math.random() * 0.5); o.start(t);
+    o.onended = () => { try { for (const x of [src, f, o, og, g]) x.disconnect(); } catch { /* gone */ } };
     this.hum = { src, o, g };
   }
 }

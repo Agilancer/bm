@@ -115,8 +115,8 @@ export const RD_MAX = 48;
 // past its edge (below 0 is on it) and what it's laid with. null where there's no way within reach.
 export function wayAt(rs, x, z) {
   const i = Math.floor((x + RD_HALF) / RD_CELL), j = Math.floor((z + RD_HALF) / RD_CELL);
-  if (i < 0 || j < 0 || i >= RD_N || j >= RD_N) return null;
-  const k = (j * RD_N + i) * 2, first = rs.idx[k], n = Math.min(rs.idx[k + 1], RD_MAX), S = rs.seg;
+  if (i < 0 || j < 0 || i >= RD_NX || j >= RD_N) return null;
+  const k = (j * RD_NX + i) * 2, first = rs.idx[k], n = Math.min(rs.idx[k + 1], RD_MAX), S = rs.seg;
   let best = null, be = Infinity;
   for (let m = 0; m < n; m++) {
     const o = rs.idx[first + m] * 8, ax = S[o], az = S[o + 1], dx = S[o + 2] - ax, dz = S[o + 3] - az, L = S[o + 7];

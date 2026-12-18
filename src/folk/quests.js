@@ -492,6 +492,8 @@ export class QuestBook {
     this.flags = new Set(d?.flags || []);
     this.follow = d?.follow ?? null;
     this.dropped = { ...(d?.dropped || {}) };
+    // (Outposts cleared in the game before this one aren't this one's.)
+    this.clearedAt = {};
     // (A save from before the tracker: the quest followed and the newest under way, as far as there's room.)
     const live = this.active();
     this.watch = Array.isArray(d?.watch) ? d.watch.filter((k) => live.includes(k)) : [...new Set([this.followed(), ...live.slice().reverse()])].filter((k) => live.includes(k)).slice(0, 3);

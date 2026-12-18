@@ -3,7 +3,7 @@
 // one of the sixteen, turned, stretched and sunk into the ground. And with them, drawn the same way, what else lies about: fallen
 // logs and stumps, reeds, ferns and tufts of grass that sway, and puddles. They're painted with the ground's own stone (the Tripo layers,
 // tools/world/build_ground.py), the country's kind of stone, with moss on top in the woods and snow on top where it lies.
-import { makeBuffer } from './gpu.js';
+import { deferDestroy, makeBuffer } from './gpu.js';
 import { COMMON } from './shaders.js';
 import { ROCK_FLOATS, STONE_REACH, BOULDER_REACH, ROCK_VARIANTS, ALL_VARIANTS, LOG, STUMP, REED, FERN, TUFT, PUDDLE } from '../core/rocks.js';
 import { MAX_TUMBLERS, TUMBLER_FLOATS, TUMBLERS_START } from '../core/layout.js';
@@ -337,7 +337,7 @@ struct V {
   let p = in.p;
   let toCam = F.camPos.xyz - p;
   let dist = length(toCam);
-  let v = toCam / dist;
+  let v = toCam / max(dist, 1e-4);
   let n0 = normalize(in.n);
   let layer = i32(in.look.x);
   // Painted from all three sides, each where the face looks most that way. (On a phone, only the side it looks most.)
@@ -539,11 +539,11 @@ struct V {
   let p = in.p;
   let toCam = F.camPos.xyz - p;
   let dist = length(toCam);
-  let v = toCam / dist;
+  let v = toCam / max(dist, 1e-4);
   var n0 = normalize(in.n);
   // (A crow's wing is one sheet: its underside is as black as its top.)
   if (in.look.x > 8.5 && dot(n0, v) < 0.0) { n0 = -n0; }
-  let kind = u32(in.look.x);
+  let kind = min(u32(max(in.look.x, 0.0)), 10u);
   let lk = LOOK[kind];
   let layer = i32(lk.x);
   let ln = normalize(in.ln);
@@ -570,7 +570,7 @@ struct V {
   var rough0 = mix(0.92, det.b, 0.5);
   if (kind >= 9u) {
     // Black feather with a blue-green oil sheen, and the eyes alight.
-    let q = lp / in.look.w + vec3f(0.0, 0.16, 0.0);
+    let q = lp / max(in.look.w, 1e-3) + vec3f(0.0, 0.16, 0.0);
     let sheen = pow(1.0 - abs(dot(n0, v)), 3.0);
     albedo = vec3f(0.014, 0.014, 0.017) + vec3f(0.006, 0.016, 0.02) * sheen;
     let mother = kind == 10u;
@@ -732,10 +732,13 @@ export class Rocks {
     const { device } = this.r;
     for (const L of this.lists) {
       if (L.cap >= total) continue;
-      if (L.buf) L.buf.destroy();
+      deferDestroy(device, L.buf);
       L.cap = Math.ceil(total * 1.25) + 64;
       L.buf = device.createBuffer({ size: L.cap * FLOATS * 4, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
       L.cpu = new Float32Array(L.cap * FLOATS);
+      // (Nothing in the new one yet: nothing's drawn from it till update fills it.)
+      L.count = 0;
+      if (L.runs) for (const r of L.runs) { r[0] = 0; r[1] = 0; }
     }
     this.dirty = true;
     this.r.shadowEpoch = (this.r.shadowEpoch || 0) + 1;
@@ -759,7 +762,7 @@ export class Rocks {
       const total = list.reduce((m, c) => m + c.n, 0);
       if (L.cap < total) {
         const old = L.buf;
-        if (old) setTimeout(() => old.destroy(), 500);
+        deferDestroy(device, old);
         L.cap = Math.ceil(total * 1.25) + 64;
         L.buf = device.createBuffer({ size: L.cap * FLOATS * 4, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
         L.cpu = new Float32Array(L.cap * FLOATS);

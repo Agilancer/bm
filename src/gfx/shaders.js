@@ -170,7 +170,9 @@ fn brdf(n: vec3f, v: vec3f, l: vec3f, albedo: vec3f, f0: vec3f, rough: f32, meta
   // On a phone, earth and plaster are lit as what they nearly are: a highlight that rough is hardly there. It fades out
   // rather than stopping at a line, or a surface whose paint hovers around that line goes to pepper.
   if (LEAN && rough > 0.92 && metal < 0.02) { return albedo / PI * nl; }
-  let h = normalize(v + l);
+  // (Never normalize nothing: a light straight behind you, v and l opposite, is a NaN that the bloom spreads over the screen.)
+  let hSum = v + l; let hLen = length(hSum);
+  let h = select(n, hSum / hLen, hLen > 1e-4);
   let nv = max(dot(n, v), 0.02);
   let nh = max(dot(n, h), 0.0);
   let vh = max(dot(v, h), 0.0);
@@ -327,7 +329,7 @@ fn shadePBR(p: vec3f, n: vec3f, v: vec3f, albedo: vec3f, rough: f32, metal: f32,
     let r = L.posR.w;
     if (d2 > r * r) { continue; }
     let att = pow(max(1.0 - d2 / (r * r), 0.0), 2.0) / max(d2, 0.25);
-    c += brdf(n, v, normalize(d), albedo, f0, rough, metal) * L.colI.rgb * L.colI.w * att * lampFoot;
+    c += brdf(n, v, d * inverseSqrt(max(d2, 1e-8)), albedo, f0, rough, metal) * L.colI.rgb * L.colI.w * att * lampFoot;
   }
   return c;
 }
@@ -372,7 +374,8 @@ fn bumpNormal(n: vec3f, p: vec3f, h: f32) -> vec3f {
   let r1 = cross(dpy, n); let r2 = cross(n, dpx);
   let det = dot(dpx, r1);
   let g = sign(det) * (dpdx(h) * r1 + dpdy(h) * r2);
-  return normalize(abs(det) * n - g);
+  let bn = abs(det) * n - g; let bl = length(bn);
+  return select(n, bn / bl, bl > 1e-6);
 }
 
 // Tangent frame from screen derivatives, for normal maps on meshes with no tangents. Maps are read the glTF way: red
@@ -461,7 +464,8 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     let q3 = palette[j3 * 2u]; let s3 = select(w.w, -w.w, dot(q3, q0) < 0.0);
     r += q3 * s3; d += palette[j3 * 2u + 1u] * s3;
   }
-  let il = 1.0 / length(r);
+  let rl = length(r);
+  let il = select(1.0, 1.0 / rl, rl > 1e-5);
   r *= il; d *= il;
   let t = 2.0 * (r.w * d.xyz - d.w * r.xyz + cross(r.xyz, d.xyz));
   let fold = P.head.w > 0.5 && (v.piece & 0x100000u) != 0u;

@@ -26,7 +26,7 @@ const OUT_OF_THE_WAY = 1e9;  // (a box only those with their feet above this run
 // The walking fields kept before an idle one is reused (World.freeField), and how long unasked-for makes one idle (seconds).
 const FIELDS_KEPT = 24, FIELD_IDLE = 2;
 const byIndex = (a, b) => a.n - b.n;
-const TRUNK_CELL = 16, TOWN = 50;     // (The forest stands clear of the town, so nobody in it looks for a trunk.)
+const TRUNK_CELL = 16, TOWN = 50, TRUNKS_KEPT = 16384;     // (The forest stands clear of the town, so nobody in it looks for a trunk.)
 const trunkKey = (i, j) => (i + 1000) * 2000 + j + 1000;   // (11 km is 700 trunk cells: well inside)
 // Down in the catacombs, under the land: the pines standing up on it aren't down there. (Over them, floorAt gives their floor.)
 const underLand = (x, z) => { if (inDungeon(x, z) || inHall(x, z)) return true; const f = floorAt(x, z); return f !== null && f < -2; };
@@ -250,6 +250,10 @@ export class World {
         if (r > 0) list.push(b[k], b[k + 2], r, b[k + 1] + b[k + 3] * b[k + 6] * 0.75);
       }
       if (list.length) { let m = 0; for (let k = 2; k < list.length; k += 4) m = Math.max(m, list[k]); list.maxR = m; } else list = null;
+      // (Kept for the cells something's been in, but not every cell anything's ever been in: a long game's walk over the
+      // whole land was a list for each, in this thread and auto-play's. The longest-kept quarter goes past TRUNKS_KEPT, and
+      // is worked out again if anything comes back to it.)
+      if (this.trunks.size >= TRUNKS_KEPT) { let n = TRUNKS_KEPT >> 2; for (const k of this.trunks.keys()) { this.trunks.delete(k); if (--n <= 0) break; } }
       this.trunks.set(key, list);
     }
     return list;

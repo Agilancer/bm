@@ -287,7 +287,7 @@ function write(cx, cy, cz) {
   }
   for (let i = life.folk.length; i < FOLK_MAX; i++) slot[SLOT_HEAD + i * FOLK_STRIDE + F.ACTIVE] = 0;
   if (shared) publish(map, si);
-  else self.postMessage({ type: 'slot', slot: slot.slice(), bodies: bodies.slice() });
+  else { const s = slot.slice(), b = bodies.slice(); self.postMessage({ type: 'slot', slot: s, bodies: b }, [s.buffer, b.buffer]); }
 }
 
 self.addEventListener('message', (e) => {

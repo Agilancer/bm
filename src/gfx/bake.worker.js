@@ -3,8 +3,12 @@ import { bake } from './palette-bake.js';
 
 const opts = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
 
-self.onmessage = async (e) => {
-  const { id, blob, scale, pal } = e.data;
+// (One at a time: messages that came while one was decoding each began their own decode at its first wait, and four maps of
+// 4096 a side, decoded, were held at once. Now each waits for the last.)
+let line = Promise.resolve();
+self.onmessage = (e) => { line = line.then(() => bakeOne(e.data)); };
+
+async function bakeOne({ id, blob, scale, pal }) {
   try {
     let bmp = await createImageBitmap(blob, opts);
     if (scale !== 1) {
@@ -24,4 +28,4 @@ self.onmessage = async (e) => {
   } catch (err) {
     self.postMessage({ id, error: String(err) });
   }
-};
+}

@@ -335,7 +335,8 @@ export function installStaffShots(Casting, { chestOf, radiusOf, hash, smooth, cl
       const c = chestOf(k), d = Math.hypot(k.x - z.x, c - z.y, k.z - z.z);
       if (d > def.reach) continue;
       this.hurt(sim, k, def.dmg, e, k.x, c, k.z, z.x, z.z, 6);
-      this.burst(FX.BOLT, e, z.x, z.y, z.z, 0.7, 0.7, 0.18, { ax: (k.x - z.x) / d, ay: (c - z.y) / d, az: (k.z - z.z) / d, len: d, extra: 1 });
+      // (Not a bolt to the one it's fixed on: it's there already, and one of no length points nowhere, NaN.)
+      if (k !== z.anchor && d > 1e-4) this.burst(FX.BOLT, e, z.x, z.y, z.z, 0.7, 0.7, 0.18, { ax: (k.x - z.x) / d, ay: (c - z.y) / d, az: (k.z - z.z) / d, len: d, extra: 1 });
     }
   };
 

@@ -14,10 +14,13 @@ const SCOPE = new URL(self.registration.scope);
 let list = null; // { path: version } for this start, from files.json
 
 self.addEventListener('install', () => self.skipWaiting());
+// (The page is taken first, at once: it waits on that to reload into shared memory, and a slow files.json, four seconds on
+// a phone's poor signal, used to keep it waiting past its patience, to reload unisolated with a white flash for nothing.
+// The list is read after, and every navigation reads it again anyway.)
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  await self.clients.claim();
   if (KEEP) await check();
   else { await caches.delete(FILES); await caches.delete(META); }
-  await self.clients.claim();
 })()));
 
 /** The response with the headers that unlock shared memory (and any others asked for). */

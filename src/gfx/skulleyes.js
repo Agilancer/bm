@@ -1,6 +1,7 @@
 // The eyes in the skull in the left hand: glowing particles down in its sockets, alive, looking at you. An ember eye and a spirit eye, each with
 // particles of its own. They stare, glance about, blink, follow the turn of your head, and feel things: what happens to you shows in them.
 // All of it is on the render thread and owes the sim nothing. bm.renderer.skullEyes.feel('angry') to try a mood.
+import { deferDestroy } from './gpu.js';
 import { H } from '../core/layout.js';
 import { COMMON } from './shaders.js';
 
@@ -73,6 +74,9 @@ export class SkullEyes {
     this.auraN = 0;
     this.motes = Array.from({ length: 36 }, () => ({ age: 1, life: 0 }));
   }
+
+  // Its buffers given back, once what's been sent is drawn (the renderer made another: dropMSAA).
+  destroy(device) { deferDestroy(device, this.buf, this.auraBuf); this.buf = this.auraBuf = null; }
 
   // What the skull is: its eyes, from epic up, and the gems to set glinting.
   setSkin(skin, spots) {

@@ -4,6 +4,7 @@
 // shadows, as Phobos's near houses are (src/gfx/phobos-near.js). Nothing here stops a body: the steps are walked on their
 // slope (src/core/roadbed.js), whose ground is drawn sunk under them (stairDip).
 import { Kit } from '../core/sites.js';
+import { deferDestroy } from './gpu.js';
 import { STAIR_CELL, buildStairCell, stairCellCentre, stairCells } from '../core/stairs.js';
 
 export class StairsNear {
@@ -46,7 +47,7 @@ export class StairsNear {
   drop(key, c) {
     this.cells.delete(key);
     // (Gone once this frame's work that drew it is done.)
-    setTimeout(() => { c.VB.destroy(); c.IB.destroy(); }, 500);
+    deferDestroy(this.r.device, c.VB, c.IB);
   }
 
   clear() { for (const [key, c] of [...this.cells]) this.drop(key, c); this.count = 0; this.r.shadowEpoch = (this.r.shadowEpoch || 0) + 1; }

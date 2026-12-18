@@ -234,11 +234,14 @@ export async function loadTextureArray(device, mipgen, names, decode, format, ru
       if (bmp.width !== w || bmp.height !== h) throw new Error(`Texture layer size mismatch: ${names[layer]}`);
       if (packing) plain = device.createTexture({ size: [w, h, 1], format, mipLevelCount: mips, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
       device.queue.copyExternalImageToTexture({ source: bmp }, { texture: plain || tex, origin: [0, 0, plain ? 0 : layer], premultipliedAlpha: false }, [w, h]);
-    } finally { bmp.close(); }
+    } catch (e) { plain?.destroy(); throw e; } finally { bmp.close(); }
     const enc = device.createCommandEncoder();
-    mipgen.generate(plain || tex, format, 1, mips, enc, plain ? 0 : layer);
-    const { spent } = plain ? packer.encode(enc, plain, tex, 0, layer, 1) : { spent: [] };
-    device.queue.submit([enc.finish()]);
+    let spent;
+    try {
+      mipgen.generate(plain || tex, format, 1, mips, enc, plain ? 0 : layer);
+      ({ spent } = plain ? packer.encode(enc, plain, tex, 0, layer, 1) : { spent: [] });
+      device.queue.submit([enc.finish()]);
+    } catch (e) { plain?.destroy(); throw e; }
     // Bound GPU staging memory as well as decoded bitmaps.
     await device.queue.onSubmittedWorkDone();
     // (The plain layer and the packing's buffers let go once the GPU's through with them.)
@@ -326,3 +329,16 @@ export function makeBuffer(device, data, usage) {
   return buf;
 }
 
+
+/** GPU buffers and textures given back once the GPU has done with every frame sent so far (a frame being drawn has sent
+ * its work before any callback can run, so that's this one too). Nulls and repeats are passed over. It replaces the guessed
+ * waits, half a second and more, that held two of everything on a phone for as long; and destroying at once, from a
+ * callback that might run between a frame's recording and its sending, which the GPU refuses. */
+export function deferDestroy(device, ...things) {
+  const list = [...new Set(things.flat().filter((t) => t && typeof t.destroy === 'function'))];
+  if (!list.length) return;
+  const go = () => { for (const t of list) { try { t.destroy(); } catch { /* already gone */ } } };
+  const q = device?.queue;
+  if (q?.onSubmittedWorkDone) q.onSubmittedWorkDone().then(go, go);
+  else setTimeout(go, 500);
+}

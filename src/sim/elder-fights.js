@@ -1199,7 +1199,7 @@ function swallow(W, f, m) {
   if (f.devour) { for (const mk of f.devour.wells) mk.life = 0; f.devour = null; }
   m.perform({ clip: 'enrage', secs: 2.4, at: 1.8, fn: () => {
     sim.casting.burst(FX.SHOCK, VOID, cx, m.y + 2, cz, 6, 46, 1, { light: 30, lightR: 60 });
-    const s = f.swallow = { t: 0, at: 0, handT: 0, moving: true, back: false, failed: false, dark: P.mark({ x: cx, z: cz, r: MAW.r + 2, fuse: 3.5, life: 9999, dps: K(m, 0.7), elem: VOID, tag: 'dark', elem: DRAIN, dim: 0.16, spare: (b) => !!b.leaping }), hands: MAW_ISLES.map((q) => ({ s: q, echo: null, core: null, cosmos: null, cosmosYaw: 0 })) };
+    const s = f.swallow = { t: 0, at: 0, handT: 0, moving: true, back: false, failed: false, dark: P.mark({ x: cx, z: cz, r: MAW.r + 2, fuse: 3.5, life: 9999, dps: K(m, 0.7), tag: 'dark', elem: DRAIN, dim: 0.16, spare: (b) => !!b.leaping }), hands: MAW_ISLES.map((q) => ({ s: q, echo: null, core: null, cosmos: null, cosmosYaw: 0 })) };
     fling(W, f, m, 0, 0.3);
     // (It hangs out over the Maw meanwhile, out of reach.)
     m.shrug = 0.05;
