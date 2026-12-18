@@ -52,7 +52,9 @@ const HUMAN_SPHERES = [['Hips', 0.13], ['Spine2', 0.14], ['Head', 0.09], ['LeftU
 // ---- models ------------------------------------------------------------------------------------------------------
 
 const rigs = new Map();   // id -> Promise of a rig, the clips made ready for the game; kept, newest last
-const RIGS_KEPT = 14;
+let RIGS_KEPT = 14;
+// (A phone's fewer: the boot message's, from its tier, src/gfx/gpu.js tripoRigs; lighter still after the browser's closed the game.)
+export function keepRigs(n) { if (n > 0) RIGS_KEPT = n | 0; }
 
 export function prepareRig(id, meta, buffer) {
   const glb = parseGLB(buffer);

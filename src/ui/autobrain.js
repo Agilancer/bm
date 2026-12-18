@@ -603,7 +603,9 @@ export function coverage(foeNames = null) {
 // ---------------------------------------------------------------- the nav thread
 
 class Nav {
-  constructor(base, opening) {
+  // (Kept once made, Auto on or off: ending it when Auto's off was tried, and taken back. README.md, "Tried and taken back".)
+  // lean: a phone's, whose map of the east keeps fewer of its landings (src/sim/east-nav.js cacheMax).
+  constructor(base, opening, lean = false) {
     this.ready = false; this.calls = new Map(); this.id = 0; this.spawns = [];
     this.w = new Worker(new URL('../sim/nav.worker.js', import.meta.url), { type: 'module' });
     this.w.onmessage = (e) => {
@@ -613,7 +615,7 @@ class Nav {
       if (c) { this.calls.delete(m.id); c(m.result); }
     };
     this.w.onerror = (e) => console.warn('auto-play nav', e.message);
-    this.w.postMessage({ type: 'boot', base, opening });
+    this.w.postMessage({ type: 'boot', base, opening, lean });
   }
 
   ask(type, o) {
@@ -952,7 +954,7 @@ export class Brain {
   // o: { game, shared, input, pack, inventory, townUI, lands, spellbar, renderer, town, heroCount, base, opening, say(text), menu(), done() }
   constructor(o) {
     this.o = o;
-    this.nav = new Nav(o.base, o.opening);
+    this.nav = new Nav(o.base, o.opening, !!o.renderer?.tier?.lean);
     const gaps = coverage(o.foeNames);
     if (gaps.length) console.warn(`auto-play doesn't know all of the game yet (teach it in src/ui/autobrain.js; node tools/autoplay/check.mjs):\n  ${gaps.join('\n  ')}`);
     this.auto = { mx: 0, mz: 0, run: false, jumpHeld: false, cast: false, block: false };

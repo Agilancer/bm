@@ -14,12 +14,20 @@ import { CASTLE_CELLS, CELL, cellOf, phobosHouses, towerCells, wallCells } from 
 import { cityTowers } from '../core/phobos-towers.js';
 import { outCells } from '../core/outskirts-build.js';
 import { CITY, CRAG } from '../core/east.js';
+import { noteEvent } from '../core/lastrun.js';
 
 const NEAR = 150, FAR = 230, KEEP = 30;   // metres to build a cell at, and to let it go at; how many are kept at most
 // (A phone's: nearer, and fewer kept. A cell from near is 150,000 to 380,000 corners, 5 to 14 MB on the GPU, and thirty of
 // them were 130 MB more than the land a phone already holds.)
 // (Kept: more than are ever wanted at once, which is twelve at its distances, or they'd be built and let go in turn for good.)
-const LEAN = { near: 105, far: 165, keep: 14 };
+// (Nearer again, and six kept, December 2026: an iPhone's browser closed the game as it came out of a seal outside the city,
+// fourteen cells and the city's townsfolk and its lairs' monsters all coming in at once. Only those beyond `near` are ever let
+// go for the count, so what's in reach is never built and let go in turn. Lighter still once a phone's closed it: the
+// tier's phobosKeep, src/gfx/gpu.js lighten.)
+const LEAN = { near: 75, far: 115, keep: 6 };
+// (The builder's thread, with its copy of the city, ended once it's had nothing to do this long; started again when a cell's
+// wanted. On a phone only: a PC has the memory, and the thread's first cell waits on it reading the city in.)
+const IDLE_MS = 3000;
 
 /** Every cell of the city with something in it to build from near. */
 export function phobosCells() { return [...new Set([...phobosHouses().map((h) => h.cell), ...CASTLE_CELLS, ...towerCells(), ...wallCells(), ...cityTowers().map((t) => t.cell), ...outCells()])]; }
@@ -34,11 +42,18 @@ export class PhobosNear {
     this.count = 0;
     this.doors = new Map();       // door id -> { cell, VB, runs, hidden }
     const lean = !!renderer.tier.lean;
-    this.near = lean ? LEAN.near : NEAR; this.far = lean ? LEAN.far : FAR; this.keep = lean ? LEAN.keep : KEEP;
+    this.near = lean ? LEAN.near : NEAR; this.far = lean ? LEAN.far : FAR; this.keep = lean ? (renderer.tier.phobosKeep || LEAN.keep) : KEEP;
     // Cells are built on a thread of their own (src/core/sites.worker.js), one asked for at a time, and put up when they
     // come back: built here each was a tenth to a fifth of a second's stop on a PC, and you come into the city to twenty
     // of them wanting building. apart: false once that thread's failed, and they're built here as they used to be.
     this.builder = null; this.asked = null; this.ready = []; this.apart = typeof Worker !== 'undefined';
+    this.idleAt = 0;
+  }
+
+  // (The builder's thread let go, and its copy of the city with it: started again by the next ask.)
+  endBuilder() {
+    try { this.builder?.terminate(); } catch { /* gone */ }
+    this.builder = null; this.asked = null; this.idleAt = 0;
   }
 
   /** The cell asked of the builder's thread (started the first time, ended when the city's left: clear). */
@@ -51,7 +66,8 @@ export class PhobosNear {
         this.builder.onerror = (e) => fail(e.message || 'its thread failed');
       } catch (err) { this.apart = false; return; }
     }
-    this.asked = key; this.askedAt = performance.now();
+    this.asked = key; this.askedAt = performance.now(); this.idleAt = 0;
+    noteEvent('phobos cells');
     this.builder.postMessage({ cell: key, opening: !!this.r.openingEnabled, lean: !!this.r.tier.lean });
   }
 
@@ -109,8 +125,7 @@ export class PhobosNear {
       // (Half a minute: its first cell waits on the thread reading the city in, which is seconds on a phone. And the second
       // time it happens the cells are built here from then on, as they used to be: slow, but there.)
       if (this.asked && performance.now() - this.askedAt > 30000) {
-        try { this.builder?.terminate(); } catch { /* gone */ }
-        this.builder = null; this.asked = null;
+        this.endBuilder();
         if ((this.quiet = (this.quiet || 0) + 1) >= 2) this.apart = false;
       }
       const got = this.ready.shift();
@@ -122,6 +137,17 @@ export class PhobosNear {
       }
     }
     if (want && this.apart === false) built = buildPhobosCell(want[0], !!r.tier.lean);
+    // (Let go: whatever's gone far; and, over the number kept, the furthest first, and never one near enough to be wanted
+    // again at once. Before a new cell's put up, not after, so the two are never on the GPU together.)
+    const dist = (c) => Math.hypot(c.x - cam.x, c.z - cam.z) - CELL * 0.7;
+    for (const [key, c] of [...this.cells]) if (dist(c) >= FAR && !(want && key === want[0])) { this.drop(key, c); changed = true; }
+    const room = want && built && !this.cells.has(want[0]) ? 1 : 0;
+    while (this.cells.size + room > KEEP) {
+      let far = null, fd = NEAR;
+      for (const [key, c] of this.cells) { const d = dist(c); if (d > fd && !(want && key === want[0])) { fd = d; far = [key, c]; } }
+      if (!far) break;
+      this.drop(far[0], far[1]); changed = true;
+    }
     if (want && built) {
       const set = r.packParts(built.parts, built.groups);
       for (const [k, runs] of set.slices) {
@@ -136,16 +162,12 @@ export class PhobosNear {
       r.foldLand('ph:' + want[0], true);
       changed = true;
     }
-    // (Let go: whatever's gone far; and, over the number kept, the furthest first, and never one near enough to be wanted
-    // again at once.)
-    const dist = (c) => Math.hypot(c.x - cam.x, c.z - cam.z) - CELL * 0.7;
-    for (const [key, c] of [...this.cells]) if (dist(c) >= FAR && !(want && key === want[0])) { this.drop(key, c); changed = true; }
-    while (this.cells.size > KEEP) {
-      let far = null, fd = NEAR;
-      for (const [key, c] of this.cells) { const d = dist(c); if (d > fd && !(want && key === want[0])) { fd = d; far = [key, c]; } }
-      if (!far) break;
-      this.drop(far[0], far[1]); changed = true;
-    }
+    // (A phone's builder, with nothing asked, nothing come back and nothing wanted, IDLE_MS on: ended.)
+    if (r.tier.lean && this.builder && !this.asked && !this.waiting && !this.ready.length) {
+      const now = performance.now();
+      if (!this.idleAt) this.idleAt = now;
+      else if (now - this.idleAt > IDLE_MS) this.endBuilder();
+    } else this.idleAt = 0;
     if (changed) r.shadowEpoch = (r.shadowEpoch || 0) + 1;
     this.count = this.cells.size;
   }
@@ -155,16 +177,20 @@ export class PhobosNear {
     for (const [id, d] of this.doors) if (d.cell === key) this.doors.delete(id);
     this.r.foldLand('ph:' + key, false);
     if (c.lamps) { const L = this.r.lights; let n = 0; for (let i = 0; i < L.length; i++) if (L[i].phobos !== key) L[n++] = L[i]; L.length = n; this.r.litOrder = null; }
-    // (Gone once this frame's work that drew it is done.)
-    setTimeout(() => { c.VB.destroy(); c.IB.destroy(); }, 500);
+    // (Gone as soon as the GPU's done with the frames that drew it: they're all sent by now, as update runs before this
+    // frame's work is begun (renderer.js writeFrame). It waited half a second, and on a phone the cells going and those
+    // coming were on the GPU together.)
+    const gone = () => { c.VB.destroy(); c.IB.destroy(); };
+    const q = this.r.device?.queue;
+    if (q?.onSubmittedWorkDone) q.onSubmittedWorkDone().then(gone, gone); else setTimeout(gone, 500);
   }
 
   clear() {
     for (const [key, c] of [...this.cells]) this.drop(key, c);
     this.r.shadowEpoch = (this.r.shadowEpoch || 0) + 1;
     // (And the builder's thread with the city: its copy of Phobos is tens of megabytes.)
-    try { this.builder?.terminate(); } catch { /* gone */ }
-    this.builder = null; this.asked = null; this.ready.length = 0; this.count = 0;
+    this.endBuilder();
+    this.ready.length = 0; this.count = 0;
   }
 
   // Into a pass with the static pipeline (or a shadow's) already set: every cell that's up. cut: the cutout pipeline's

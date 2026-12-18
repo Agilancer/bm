@@ -30,12 +30,15 @@ import { lineClear, sight } from './sight.js';
 import { allWays } from '../core/roads.js';
 import { TOWN } from '../core/town.js';
 import { EastNav } from './east-nav.js';
+import { dropFile } from '../core/files.js';
 
-let world = null, east = null, eastAsk = null, base = '';
+let world = null, east = null, eastAsk = null, base = '', lean = false;
 // (The east's map, fetched once, the first time anyone's way is there.)
 // (And let go of again three minutes after the last ask: some fifty megabytes a phone shouldn't carry about Bellmourn.)
 let eastLast = 0;
-const eastNav = () => { eastLast = Date.now(); return (eastAsk ??= fetch(`${base}assets/game/nav/east.bin`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => (east = b ? new EastNav(b, world) : null)).catch(() => null)); };
+// (The file itself let go once it's read into the map's own arrays: 14 MB, src/core/files.js dropFile. A phone's map keeps
+// fewer of its half-metre landings: EastNav cacheMax.)
+const eastNav = () => { eastLast = Date.now(); return (eastAsk ??= fetch(`${base}assets/game/nav/east.bin`).then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => { east = b ? new EastNav(b, world, { cacheMax: lean ? 16000 : 60000 }) : null; dropFile(b); return east; }).catch(() => null)); };
 // (unref: under Node, where the tests import this file for navFor, a timer kept on would keep the test from ever ending.)
 setInterval(() => { if (east && Date.now() - eastLast > 180000) { east = null; eastAsk = null; } }, 30000).unref?.();
 const CELL = 0.5, BODY = 0.42, EDGE = 250;
@@ -44,12 +47,17 @@ const X0 = NAV_X0, Z0 = NAV_Z0, W = Math.round(NAV_W * NAV_CELL / CELL), H = Mat
 const ground = new Uint8Array(N);
 const g = new Float32Array(N), parent = new Int32Array(N), seen = new Uint16Array(N), shut = new Uint16Array(N), avoidMark = new Uint16Array(N);
 let stamp = 1;
-// A binary heap of cells by f.
+// A binary heap of cells by f. (Grown as a search wants it, to HEAP at most: begun at a million it was 8 MB held for good
+// by a thread most walks want a few thousand of.)
 const HEAP = 1 << 20;
-const heapK = new Int32Array(HEAP), heapF = new Float32Array(HEAP);
+let heapK = new Int32Array(1 << 14), heapF = new Float32Array(1 << 14);
 let heapN = 0;
 const push = (k, f) => {
-  if (heapN >= HEAP) return;
+  if (heapN >= heapK.length) {
+    if (heapK.length >= HEAP) return;
+    const n = Math.min(HEAP, heapK.length * 2), K = new Int32Array(n), F = new Float32Array(n);
+    K.set(heapK); F.set(heapF); heapK = K; heapF = F;
+  }
   let i = heapN++;
   while (i > 0) {
     const p = (i - 1) >> 1;
@@ -642,6 +650,7 @@ if (typeof self !== 'undefined') self.onmessage = async (e) => {
   try {
     if (m.type === 'boot') {
       setOpeningTerrain(m.opening);
+      lean = !!m.lean;
       const [village, interior] = await Promise.all(['village.json', 'interior/interior.json'].map((f) => fetch(`${m.base}assets/game/${f}`).then((r) => r.json())));
       world = new World(village, interior);
       base = m.base;

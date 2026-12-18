@@ -7,7 +7,8 @@ import { inHall } from '../core/testhall.js';
 import { F, F_PALETTE, FIN, FOLK_STRIDE, SLOT_HEAD, readFolk } from '../folk/layout.js';
 import { SKIRT_JOINTS } from '../folk/rig.js';
 import { CROWD_LEAN, FOLK as PEOPLE } from '../folk/people.js';
-import { CITY } from '../core/east.js';   // (the town's people and those posted out in the land)
+import { CITY, CRAG } from '../core/east.js';   // (the town's people and those posted out in the land)
+import { noteEvent } from '../core/lastrun.js';
 import { HEAD_BIT, headFit, hatPrim, headPieces } from '../folk/hats.js';
 import { cutHead, headOf, wornHead } from '../folk/headswap.js';
 import { Blankets } from './blankets.js';
@@ -48,6 +49,12 @@ export class FolkBodies {
       if (!tex.has(f)) tex.set(f, file(f).then((res) => res.blob()).then((b) => r.bitmapTexture(b, format, r.tier.texScale)));
       return tex.get(f);
     };
+    // (A body's three pictures: on a phone one after another, so only one is ever being decoded and packed at a time.)
+    const maps = async (c, n, mm) => {
+      if (!r.tier.lean) return Promise.all([texture(c, 'rgba8unorm-srgb'), texture(n, 'rgba8unorm'), texture(mm, 'rgba8unorm')]);
+      const a = await texture(c, 'rgba8unorm-srgb'), b = await texture(n, 'rgba8unorm');
+      return [a, b, await texture(mm, 'rgba8unorm')];
+    };
     // (Whose heads the swaps wear: theirs are cut out and kept as they're built, src/folk/headswap.js.)
     const donors = new Set(Object.values(folk.swaps || {}).map((w) => w.head).filter(Boolean));
     const model = (m) => {
@@ -61,33 +68,51 @@ export class FolkBodies {
     let hats = null;
     const hatsFor = () => hats || (hats = Promise.all([file('hats.glb').then((res) => res.arrayBuffer()), texture('hats_c.webp', 'rgba8unorm-srgb')]).then(([buf, alb]) => {
       const g = parseGLB(buf), T = {};
-      for (const m of g.json.meshes) { const pr = m.primitives[0], a = pr.attributes; T[m.name] = { pos: accessor(g, a.POSITION), nrm: accessor(g, a.NORMAL), uv: accessor(g, a.TEXCOORD_0), idx: accessor(g, pr.indices) }; }
+      // (Copies, not views into the file, so it can go.)
+      for (const m of g.json.meshes) { const pr = m.primitives[0], a = pr.attributes; T[m.name] = { pos: accessor(g, a.POSITION).slice(), nrm: accessor(g, a.NORMAL).slice(), uv: accessor(g, a.TEXCOORD_0).slice(), idx: accessor(g, pr.indices).slice() }; }
       return { T, alb, flatN: r.pixel('rgba8unorm', [128, 128, 255, 255]), flatM: r.pixel('rgba8unorm', [255, 235, 0, 255]) };
     }));
     const left = new Set(PEOPLE.map((_, k) => k));
+    // (Phobos's street crowd not till you're at the city: the first folkCrowd of them on a phone (src/gfx/gpu.js), those the
+    // town's thread has about the streets. The people of Castle Velscour's wards and its deeps, late, not till you're at the
+    // castle's end of the city, or down under it (their delves lie further east again). It was both at 1,600 m short of the
+    // city's wall, together, as you came out of a seal outside it, on top of the city's own cells: an iPhone's browser closed
+    // the game. Whoever's waiting their turn waits apart: the rest go on loading round them.)
+    const lean = !!r.tier.lean;
+    const crowdN = lean ? Math.min(CROWD_LEAN, r.tier.folkCrowd || CROWD_LEAN) : Infinity;
+    const crowd = PEOPLE.filter((p) => p.crowd);
+    for (const k of left) if (PEOPLE[k].crowd && crowd.indexOf(PEOPLE[k]) >= crowdN) left.delete(k);
+    const open = (k) => {
+      const px = this.map.inbox[FIN.PX];
+      if (PEOPLE[k].late) return px >= CRAG.x - CRAG.a - 400;
+      if (PEOPLE[k].crowd) return px >= CITY.x - CITY.a - 350;
+      return true;
+    };
     const next = () => {
       const px = this.map.inbox[FIN.PX], pz = this.map.inbox[FIN.PZ];
       let best = -1, bd = Infinity;
-      for (const k of left) { const w = this.where(k), d = w ? Math.hypot(w.x - px, w.z - pz) : 1e9 + k; if (d < bd) { bd = d; best = k; } }
-      left.delete(best);
+      for (const k of left) { if (!open(k)) continue; const w = this.where(k), d = w ? Math.hypot(w.x - px, w.z - pz) : 1e9 + k; if (d < bd) { bd = d; best = k; } }
+      if (best >= 0) left.delete(best);
       return best;
     };
+    const nap = (ms) => new Promise((res) => setTimeout(res, ms));
+    let wave = null;
     while (left.size) {
+      // (On a phone, never while the city's cells are coming in: the two together were what closed it. src/gfx/phobos-near.js.)
+      if (lean) for (let n = 0; n < 60 && r.phobosNear?.waiting; n++) await nap(250);
+      // (The town's own all in: loaded, as it was once only the crowd and the castle's were left.)
+      if (!this.loaded) { let rest = false; for (const k of left) if (!PEOPLE[k].crowd && !PEOPLE[k].late) { rest = true; break; } if (!rest) this.loaded = true; }
       const i = next();
-      // (Phobos's street crowd last of all, and not till you're on your way there: a phone has only the first of them. And the
-      // people who stand in Castle Velscour's wards, late: not till then either.)
-      if (PEOPLE[i].crowd || PEOPLE[i].late) {
-        this.loaded = true;
-        if (PEOPLE[i].crowd && r.tier.lean && PEOPLE.filter((p) => p.crowd).indexOf(PEOPLE[i]) >= CROWD_LEAN) continue;
-        while (this.map.inbox[FIN.PX] < CITY.x - CITY.a - 1600) await new Promise((res) => setTimeout(res, 4000));
-      }
+      if (i < 0) { await nap(4000); continue; }
+      const p = PEOPLE[i], w = p.late ? 'late' : p.crowd ? 'crowd' : null;
+      if (w && w !== wave) { wave = w; noteEvent(w === 'crowd' ? 'folk phobos' : 'folk castle'); }
       try {
-        const p = PEOPLE[i], swap = folk.models[p.body] ? null : folk.swaps?.[p.body];
+        const swap = folk.models[p.body] ? null : folk.swaps?.[p.body];
         const mk = swap ? swap.base : folk.models[p.body] ? p.body : 'worker';
         const m = folk.models[mk];
         const g = await model(mk);
         const sk = g.used++ ? r.cloneSkinned(g.base) : g.base;
-        const [alb, nrm, mr] = await Promise.all([texture(swap?.c || m.c, 'rgba8unorm-srgb'), texture(m.n, 'rgba8unorm'), texture(m.m, 'rgba8unorm')]);
+        const [alb, nrm, mr] = await maps(swap?.c || m.c, m.n, m.m);
         const ubo = r.device.createBuffer({ size: UBO_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
         // (A palette swap with no paint of its own: its base's paint, recoloured in the shader by info.x, swapCode.)
         r.device.queue.writeBuffer(ubo, UBO_BYTES - 16, swap?.tint || swap?.dye ? new Float32Array([infoOf(swap), 1, 0, 1]) : this.info);
@@ -118,7 +143,7 @@ export class FolkBodies {
           const dm = folk.models[swap.head], dg = await model(swap.head);
           if (dg.cut) {
             const worn = wornHead(dg.cut, g.head, HEAD_BIT);
-            const [da, dn, dr] = await Promise.all([texture(dm.c, 'rgba8unorm-srgb'), texture(dm.n, 'rgba8unorm'), texture(dm.m, 'rgba8unorm')]);
+            const [da, dn, dr] = await maps(dm.c, dm.n, dm.m);
             part(worn.prim, da, dn, dr);
             r.device.queue.writeBuffer(sk.params, 32, new Float32Array([...g.head.J, 1]));
             fit = worn.fit || fit;

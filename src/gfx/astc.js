@@ -22,6 +22,7 @@
 //
 // Checked against a decoder that isn't this one: Chrome's software GPU (SwiftShader) reads the packed pictures back, and
 // tools/astc/check.html compares them with the plain ones, picture by picture (PSNR).
+import { bypassFresh } from './freshviews.js';
 
 export const ASTC_BLOCK = 16;   // bytes a 4x4 block
 
@@ -385,7 +386,12 @@ export class AstcPacker {
 
   // Layers from..from+n of src, every mip, packed into dst's layers to..to+n, on enc. Gives back spent, the buffers to let
   // go once enc's work is done, and seen, a 4-byte buffer that's non-zero if any block had alpha under 255.
+  // (Its views and bind groups are a mip's, used once: never stood in for, src/gfx/freshviews.js bypassFresh.)
   encode(enc, src, dst, from = 0, to = 0, n = src.depthOrArrayLayers) {
+    return bypassFresh(() => this.encodeAll(enc, src, dst, from, to, n));
+  }
+
+  encodeAll(enc, src, dst, from, to, n) {
     const { device } = this, mips = src.mipLevelCount, srgb = src.format.endsWith('srgb') ? 1 : 0;
     const jobs = [];
     let words = 0;
