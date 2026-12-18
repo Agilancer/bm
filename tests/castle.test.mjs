@@ -101,7 +101,8 @@ test("the Feast That Walks: in the Great Hall, his servers fed to him, and a lan
 
 test("the castle's own eight: in its wards, clear of the rock, each with his own two hundred lines and more", async () => {
   const { POSTED } = await import('../src/folk/people.js');
-  const { LINES } = await import('../src/folk/lines/phobos.js');
+  const { LINES, loadSays } = await import('../src/folk/lines/phobos.js');
+  await loadSays();
   const own = POSTED.filter((p) => p.id.startsWith('cs_'));
   assert.equal(own.length, 8);
   for (const p of own) {

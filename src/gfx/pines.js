@@ -1,6 +1,6 @@
 // The forest. A pine in three meshes, all in units of its own height and stretched to each tree as it's drawn, with whichever
 // mesh suits how far off the tree is. Trees go by the 32 m chunk; the lists of what's near only change as the camera moves.
-import { makeBuffer } from './gpu.js';
+import { deferDestroy, makeBuffer } from './gpu.js';
 import { SHADOW, STATIC, cutMaskWGSL } from './materials.js';
 
 const CHUNK = 32, FLOATS = 8;
@@ -300,7 +300,7 @@ export class Pines {
       for (const i of list) { this.data.set(trees.subarray(i * FLOATS, (i + 1) * FLOATS), o * FLOATS); o++; }
       this.chunks.push({ x: (cx + 0.5) * CHUNK, z: (cz + 0.5) * CHUNK, a: start * FLOATS, b: o * FLOATS, n: list.length });
     }
-    for (const L of this.lists || []) L.buf.destroy();
+    for (const L of this.lists || []) deferDestroy(device, L.buf);
     this.lists = [64, 2048, n].map((max, i) => {
       const cap = Math.min(max * 4, n);
       return { buf: device.createBuffer({ size: Math.max(1, cap) * FLOATS * 4, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }), cpu: new Float32Array(cap * FLOATS), cap, count: 0, lod: i };
@@ -315,7 +315,7 @@ export class Pines {
     const { device } = this.r;
     if (!set.cpu || set.cpu.length < this.data.length) {
       const old = set.buf;
-      if (old) setTimeout(() => old.destroy(), 500);
+      deferDestroy(device, old);
       set.cpu = new Float32Array(Math.max(FLOATS, this.data.length));
       set.buf = device.createBuffer({ size: set.cpu.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     }

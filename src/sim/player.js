@@ -813,7 +813,8 @@ export class Player {
     const gy = sim.world.height(x + dx * reach, z + dz * reach);
     if (!this.struckGround && ey + dy * reach < gy) {
       this.struckGround = true;
-      const tg = (gy - ey) / dy;
+      // (Along the blade to where it meets the ground: a blade level, or already under it, at the hand.)
+      const tg = dy < -1e-4 ? Math.max(0, Math.min(reach, (gy - ey) / dy)) : 0;
       const hx = x + dx * tg, hz = z + dz * tg;
       sim.event(EV.GROUND, hx, gy, hz);
       this.trauma = Math.min(1, this.trauma + 0.25);

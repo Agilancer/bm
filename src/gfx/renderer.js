@@ -41,7 +41,8 @@ import { PATTERNS, SKINS } from '../items/skins.js';
 import { BODIES } from '../sim/undead.js';
 import { lerp, mat4Invert, mat4LookTo, mat4Mul, mat4Ortho, mat4Perspective, smoothstep } from '../core/math.js';
 import { shieldPose } from '../core/shield-pose.js';
-import { MipGen, makeBuffer, mipCountFor, loadTextureArray, decodeScaledBitmap, scaledSize } from './gpu.js';
+import { bypassFresh } from './freshviews.js';
+import { MipGen, deferDestroy, makeBuffer, mipCountFor, loadTextureArray, decodeScaledBitmap, scaledSize } from './gpu.js';
 import { LeanPictures, pictureOf } from './lean-pictures.js';
 import { AstcPacker } from './astc.js';
 import { noteEvent } from '../core/lastrun.js';
@@ -812,7 +813,7 @@ export class Renderer {
       this.shadowEpoch = (this.shadowEpoch || 0) + 1;
       this.landAt = [cx, cz]; this.landHere = [hx, hz];
       // (Gone once this frame's work that drew them is done: nothing new is recorded with them.)
-      setTimeout(() => { for (const b of old) b.destroy(); }, 500);
+      deferDestroy(this.device, old);
     }).catch((e) => console.warn('followLand', e)).finally(() => { this.landBusy = false; });
   }
 
@@ -843,7 +844,7 @@ export class Renderer {
     this.under = this.buildUnderSet(key);
     this.shadowEpoch = (this.shadowEpoch || 0) + 1;
     // (Gone once this frame's work that drew them is done: nothing new is recorded with them.)
-    if (old) setTimeout(() => { old.VB.destroy(); old.IB.destroy(); }, 500);
+    if (old) deferDestroy(this.device, old.VB, old.IB);
   }
 
   // A group of the land's scenery folded to a point (gone) or put back as it was built. (landScenery: buildStatics.)
@@ -1398,17 +1399,19 @@ export class Renderer {
     idle.sort((a, b) => b[1].seen - a[1].seen);
     for (const [id, s] of [...retry, ...idle.slice(SWORD_SPARE)]) {
       this.swords.delete(id);
-      setTimeout(() => this.freeSword(s), 2000);
+      this.freeSword(s);
     }
   }
 
   // Everything a sword was given: on the ground (each of its glows too), in the hand, on the raised arm.
   freeSword(s) {
-    const gone = new Set(), kill = (o) => { if (o && !gone.has(o)) { gone.add(o); o.destroy(); } };
+    // (Given back once the frames already sent are drawn: deferDestroy.)
+    const gone = new Set(), kill = (o) => { if (o) gone.add(o); };
     for (const m of s.lying ? [s.lying, ...s.lying.tints.values()] : []) { kill(m.VB); kill(m.IB); kill(m.glowUbo); }
     for (const t of s.lying?.maps || []) kill(t);
     for (const h of [s.hand, s.up?.hand]) if (h) for (const k of ['srcBuf', 'sideVB', 'IB', 'lodIB', 'outBuf', 'palette', 'params']) kill(h[k]);
     kill(s.ubo);
+    deferDestroy(this.device, [...gone]);
   }
 
   async buildSword(id, s) {
@@ -2084,7 +2087,9 @@ export class Renderer {
     }
   }
 
-  async buildProp(glb) {
+  // skipTexture: its own picture not made (one in another palette is given it after: src/gfx/herolook.js prop), and no bind
+  // group till then. tex: the picture, returned with it so whoever lets it go can.
+  async buildProp(glb, { skipTexture = false } = {}) {
     const { device } = this;
     const pr = glb.json.meshes[0].primitives[0];
     const a = pr.attributes;
@@ -2096,10 +2101,10 @@ export class Renderer {
     }
     const indices = new Uint32Array(idx);
     const mat = glb.json.materials[pr.material];
-    const tex = await this.imageTexture(glb, glb.json.textures[mat.pbrMetallicRoughness.baseColorTexture.index].source, 'rgba8unorm-srgb', this.tier.texScale);   // (shrunk on a phone, as every other model's are)
+    const tex = skipTexture ? null : await this.imageTexture(glb, glb.json.textures[mat.pbrMetallicRoughness.baseColorTexture.index].source, 'rgba8unorm-srgb', this.tier.texScale);   // (shrunk on a phone, as every other model's are)
     const ubo = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    const bg = device.createBindGroup({ layout: this.bglProp, entries: [{ binding: 0, resource: tex.createView() }, { binding: 1, resource: { buffer: ubo } }] });
-    return { VB: makeBuffer(device, v, GPUBufferUsage.VERTEX), IB: makeBuffer(device, indices, GPUBufferUsage.INDEX), count: indices.length, bg, ubo, radius: reachOf(pos) };
+    const bg = tex ? device.createBindGroup({ layout: this.bglProp, entries: [{ binding: 0, resource: tex.createView() }, { binding: 1, resource: { buffer: ubo } }] }) : null;
+    return { VB: makeBuffer(device, v, GPUBufferUsage.VERTEX), IB: makeBuffer(device, indices, GPUBufferUsage.INDEX), count: indices.length, bg, ubo, tex, radius: reachOf(pos) };
   }
 
   // Bake the sky panorama: every reflection in the game looks at this picture.
@@ -2669,18 +2674,28 @@ export class Renderer {
   // Multisampling can't be changed in the middle of things, so this is for before anyone's seen a frame.
   dropMSAA() {
     this.tier.msaa = 1;
-    this.shadowTex.destroy(); this.bloodMap.destroy();
+    // (What the builds below make again, the old given back: they only ever made new, and a PC that dropped its MSAA held
+    // two of every particle, grass and uniform buffer, 20 to 45 MB, for the rest of the session.)
+    const gpuThing = (v) => typeof GPUBuffer !== 'undefined' && (v instanceof GPUBuffer || v instanceof GPUTexture || v instanceof GPUQuerySet);
+    const was = new Map();
+    for (const [k, v] of Object.entries(this)) if (gpuThing(v) || (Array.isArray(v) && v.length && v.every(gpuThing))) was.set(k, v);
+    const eyes = this.skullEyes;
     this.buildPipelines();
     this.buildParticles();
     this.buildGrass();
+    for (const [k, v] of was) if (this[k] !== v) deferDestroy(this.device, v);
+    if (eyes && eyes !== this.skullEyes) eyes.destroy?.(this.device);
     this.dropTargetSets();
     this.resize();
   }
 
   clearBlood() {
-    const enc = this.device.createCommandEncoder();
-    enc.beginRenderPass({ colorAttachments: [{ view: this.bloodMap.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] }).end();
-    this.device.queue.submit([enc.finish()]);
+    // (A view made for one pass and dropped: never stood in for, src/gfx/freshviews.js bypassFresh.)
+    bypassFresh(() => {
+      const enc = this.device.createCommandEncoder();
+      enc.beginRenderPass({ colorAttachments: [{ view: this.bloodMap.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] }).end();
+      this.device.queue.submit([enc.finish()]);
+    });
   }
 
   // ---- particles from the CPU -------------------------------------------------------------------------
@@ -3855,12 +3870,29 @@ export class Renderer {
     // src/core/velscour-ground.js.)
     cd[11] = velscourGround(snap[H.PX], snap[H.PZ]) ? 1 : 0;
     q.writeBuffer(this.compU, 0, cd);
-    const fp = enc.beginRenderPass({
-      colorAttachments: [{ view: this.context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
-      ...(useTime ? { timestampWrites: { querySet: this.querySet, endOfPassWriteIndex: 1 } } : {}),
-    });
-    fp.setPipeline(this.pComposite); fp.setBindGroup(0, this.compBG); fp.draw(3); fp.end();
-    if (useTime) {
+    // The screen's picture. The browser can refuse it: a phone turning, the page put away, memory short, the canvas made a
+    // pixel (rest). Then the frame's work is still sent, but nothing's put on the screen, and the canvas is set up again
+    // before the next. (It threw, and the frame's whole encoder was left unsent.)
+    let screenView = null;
+    if (this.reconfigure) {
+      this.reconfigure = false;
+      try { this.context.configure({ device: this.device, format: this.gpu.format, alphaMode: 'opaque' }); } catch (e) { console.warn('canvas', e); }
+    }
+    if (this.canvas.width > 0 && this.canvas.height > 0) {
+      try {
+        const tex = this.context.getCurrentTexture();
+        if (tex.width > 0 && tex.height > 0) screenView = tex.createView();
+      } catch (e) { this.reconfigure = true; }
+    }
+    const timed = useTime && !!screenView;
+    if (screenView) {
+      const fp = enc.beginRenderPass({
+        colorAttachments: [{ view: screenView, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
+        ...(timed ? { timestampWrites: { querySet: this.querySet, endOfPassWriteIndex: 1 } } : {}),
+      });
+      fp.setPipeline(this.pComposite); fp.setBindGroup(0, this.compBG); fp.draw(3); fp.end();
+    }
+    if (timed) {
       const slot = this.queryI;
       enc.resolveQuerySet(this.querySet, 0, 2, this.queryResolve, 0);
       enc.copyBufferToBuffer(this.queryResolve, 0, this.queryRead[slot], 0, 16);

@@ -90,15 +90,20 @@ test("one whose file didn't come is tried again, worn or not, waiting twice as l
   } finally { mock.timers.reset(); mock.restoreAll(); }
 });
 
-test('a let-go sword gives up everything it was given, each once', () => {
+test('a let-go sword gives up everything it was given, each once', async () => {
   const log = [], r = fixture([]);
+  // (Given up once the GPU's done with what was sent: src/gfx/gpu.js deferDestroy.)
+  r.device = { queue: { onSubmittedWorkDone: () => Promise.resolve() } };
+  const settle = () => new Promise((ok) => setTimeout(ok, 0));
   r.freeSword(made(log, 'kite', { hand: true, up: true }));
+  await settle();
   const want = ['alb', 'nrm', 'mr', 'VB', 'IB', 'glow', 'tint1', 'tint2', 'ubo',
     ...['hand', 'up'].flatMap((k) => ['src', 'side', 'IB', 'out', 'pal', 'par'].map((b) => `${k}.${b}`))].map((k) => `kite.${k}`);
   assert.deepEqual([...log].sort(), want.sort());
   // (One that only ever lay on the ground: just that.)
   const log2 = [];
   r.freeSword(made(log2, 'axe'));
+  await settle();
   assert.equal(log2.length, 8);
 });
 

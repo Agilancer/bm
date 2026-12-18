@@ -390,6 +390,10 @@ struct U { texel: vec2f, mix_: f32, first: f32 };
 @group(0) @binding(1) var smp: sampler;
 @group(0) @binding(2) var<uniform> B: U;
 fn karis(c: vec3f) -> f32 { return 1.0 / (1.0 + dot(c, vec3f(0.2126, 0.7152, 0.0722))); }
+// (A NaN or an infinity, one pixel's, made black, and the rest held under half's top: one bad pixel was spread by the bloom
+// over the whole screen, a frame of white or black. Tested by its bits, which no compiler's fast maths can assume away.)
+fn finite1(x: f32) -> f32 { return select(x, 0.0, (bitcast<u32>(x) & 0x7f800000u) == 0x7f800000u); }
+fn clean(c: vec3f) -> vec3f { return min(vec3f(finite1(c.x), finite1(c.y), finite1(c.z)), vec3f(65000.0)); }
 // Four taps each way on a phone.
 fn four(u: vec2f, d: vec2f) -> vec3f {
   return (textureSampleLevel(src, smp, u + d * vec2f(-1, -1), 0).rgb + textureSampleLevel(src, smp, u + d * vec2f(1, -1), 0).rgb
@@ -399,7 +403,7 @@ fn four(u: vec2f, d: vec2f) -> vec3f {
   let t = B.texel; let u = in.uv;
   if (LEAN) {
     var o = four(u, t * 2.0);
-    if (B.first > 0.5) { o = min(max(o - vec3f(1.1), vec3f(0.0)), vec3f(6.0)); }
+    if (B.first > 0.5) { o = min(max(clean(o) - vec3f(1.1), vec3f(0.0)), vec3f(6.0)); }
     return vec4f(o, 1.0);
   }
   let a = textureSampleLevel(src, smp, u + t * vec2f(-2, -2), 0).rgb; let b = textureSampleLevel(src, smp, u + t * vec2f(0, -2), 0).rgb;
@@ -411,7 +415,7 @@ fn four(u: vec2f, d: vec2f) -> vec3f {
   let m = textureSampleLevel(src, smp, u + t * vec2f(1, 1), 0).rgb;
   var out_ = e * 0.125 + (a + c + g + i) * 0.03125 + (b + d + f + h) * 0.0625 + (j + k + l + m) * 0.125;
   // Only what's truly bright blooms, so skin and sunlit plaster keep their shape and fireflies can't blow out.
-  if (B.first > 0.5) { out_ = min(max(out_ - vec3f(1.1), vec3f(0.0)), vec3f(6.0)); }
+  if (B.first > 0.5) { out_ = min(max(clean(out_) - vec3f(1.1), vec3f(0.0)), vec3f(6.0)); }
   return vec4f(out_, 1.0);
 }
 @fragment fn up(in: VT) -> @location(0) vec4f {
@@ -426,6 +430,10 @@ fn four(u: vec2f, d: vec2f) -> vec3f {
 
 export const AO = COMMON + TRI + /* wgsl */ `
 @group(1) @binding(0) var depthTex: texture_2d<f32>;
+// (Read inside the picture: a sample off its edge reads the edge, not whatever the GPU gives for nowhere.)
+fn depthAt(c: vec2i) -> f32 {
+  return textureLoad(depthTex, clamp(c, vec2i(0), vec2i(textureDimensions(depthTex)) - vec2i(1)), 0).r;
+}
 fn viewPos(px: vec2f, z: f32) -> vec3f {
   let ndc = vec2f(px.x * F.screen.z * 2.0 - 1.0, 1.0 - px.y * F.screen.w * 2.0);
   return vec3f(ndc.x / F.proj[0][0], ndc.y / F.proj[1][1], -1.0) * z;
@@ -433,13 +441,13 @@ fn viewPos(px: vec2f, z: f32) -> vec3f {
 @fragment fn fsAO(in: VT) -> @location(0) vec4f {
   let size = vec2f(textureDimensions(depthTex));
   let px = in.uv * size;
-  let z = textureLoad(depthTex, vec2i(px), 0).r;
+  let z = depthAt(vec2i(px));
   if (z > 90.0 || z < 0.6) { return vec4f(1.0); }
   let p = viewPos(px, z);
-  let dx = textureLoad(depthTex, vec2i(px) + vec2i(1, 0), 0).r - z;
-  let dx2 = z - textureLoad(depthTex, vec2i(px) - vec2i(1, 0), 0).r;
-  let dy = textureLoad(depthTex, vec2i(px) + vec2i(0, 1), 0).r - z;
-  let dy2 = z - textureLoad(depthTex, vec2i(px) - vec2i(0, 1), 0).r;
+  let dx = depthAt(vec2i(px) + vec2i(1, 0)) - z;
+  let dx2 = z - depthAt(vec2i(px) - vec2i(1, 0));
+  let dy = depthAt(vec2i(px) + vec2i(0, 1)) - z;
+  let dy2 = z - depthAt(vec2i(px) - vec2i(0, 1));
   let px1 = viewPos(px + vec2f(1.0, 0.0), z + select(dx2, dx, abs(dx) < abs(dx2))) - p;
   let py1 = viewPos(px + vec2f(0.0, 1.0), z + select(dy2, dy, abs(dy) < abs(dy2))) - p;
   let n = normalize(cross(py1, px1));
@@ -451,7 +459,7 @@ fn viewPos(px: vec2f, z: f32) -> vec3f {
     let r = sqrt((f32(i) + 0.5) / 10.0);
     let a = f32(i) * 2.399963 + rot;
     let o = vec2f(cos(a), sin(a)) * r * max(pxR, 4.0);
-    let sz = textureLoad(depthTex, vec2i(px + o), 0).r;
+    let sz = depthAt(vec2i(px + o));
     let sp = viewPos(px + o, sz);
     let d = sp - p;
     let dl = length(d);
@@ -466,13 +474,13 @@ fn viewPos(px: vec2f, z: f32) -> vec3f {
   // A depth-aware blur on the way up, which also hides the rotating sample pattern.
   let size = vec2f(textureDimensions(aoTex));
   let fullSize = vec2f(textureDimensions(depthTex));
-  let z = textureLoad(depthTex, vec2i(in.uv * fullSize), 0).r;
+  let z = depthAt(vec2i(in.uv * fullSize));
   var sum = 0.0; var wsum = 0.0;
   for (var j = -2; j <= 2; j++) {
     for (var i = -2; i <= 2; i++) {
       let q = in.uv + vec2f(f32(i), f32(j)) * 1.0 / size;
       let a = textureSampleLevel(aoTex, clampSmp, q, 0.0).r;
-      let dz = textureLoad(depthTex, vec2i(q * fullSize), 0).r;
+      let dz = depthAt(vec2i(q * fullSize));
       let w = exp(-abs(dz - z) * 3.5 / max(z * 0.1, 0.1));
       sum += a * w; wsum += w;
     }
@@ -539,9 +547,13 @@ fn srgb(c: vec3f) -> vec3f {
 }
 fn ign2(p: vec2f) -> f32 { return fract(52.9829189 * fract(dot(p, vec2f(0.06711056, 0.00583715)))); }
 
+// (A NaN or an infinity, one pixel's, made black, and the rest held under half's top: one bad pixel was spread by the bloom
+// over the whole screen, a frame of white or black. Tested by its bits, which no compiler's fast maths can assume away.)
+fn finite1(x: f32) -> f32 { return select(x, 0.0, (bitcast<u32>(x) & 0x7f800000u) == 0x7f800000u); }
+fn clean(c: vec3f) -> vec3f { return min(vec3f(finite1(c.x), finite1(c.y), finite1(c.z)), vec3f(65000.0)); }
 @fragment fn fs(in: VT) -> @location(0) vec4f {
   let size = vec2f(textureDimensions(hdr));
-  var col = textureSampleLevel(hdr, smp, in.uv, 0).rgb;
+  var col = clean(textureSampleLevel(hdr, smp, in.uv, 0).rgb);
   // Contrast-adaptive sharpening, when the frame was rendered under the display's resolution.
   if (P.sharpen > 0.0) {
     let t = 1.0 / size;
@@ -550,7 +562,7 @@ fn ign2(p: vec2f) -> f32 { return fract(52.9829189 * fract(dot(p, vec2f(0.067110
     let mn = min(min(min(n, s), min(e, w)), col); let mx = max(max(max(n, s), max(e, w)), col);
     let amp = sqrt(clamp(min(mn, 1.0 - min(mx, vec3f(1.0))) / max(mx, vec3f(0.01)), vec3f(0.0), vec3f(1.0)));
     let wgt = amp * -P.sharpen * 0.2;
-    col = max((n + s + e + w) * wgt + col, vec3f(0.0)) / (1.0 + 4.0 * wgt);
+    col = clean(max((n + s + e + w) * wgt + col, vec3f(0.0)) / (1.0 + 4.0 * wgt));
   }
   var shaftSum = vec3f(0.0);
   if (P.shafts > 0.0) {

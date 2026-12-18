@@ -80,15 +80,31 @@ const SAVE_PREFIX = new URLSearchParams(location.search).has('opening') ? 'velsc
 const SLOT_KEY = (i) => `${SAVE_PREFIX}.save.${i}`;
 const AUTO_KEY = `${SAVE_PREFIX}.autosave`;
 const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
-const parse = (k) => { try { return JSON.parse(get(k) || 'null'); } catch { return null; } };
-const put = (k, data) => { try { localStorage.setItem(k, JSON.stringify({ ...data, at: Date.now() })); return true; } catch (e) { console.warn('save', e); return false; } };
+// (Only what could be a save: an object with a time it was made. Anything else in the key, cut short or not ours, is none.)
+const parse = (k) => {
+  try {
+    const d = JSON.parse(get(k) || 'null');
+    return d && typeof d === 'object' && !Array.isArray(d) && Number.isFinite(d.at) ? d : null;
+  } catch { return null; }
+};
+// (Storage full: tried again without the card's picture, the biggest thing in a save and the one it can do without.)
+const put = (k, data) => {
+  const write = (d) => localStorage.setItem(k, JSON.stringify({ ...d, at: Date.now() }));
+  try { write(data); return true; } catch (e) {
+    if (data?.card?.thumb) {
+      try { write({ ...data, card: { ...data.card, thumb: null } }); console.warn('save: written without its picture, storage is full'); return true; } catch { /* still full */ }
+    }
+    console.warn('save', e);
+    return false;
+  }
+};
 const del = (k) => { try { localStorage.removeItem(k); } catch { /* no storage */ } };
 
 export const saves = {
   read: (i) => parse(SLOT_KEY(i)),
   write: (i, data) => put(SLOT_KEY(i), data),
   clear: (i) => del(SLOT_KEY(i)),
-  any() { for (let i = 1; i <= SLOT_COUNT; i++) if (get(SLOT_KEY(i))) return true; return false; },
+  any() { for (let i = 1; i <= SLOT_COUNT; i++) if (this.read(i)) return true; return false; },
   auto: () => parse(AUTO_KEY),
   writeAuto: (data) => put(AUTO_KEY, data),
   clearAuto: () => del(AUTO_KEY),

@@ -4,6 +4,7 @@
 // turned down over its top edge. One wool to a house. A blanket's shape is made when a bed's first slept in that way (one
 // sleeper on either side, or both, or one in the middle) and kept; it never moves, so it's skinned once.
 import { F, FOLK_STRIDE, SLOT_HEAD } from '../folk/layout.js';
+import { deferDestroy } from './gpu.js';
 
 const UBO_BYTES = 24 * 64 + 256 + 16;
 // Madder, undyed brown, moss, oatmeal, mulberry, walnut, rust, slate. (No blue with gold anywhere: that's Tessariel's.)
@@ -201,7 +202,7 @@ export class Blankets {
     if (this.meshes.size > KEEP) {
       const old = [...this.meshes].filter(([, m]) => m.used < this.frame - 1).sort((a, b) => a[1].used - b[1].used);
       for (const [k, m] of old.slice(0, this.meshes.size - KEEP)) {
-        for (const buf of [m.srcBuf, m.sideVB, m.IB, m.outBuf, m.palette, m.params]) buf?.destroy?.();
+        deferDestroy(this.r.device, m.srcBuf, m.sideVB, m.IB, m.outBuf, m.palette, m.params);
         this.meshes.delete(k);
       }
     }

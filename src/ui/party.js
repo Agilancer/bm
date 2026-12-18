@@ -558,7 +558,7 @@ export class PartyUI {
     const key = (this.warnKeys ||= Object.fromEntries(Object.entries(WARN).map(([k, v]) => [v, k])))[id], secs = GOD_VOICED[key];
     if (secs) { this.godVoice?.(key); this.godT = Math.max(this.godT, secs + 1.2); }
     this.placeGod(this.lastSnap);
-    this.chatLog?.line('god', name.replace(/(\w)(\w*)/g, (m, a, b) => a + b.toLowerCase()), words);
+    this.chatLog?.line('god', name.replace(/\b(\w)(\w*)/g, (m, a, b) => a + b.toLowerCase()), words);
   }
   // Over the god's head on the screen, kept on it; or top and centre when it's behind you or there's none to see.
   placeGod(snap) {
@@ -662,7 +662,9 @@ export class PartyUI {
     this.offers = null;
     this.roster = structuredClone(d?.roster || []);
     for (const e of this.roster) { e.gear ||= {}; e.bag ||= []; e.tree ||= freshTree(); e.tree.ranks ||= {}; e.kit ||= {}; e.seen ||= 0; }
-    this.nextId = Math.max(d?.nextId || 1, ...this.roster.map((e) => e.id + 1));
+    // (Every id a number: one that isn't would make the next NaN, and every hire after it the same.)
+    for (const e of this.roster) e.id = Number(e.id) || 0;
+    this.nextId = Math.max(Number(d?.nextId) || 1, ...this.roster.map((e) => e.id + 1));
     for (const s of d?.members || []) {
       // (Someone off the roster, back in their own body if it's about this time, else another of their class. A save from
       // before the roster: they go on it now, as they were.)

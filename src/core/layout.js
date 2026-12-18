@@ -134,10 +134,14 @@ export const SNAP_FLOATS = TUMBLERS_START + MAX_TUMBLERS * TUMBLER_FLOATS;
 export const EV_FLOATS = 8;
 export const EV_CAPACITY = 512;
 
-// Planner: observation written by the sim, tallies written by the job threads.
+// Planner: observation written by the sim (behind a seqlock on CTRL.PLAN_SEQ: odd while it's being written), tallies
+// written by the job threads, each into a slice of its own (PLAN_SLICE floats: a sum and a count per tactic, then its
+// rollouts), so no two threads ever add into the same float. The sim sums the slices (Sim.plan).
 export const PLAN_TACTICS = 6;
 export const PLAN_OBS = 24;
-export const PLAN_FLOATS = PLAN_OBS + PLAN_TACTICS * 2 + 2;
+export const PLAN_SLICES = 4;
+export const PLAN_SLICE = PLAN_TACTICS * 2 + 1;
+export const PLAN_FLOATS = PLAN_OBS + PLAN_SLICES * PLAN_SLICE + 1;
 
 export const TOTAL_BYTES = 4 * (CTRL.SIZE + INPUT.SIZE + SNAP_FLOATS * 3 + EV_FLOATS * EV_CAPACITY + PLAN_FLOATS);
 

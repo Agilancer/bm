@@ -2,9 +2,8 @@
 // when two stop to talk (src/folk/brain.js roam). One set to each kind, shared by everyone of that kind. They live under
 // Velscour's castle and keep out of the way of what walks for him: nobody here's surprised by a spell, and nobody says his
 // name above a mutter. (No Bellmourn in any of it: they've never heard of the place.)
-import { CROWD } from '../people.js';
-import { SAYS } from './crowd/index.js';
-export { MEETS } from './crowd/index.js';
+import { CROWD, FOLK } from '../people.js';
+import { CITY } from '../../core/east.js';
 
 const KINDS = {
   cutpurse: {
@@ -694,7 +693,27 @@ const woken = (kind) => NIGHT_KINDS.includes(kind) ? WOKEN_NIGHT : kind === 'bak
 // (Each one's own lines laid over their kind's: theirs where they have them, the kind's for anything they haven't. And the
 // castle's eight, posted in its wards, theirs alone.)
 const over = (k = {}, o = {}) => ({ ...k, ...o, greet: { ...k.greet, ...o.greet }, barks: { ...k.barks, ...o.barks } });
+const kindOf = (p) => ({ ...KINDS[p.kind], barks: { woken: woken(p.kind), ...KINDS[p.kind]?.barks } });
+// (Each one's own, two and a half megabytes of them, aren't read till you're on your way to the city (loadSays): a phone's
+// browser held them twice over, the page's copy and the town's thread's, from the start of the game, for a city most of a
+// game is spent away from. Till then, each has their kind's. The objects here are the ones filled in, so whatever's copied
+// them, a talk's table of everyone's lines, sees their own once they're come.)
 export const LINES = {
-  ...Object.fromEntries(CROWD.map((p) => [p.id, over({ ...KINDS[p.kind], barks: { woken: woken(p.kind), ...KINDS[p.kind]?.barks } }, SAYS[p.base || p.id])])),
-  ...Object.fromEntries(Object.entries(SAYS).filter(([id]) => id.startsWith('cs_')).map(([id, v]) => [id, over({}, v)])),
+  ...Object.fromEntries(CROWD.map((p) => [p.id, kindOf(p)])),
+  ...Object.fromEntries(FOLK.filter((p) => p.id.startsWith('cs_')).map((p) => [p.id, {}])),
 };
+// The crowd's meetings with each other (src/folk/brain.js exchange): filled in with their own lines.
+export const MEETS = {};
+let saysAsk = null;
+/** Everyone's own lines and meetings, read in once (and then LINES and MEETS hold them). A promise of LINES. */
+export function loadSays() {
+  return (saysAsk ||= import('./crowd/index.js').then(({ SAYS, MEETS: M }) => {
+    for (const p of CROWD) { const o = SAYS[p.base || p.id]; if (o) fill(LINES[p.id], over(kindOf(p), o)); }
+    for (const [id, v] of Object.entries(SAYS)) if (id.startsWith('cs_')) fill(LINES[id] ||= {}, over({}, v));
+    Object.assign(MEETS, M);
+    return LINES;
+  }).catch((e) => { saysAsk = null; throw e; }));
+}
+const fill = (to, from) => { for (const k of Object.keys(to)) delete to[k]; Object.assign(to, from); };
+// (Near enough the city to want them: a little further out than its crowd's bodies start to come, src/gfx/folk.js.)
+export const nearCity = (px) => px >= CITY.x - CITY.a - 1200;

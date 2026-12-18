@@ -194,6 +194,8 @@ function rigFor(id, meta, base) {
     if (!res.ok) throw new Error(`${id}: ${res.status}`);
     return res.arrayBuffer();
   }).then((b) => { const rig = prepareRig(id, meta, b); dropFile(b); return rig; });
+  // (A fetch that failed is forgotten, so the next to want it asks again rather than being refused for the session.)
+  r.catch(() => { if (rigs.get(id) === r) rigs.delete(id); });
   rigs.set(id, r);
   while (rigs.size > RIGS_KEPT) rigs.delete(rigs.keys().next().value);
   return r;
@@ -749,7 +751,7 @@ export class TripoWorld {
       sight: meta.kind === 'dragon' ? 48 : s.ai === 'stalker' ? 34 : 24, leash: meta.kind === 'dragon' ? 120 : 70, roam: lair.r * 0.6 + 2,
       breathRange: s.breathRange || 7, breathDps: (s.breathDps || 12) * Math.min(tough?.damage || 1, 3), breathElem: BREATH_ELEM[breath] ?? ELEM.FIRE,
       breathSpeed: 9 + H * 1.6, breathSize: 0.5 + H * 0.12,
-      boltElem: meta.bolt ?? /lord/.test(id) ? ELEM.VOID : pick([ELEM.DRAIN, ELEM.BONE, ELEM.POISON]),
+      boltElem: meta.bolt ?? (/lord/.test(id) ? ELEM.VOID : pick([ELEM.DRAIN, ELEM.BONE, ELEM.POISON])),
       pal: Math.max(0, this.palNames.indexOf(pal)), modelIndex: this.ids.indexOf(id),
       // A weapon from its list for the right hand, a shield for the left (the bestiary's arm(): roster.json arms).
       armR: meta.arms?.right?.length ? this.arms.indexOf(pick(meta.arms.right)) + 1 : 0,
@@ -780,6 +782,8 @@ export class TripoWorld {
 
   sleep(lair) {
     lair.state = 'asleep';
+    // (Its bodies still loading come to nothing: wake() checks its own waking's number.)
+    lair.gen = (lair.gen || 0) + 1; this.loading.delete(lair);
     this.sim.knights.forEach((k, i) => { if (k instanceof TripoMonster && k.lair === lair) this.sim.knights[i] = new TripoEmpty(i); });
   }
 
@@ -809,6 +813,8 @@ export class TripoWorld {
     const sim = this.sim;
     lair.state = 'awake';
     lair.spawned = 0; lair.killed = 0;
+    // (This waking's own number: a body that comes in after the lair's slept, or woken again, is let go, not stood twice.)
+    const gen = lair.gen = (lair.gen || 0) + 1;
     const who = [];
     // (all: each of these, once, the first of them its chief: a set piece's own. src/core/setpieces.js.)
     if (lair.all?.length) lair.all.forEach((id, i) => who.push([id, i === 0]));
@@ -836,9 +842,11 @@ export class TripoWorld {
       if (spot) [x, z] = spot;
       rigFor(id, this.roster[id], this.base).then((rig) => {
         this.claimed.delete(slot);
-        if (lair.state !== 'awake') return;
+        if (lair.state !== 'awake' || lair.gen !== gen) return;
         const old = sim.knights[slot];
         if (!must && old instanceof TripoMonster && (old.aggro || (!old.dead && Math.hypot(old.x - sim.player.x, old.z - sim.player.z) < 150))) return;
+        // (One alive put out of its place is one fewer its own lair waits on to be cleared.)
+        if (old instanceof TripoMonster && !old.dead && old.lair && old.lair !== lair && old.lair.spawned > 0) old.lair.spawned--;
         const m = new TripoMonster(slot, rig, this.optsFor(id, lair, x, z, boss));
         m.lair = lair; m.boss = boss;
         // (A standing battle's own: they wear each other down slowly, so it's still on when you get there. src/core/wilds.js)
@@ -850,7 +858,7 @@ export class TripoWorld {
         sim.knights[slot] = m;
         lair.onSpawn?.(m);
       }).catch((e) => { this.claimed.delete(slot); console.error('tripo', id, e); })
-        .finally(() => { if (--pending === 0) this.loading.delete(lair); });
+        .finally(() => { if (--pending === 0 && lair.gen === gen) this.loading.delete(lair); });
     });
     if (!pending) this.loading.delete(lair);
   }

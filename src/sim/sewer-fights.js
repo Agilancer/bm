@@ -92,14 +92,16 @@ function lightLamp(W, m, i, sim, hotter = true) {
   if (hotter) m.opts.damage *= 1.08;
 }
 function wick(W, k, m) {
-  const d = W.delve, lit = m.lamps || new Set(), taken = (m.wickTo ||= new Set());
+  // (taken: lamp -> the wick-man on his way to it. One that fell on the way leaves his lamp free for the next.)
+  const d = W.delve, lit = m.lamps || new Set(), taken = (m.wickTo ||= new Map());
+  for (const [i, w] of taken) if (w.dead || w.hp <= 0 || w.script == null) taken.delete(i);
   const free = LAMP_RING.map((q, i) => i).filter((i) => !lit.has(i) && !taken.has(i));
   const i = (free.length ? free : LAMP_RING.map((q, n) => n)).reduce((a, b) => {
     const [ax, az] = toWorld(LAMP_RING[a][0], LAMP_RING[a][1], d), [bx, bz] = toWorld(LAMP_RING[b][0], LAMP_RING[b][1], d);
     return Math.hypot(bx - k.x, bz - k.z) < Math.hypot(ax - k.x, az - k.z) ? b : a;
   });
-  taken.add(i);
-  errand(W, k, m, toWorld(LAMP_RING[i][0], LAMP_RING[i][1], d), 1.9, (b, sim) => { taken.delete(i); lightLamp(W, m, i, sim); W.warn(WARN.lmp_lit, 4); });
+  taken.set(i, k);
+  errand(W, k, m, toWorld(LAMP_RING[i][0], LAMP_RING[i][1], d), 1.9, (b, sim) => { if (taken.get(i) === k) taken.delete(i); lightLamp(W, m, i, sim); W.warn(WARN.lmp_lit, 4); });
 }
 
 export const SEWER_FIGHTS = {
@@ -215,6 +217,9 @@ export const SEWER_FIGHTS = {
       wheel: { who: 'none', clip: 'roar', secs: 1.6, warn: 'lmp_wheel', go: (W, f, m, t, P) => MOVES.fireWheel(P, m, t, K(m, 0.4), { r: 11, arms: 3 }) },
       cleave: { clip: 'atk1', secs: 1.3, warn: 'lmp_cleave', go: (W, f, m, t, P) => sweep(P, m, t, K(m, 1.25), { r: 8, elem: FIRE }) },
     },
+    // (Each try starts with the ring dark: the lamps went with the ground when the last one ended.)
+    begin(W, f, [m]) { if (m) { m.lamps = null; m.wickTo = null; } },
+    end(W, f, [m]) { if (m) { m.lamps = null; m.wickTo = null; } },
     // His rage: the whole hall alight, every lamp of the ring that's left.
     step(W, f, [m]) {
       if (!m || !f.enraged || f.allLit) return;

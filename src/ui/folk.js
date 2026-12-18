@@ -11,7 +11,7 @@ import { LINES as LC } from '../folk/lines/town_c.js';
 import { QUESTS } from '../folk/lines/quests.js';
 import { BEYOND, LINES as LBEY } from '../folk/lines/beyond.js';
 import { LINES as LLAND } from '../folk/lines/land.js';
-import { LINES as LPHOBOS } from '../folk/lines/phobos.js';
+import { LINES as LPHOBOS, loadSays, nearCity } from '../folk/lines/phobos.js';
 import { LINES as LHUBS } from '../folk/lines/phobos-hubs.js';
 import { LINES as LFV } from '../folk/lines/first-visit.js';
 import { LINES as LROAD } from '../folk/lines/road.js';
@@ -337,6 +337,8 @@ export class TownUI {
   // Every frame: the balloons follow their speakers; the light you carry burns down.
   frame(dt, cam, px, py, pz, yaw, paused, snap = null) {
     this.snap = snap;
+    // (Phobos's people's own words, read in as you come toward the city: src/folk/lines/phobos.js loadSays.)
+    if (!this.saysAsked && nearCity(px)) { this.saysAsked = true; loadSays().catch((e) => { this.saysAsked = false; console.warn('crowd lines', e); }); }
     // The quest log open: drawn again if auto-play has moved on to something else.
     // (The dead up on the road down, and put down again: the opening's work changes, and the hint in the log with it.)
     const roadFight = !!snap && snap[H.OPENING] === OPENING.ESCORT && snap[H.OPENING_FIGHT] > 0;
@@ -919,7 +921,9 @@ export class TownUI {
     if (this.pack.gold < C.gold) { this.short(); return; }
     if (C.use) {
       for (const [k, n] of Object.entries(C.mats)) this.pack.takeMat(k, n);
+      this.pack.gold -= C.gold || 0;
       this.light(C.use.light);
+      this.act.saved();
       this.show(this.say('buy'), p.id, this.shopOpts());
       return;
     }

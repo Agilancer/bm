@@ -1,7 +1,7 @@
 // A pool thread. At load it decodes textures and builds meshes in parallel. Once the game runs, each pool
 // thread spends a small slice of every 40 ms playing out the duel to come, so the knight's next tactic is
 // informed by however many cores the machine can spare.
-import { CTRL, PLAN_FLOATS, PLAN_OBS, PLAN_TACTICS, mapShared } from '../core/layout.js';
+import { CTRL, PLAN_OBS, PLAN_SLICE, PLAN_SLICES, PLAN_TACTICS, mapShared } from '../core/layout.js';
 import { TREE_FLOATS, TRIMMED, forestAmount, forestTrees } from '../core/forest.js';
 import { openingTerrain, setOpeningTerrain, ROADS, SUMMIT, fbm, footprintDirt, hash2, nearest, pathAmount, sstep, terrainHeight } from '../core/terrain.js';
 import { CHURCH_FOOTPRINT, CHURCH_WING } from '../core/church.js';
@@ -369,11 +369,17 @@ function plannerLoop(shared, id, budgetMs, intervalMs) {
   let total = 0;
   const sleeper = new Int32Array(new SharedArrayBuffer(4));
   const { ctrl, plan } = shared;
+  // (This thread's own tallies: no other thread adds into them. Threads are numbered from 1.)
+  const at = PLAN_OBS + ((Math.max(1, id) - 1) % PLAN_SLICES) * PLAN_SLICE;
   planning = true;
   while (planning && Atomics.load(ctrl, CTRL.PLAN_RUN)) {
     Atomics.wait(sleeper, 0, 0, intervalMs);
-    if (plan[9] === 0) continue;
+    // (The fight as the sim last wrote it whole: not while it's writing, and not if it wrote again while this read.)
+    const seq = Atomics.load(ctrl, CTRL.PLAN_SEQ);
+    if (seq & 1) continue;
     obs.set(plan.subarray(0, PLAN_OBS));
+    if (Atomics.load(ctrl, CTRL.PLAN_SEQ) !== seq) continue;
+    if (obs[9] === 0) continue;
     const end = performance.now() + budgetMs;
     while (performance.now() < end) {
       for (let k = 0; k < 16; k++) {
@@ -383,11 +389,11 @@ function plannerLoop(shared, id, budgetMs, intervalMs) {
     }
     // Age old results so the plan follows the fight.
     for (let t = 0; t < PLAN_TACTICS; t++) {
-      plan[PLAN_OBS + t * 2] = plan[PLAN_OBS + t * 2] * 0.92 + sum[t];
-      plan[PLAN_OBS + t * 2 + 1] = plan[PLAN_OBS + t * 2 + 1] * 0.92 + count[t];
+      plan[at + t * 2] = plan[at + t * 2] * 0.92 + sum[t];
+      plan[at + t * 2 + 1] = plan[at + t * 2 + 1] * 0.92 + count[t];
       sum[t] = 0; count[t] = 0;
     }
-    plan[PLAN_FLOATS - 1] += total;
+    plan[at + PLAN_TACTICS * 2] += total;
     total = 0;
   }
 }

@@ -125,7 +125,7 @@ export class FreshViews {
     if (i.round !== this.rounds) {
       i.round = this.rounds;
       i.next = this.nativeView.call(i.tex, i.desc);
-      staged.push([i, i.next]);
+      staged.push([i, i.next, [i.tex]]);
       this.made.views++;
     }
     return i.next;
@@ -135,15 +135,18 @@ export class FreshViews {
   regroup(i, t, staged) {
     if (t - i.at < AGE) return;
     let ok = true;
+    // (What it holds, the textures under its views and its buffers: all still there when the GPU answers, or it isn't handed out.)
+    const holds = [];
     const entries = i.desc.entries.map((e) => {
       const res = e.resource;
-      if (this.viewOf.has(res)) { const v = t - this.viewOf.get(res).at >= AGE ? this.fresh(res, staged) : this.viewOf.get(res).now || res; if (!v) ok = false; return { ...e, resource: v }; }
+      if (this.viewOf.has(res)) { holds.push(this.viewOf.get(res).tex); const v = t - this.viewOf.get(res).at >= AGE ? this.fresh(res, staged) : this.viewOf.get(res).now || res; if (!v) ok = false; return { ...e, resource: v }; }
+      if (res instanceof GPUBuffer) holds.push(res); else if (res?.buffer) holds.push(res.buffer);
       if ((res instanceof GPUBuffer && this.dead.has(res)) || (res?.buffer && this.dead.has(res.buffer))) ok = false;
       return e;
     });
     if (!ok) { i.now = null; return; }
     i.next = this.nativeGroup.call(this.device, { ...i.desc, entries });
-    staged.push([i, i.next]);
+    staged.push([i, i.next, holds]);
     this.made.groups++;
   }
 
@@ -189,7 +192,14 @@ export class FreshViews {
         if (oom) { noteRun({ oom: true }); this.off(`out of memory: ${oom.message}`); }
         else if (internal || invalid) this.off((internal || invalid).message);
         else if (this.on && staged.length) {
-          for (const [i, x] of staged) if (i.next === x) i.now = x;
+          // (Not one whose texture or buffer was destroyed while the GPU was answering, frames later: a stand-in for
+          // something gone is an error the moment it's used, and the error would stop all of this for good. Its game's
+          // own is handed out instead, as for anything destroyed.)
+          for (const [i, x, holds] of staged) {
+            if (i.next !== x) continue;
+            if (holds.some((h) => this.dead.has(h))) { i.next = null; i.now = null; continue; }
+            i.now = x;
+          }
           this.handedAt = this.clock();
         }
       }, (e) => this.off(String(e?.message || e)));

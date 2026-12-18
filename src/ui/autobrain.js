@@ -3053,7 +3053,7 @@ export class Brain {
       // (One of Phobos's people who keeps to a district, not about while you're far from it: to the district, where they
       // come out as you near it, src/folk/brain.js AREA_REACH.)
       const at = this.crowdSpot(i);
-      return at ? { kind: 'go', why, x: at.x, z: at.z, r: 30, say: `${say} (to ${at.name})` } : null;
+      return at ? { kind: 'go', why, x: at.x, z: at.z, r: 30, seek: i, say: `${say} (to ${at.name})` } : null;
     }
     return { kind: 'talk', why, who: i, say };
   }
@@ -3279,7 +3279,12 @@ export class Brain {
         // There: the quest moves on as the town sees it (QuestBook.where, twice a second).
         this.halt();
         if (j.why === 'town') { this.giveUp('town', 30); this.job = null; }
-        else if (this.t - (this.arriveT || 0) > 6) { this.arriveT = this.t; this.giveUp(j.why, 4); this.job = null; }
+        else if (this.t - (this.arriveT || 0) > 6) {
+          this.arriveT = this.t; this.giveUp(j.why, 4); this.job = null;
+          // (Come to the district of someone who keeps to it, and still not about after a while there: they're let be a good
+          // while, by name, not taken up again the moment it turns round and gone back to for ever.)
+          if (j.seek !== undefined && !this.o.townUI.whereOf(j.seek)) this.giveUp(`p:${j.seek}`, 300);
+        }
         return;
       }
       this.arriveT = this.t;

@@ -5,9 +5,10 @@
 import { accessor, parseGLB } from '../core/glb.js';
 import { C, C_HERO, C_SIZE, CHARS_START } from '../core/layout.js';
 import { ARMS, TRIPO_BASE, armIds } from '../core/tripo-monsters.js';
-import { makeBuffer, mipCountFor } from './gpu.js';
+import { deferDestroy, makeBuffer, mipCountFor } from './gpu.js';
 import { pictureOf } from './lean-pictures.js';
 import { noteEvent } from '../core/lastrun.js';
+import { dropFile } from '../core/files.js';
 
 const KEEP_MODELS = 10;
 const KEEP_SKINS = 12;
@@ -185,15 +186,16 @@ export class TripoSlots {
       // (The shared mesh's own pose buffers are never drawn from: each monster gets its own, cloneSkinned in instance.
       // Given back at once. They were let go of by no one, a model let go or failed included: 0.3 MB of the GPU's a model
       // on average, up to 1.8.)
-      for (const b of [base.outBuf, base.palette, base.params]) b.destroy();
+      deferDestroy(r.device, base.outBuf, base.palette, base.params);
       r.addLod(base, prim, 0.14);
       const ts = r.tier.texScale;
       const got = await Promise.allSettled([r.imageTexture(glb, nrmSrc, 'rgba8unorm', ts), r.imageTexture(glb, mrSrc, 'rgba8unorm', ts)]);
+      // (Nothing more is read from the file: what's kept of it was copied out above, the colour picture a Blob of its own.)
+      dropFile(buf);
       const bad = got.find((g) => g.status === 'rejected');
       if (bad) {
         // (What was made is given back: a model that failed is asked for again, model() below, and would leave it each time.)
-        for (const g of got) if (g.status === 'fulfilled') g.value.destroy();
-        for (const b of [base.srcBuf, base.IB, base.sideVB, base.lodIB !== base.IB ? base.lodIB : null]) b?.destroy();
+        deferDestroy(r.device, got.map((g) => (g.status === 'fulfilled' ? g.value : null)), base.srcBuf, base.IB, base.sideVB, base.lodIB);
         throw bad.reason;
       }
       return { id, base, nrm: got[0].value, mr: got[1].value, scale, hands, alb };
@@ -202,8 +204,7 @@ export class TripoSlots {
     m.catch(() => { if (this.models.get(id) === m) this.models.delete(id); });
     this.models.set(id, m);
     this.trim(this.models, this.keep?.models || KEEP_MODELS, (k) => this.inUse((key) => this.ids[key.split(':')[0] - 1] === k), (v) => {
-      v.base.srcBuf.destroy(); v.base.IB.destroy(); v.base.sideVB.destroy(); v.nrm.destroy(); v.mr.destroy();
-      if (v.base.lodIB !== v.base.IB) v.base.lodIB.destroy();
+      deferDestroy(this.r.device, v.base.srcBuf, v.base.IB, v.base.sideVB, v.nrm, v.mr, v.base.lodIB);
     });
     return m;
   }
@@ -231,14 +232,14 @@ export class TripoSlots {
     // (Nor a skin that failed: its picture didn't decode, or its bake failed, before any texture was made.)
     s.catch(() => { if (this.skins.get(key) === s) this.skins.delete(key); });
     this.skins.set(key, s);
-    this.trim(this.skins, this.keep?.skins || KEEP_SKINS, (k) => this.inUse((wk) => { const [mo, pa] = wk.split(':'); return `${this.ids[mo - 1]}:${pa}` === k; }), (t) => t.destroy());
+    this.trim(this.skins, this.keep?.skins || KEEP_SKINS, (k) => this.inUse((wk) => { const [mo, pa] = wk.split(':'); return `${this.ids[mo - 1]}:${pa}` === k; }), (t) => deferDestroy(this.r.device, t));
     return s;
   }
 
   // A body's own buffers (the mesh and maps are shared, and kept).
   free(ch) {
     if (!ch?.tripo) return;
-    for (const b of [ch.outBuf, ch.palette, ch.params, ch.ubo]) b.destroy();
+    deferDestroy(this.r.device, ch.outBuf, ch.palette, ch.params, ch.ubo);
   }
 
   // A weapon (right) or a shield (left) as the bestiary holds it, baked into the hand bone's frame: the sim moves it by the hand alone.
@@ -282,12 +283,13 @@ export class TripoSlots {
       const indices = new Uint32Array(idx);
       const mat = glb.json.materials[pr.material ?? 0];
       const tex = await r.imageTexture(glb, glb.json.textures[mat.pbrMetallicRoughness.baseColorTexture.index].source, 'rgba8unorm-srgb', r.tier.texScale);
+      dropFile(glb.buffer);   // (its mesh copied into v and indices, its picture made: the file's done with)
       const ubo = r.device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
       const bg = r.device.createBindGroup({ layout: r.bglProp, entries: [{ binding: 0, resource: tex.createView() }, { binding: 1, resource: { buffer: ubo } }] });
       return { VB: makeBuffer(r.device, v, GPUBufferUsage.VERTEX), IB: makeBuffer(r.device, indices, GPUBufferUsage.INDEX), count: indices.length, bg, ubo, tex };
     }).catch((e) => { console.error('tripo arm', id, e); return null; });
     this.props.set(key, p);
-    this.trim(this.props, this.keep?.props || KEEP_PROPS, (k) => this.propInUse(k), (v) => { if (v) for (const o of [v.VB, v.IB, v.ubo, v.tex]) o.destroy(); });
+    this.trim(this.props, this.keep?.props || KEEP_PROPS, (k) => this.propInUse(k), (v) => { if (v) deferDestroy(this.r.device, v.VB, v.IB, v.ubo, v.tex); });
     return p;
   }
 
