@@ -261,7 +261,8 @@ function breath(W, m, elem, k, o = {}) {
   if (o.leave) W.sim.perils.later(w[1] * dur, () => { if (!m.dead) W.sim.perils.mark({ shape: 'cone', x: m.x + Math.sin(m.yaw) * ahead, z: m.z + Math.cos(m.yaw) * ahead, yaw: m.yaw, r: R * 0.85, half: (o.half || 0.45) * 0.8, fuse: 0.2, life: o.leave, dps: K(m, k * 0.45), elem, tag: 'frozen' }); });
   return true;
 }
-// Three rakes of its claws, fanned toward whoever it's for.
+// The first two sweeps wind up the heavy double-claw strike at clip time 2.65.
+// Its three lanes hit together at 0.85 + 1.05 seconds, when the claws land.
 const rake = (P, m, t, k, elem) => { const yaw = yawTo(m, t); for (const a of [-0.38, 0, 0.38]) P.mark({ shape: 'line', x: m.x, z: m.z, yaw: yaw + a, r: 16, w: 1.2, fuse: 1.05, dmg: K(m, k), knock: 4, elem, from: m, tag: 'rake' }); };
 // Its tail round behind it.
 const tail = (P, m, k, elem) => P.mark({ shape: 'cone', x: m.x, z: m.z, yaw: m.yaw + Math.PI, r: m.meta.height * 1.2, half: 1.1, fuse: 1.1, dmg: K(m, k), knock: 8, elem, from: m, tag: 'tail' });
@@ -288,8 +289,8 @@ export const ELDER_FIGHTS = {
     setUp(W, m) { Object.assign(m.opts, { ground: true, radius: 4.4, breathRange: 26, speed: 6 }); },
     moves: {
       breath: { who: 'none', clip: null, warn: 'thy_breath', gap: 20, when: (W, f, m) => !f.turn?.on, go(W, f, m) { breath(W, m, STORM, 0.7); say(W, f, 'breath'); } },
-      rake: { clip: 'claw_rake', face: true, at: 0.85, secs: 1.6, go: (W, f, m, t, P) => rake(P, m, t, 0.5, STORM) },
-      tail: { who: 'none', clip: 'tail_whip', at: 0.7, secs: 1.4, go: (W, f, m, t, P) => tail(P, m, 0.6, STORM) },
+      rake: { clip: 'claw_rake', face: true, at: 0.85, contact: 1.9, strike: 2.65, secs: 2.85, go: (W, f, m, t, P) => rake(P, m, t, 0.5, STORM) },
+      tail: { who: 'none', clip: 'tail_whip', at: 0.7, contact: 1.8, secs: 2.85, go: (W, f, m, t, P) => tail(P, m, 0.6, STORM) },
       // A squall line across the disc, sweeping from one side to the other: a gap in it somewhere to stand in.
       squall: { who: 'none', clip: 'roar', secs: 1.4, warn: 'thy_squall', go(W, f, m, t, P) {
         const [cx, cz] = W2(W, GALE.x, GALE.z), ang = Math.random() * TAU, ux = Math.sin(ang), uz = Math.cos(ang), px = Math.cos(ang), pz = -Math.sin(ang);
@@ -307,7 +308,7 @@ export const ELDER_FIGHTS = {
       // disc, and off its edge (src/sim/voidland.js blowOff), but those in a pylon's lee.
       gale: { who: 'none', clip: null, warn: 'thy_gale', gap: 10, when: (W, f, m) => !f.gale && !f.spark, go(W, f, m) {
         const c = m.rig.clips.wing_buffet, secs = c ? c.dur / (m.pace || 1) : 2.4;
-        if (!m.perform({ clip: 'wing_buffet', secs: secs * 2 + 0.4, at: 0 })) return false;
+        if (!m.perform({ clip: 'wing_buffet', secs: secs * 2 + 0.4, cycles: 2, at: 0 })) return false;
         f.gale = { from: m, at: W.sim.time + 1.4, until: W.sim.time + secs * 2 + 0.4 };
         say(W, f, 'gale');
       } },
@@ -506,10 +507,10 @@ export const ELDER_FIGHTS = {
     setUp(W, m) { Object.assign(m.opts, { ground: true, radius: 4.7, breathRange: 26, speed: 5.5 }); },
     moves: {
       breath: { who: 'none', clip: null, warn: null, when: (W, f) => !f.turn?.on, go(W, f, m) { breath(W, m, FIRE, 0.5, { leave: 4 }); } },
-      rake: { clip: 'claw_rake', face: true, at: 0.85, secs: 1.6, go: (W, f, m, t, P) => rake(P, m, t, 0.5, FIRE) },
-      tail: { who: 'none', clip: 'tail_spin', at: 0.8, secs: 1.8, go(W, f, m, t, P) { P.mark({ x: m.x, z: m.z, r: m.meta.height * 1.1, fuse: 1.2, dmg: K(m, 0.6), knock: 9, elem: FIRE, from: m, tag: 'tail' }); } },
+      rake: { clip: 'claw_rake', face: true, at: 0.85, contact: 1.9, strike: 2.65, secs: 2.85, go: (W, f, m, t, P) => rake(P, m, t, 0.5, FIRE) },
+      tail: { who: 'none', clip: 'tail_spin', at: 0.8, contact: 2, strike: 2.7, secs: 3.7, go(W, f, m, t, P) { P.mark({ x: m.x, z: m.z, r: m.meta.height * 1.1, fuse: 1.2, dmg: K(m, 0.6), knock: 9, elem: FIRE, from: m, tag: 'tail' }); } },
       // Claw Smash: a blow in front of her, and three lava waves rolling out from it along the ground, to be jumped.
-      smash: { clip: 'claw_slam', face: true, at: 1.0, secs: 1.9, warn: 'kal_smash', gap: 14, go(W, f, m, t, P) {
+      smash: { clip: 'claw_slam', face: true, at: 1.0, contact: 1.3, secs: 2.35, warn: 'kal_smash', gap: 14, go(W, f, m, t, P) {
         const yaw = m.yaw, cx = m.x + Math.sin(yaw) * 6, cz = m.z + Math.cos(yaw) * 6;
         P.mark({ x: cx, z: cz, r: 6, fuse: 0.3, dmg: K(m, 0.9), knock: 6, elem: FIRE, tag: 'smash' });
         for (const a of [-0.55, 0, 0.55]) {
@@ -712,8 +713,8 @@ export const ELDER_FIGHTS = {
         // (From his perch, a narrow cone onto the shelf, aimed at one of you: the rest of the shelf to step to.)
         breath(W, m, FROST, 0.7, m.flying ? { leave: 3, r: 13, half: 0.26, ahead: 1.6 } : { leave: 6, r: 20 }); say(W, f, 'breath');
       } },
-      rake: { clip: 'claw_rake', face: true, at: 0.85, secs: 1.6, when: (W, f, m) => !m.flying, go: (W, f, m, t, P) => rake(P, m, t, 0.5, FROST) },
-      tail: { who: 'none', clip: 'tail_slam', at: 0.9, secs: 1.8, when: (W, f, m) => !m.flying, go: (W, f, m, t, P) => tail(P, m, 0.65, FROST) },
+      rake: { clip: 'claw_rake', face: true, at: 0.85, contact: 1.9, strike: 2.65, secs: 2.85, when: (W, f, m) => !m.flying, go: (W, f, m, t, P) => rake(P, m, t, 0.5, FROST) },
+      tail: { who: 'none', clip: 'tail_slam', at: 0.9, contact: 2, secs: 2.95, when: (W, f, m) => !m.flying, go: (W, f, m, t, P) => tail(P, m, 0.65, FROST) },
       // The Grasp of the Grave: for a few seconds chains drag everyone toward the nearest edge, but those holding to rime.
       grasp: { who: 'none', clip: null, warn: 'mor_grasp', gap: 12, when: (W, f, m) => !f.grasp && !f.zero && !m.breathing && !((m.aimLock || 0) > W.sim.time) && !W.sim.perils.marks.some((q) => q.tag === 'breath' || q.tag === 'frozen' || q.tag === 'bomb') && W.sim.time > (f.calm || 0), go(W, f, m) {
         if (m.flying) airMove(m, 'roar', 2); else if (!m.perform({ clip: 'roar', secs: 1.6 })) return false;
@@ -896,8 +897,8 @@ export const ELDER_FIGHTS = {
     moves: {
       // (And in the last Devour, onto the wells: from one to another while they last.)
       breath: { who: 'none', clip: null, when: (W, f) => !f.turn?.on && (!f.devour || !!f.last), go(W, f, m) { breath(W, m, VOID, 0.6, { leave: f.last ? 0 : 3 }); } },
-      rake: { clip: 'claw_rake', face: true, at: 0.85, secs: 1.6, go: (W, f, m, t, P) => rake(P, m, t, 0.55, VOID) },
-      tail: { who: 'none', clip: 'tail_whip', at: 0.7, secs: 1.4, go: (W, f, m, t, P) => tail(P, m, 0.65, VOID) },
+      rake: { clip: 'claw_rake', face: true, at: 0.85, contact: 1.9, strike: 2.65, secs: 2.85, go: (W, f, m, t, P) => rake(P, m, t, 0.55, VOID) },
+      tail: { who: 'none', clip: 'tail_whip', at: 0.7, contact: 1.8, secs: 2.85, go: (W, f, m, t, P) => tail(P, m, 0.65, VOID) },
       // Devour: everything pulled toward the Maw over the Lip's north edge, but those in a star well.
       devour: { who: 'none', clip: null, warn: 'nih_devour', gap: 10, when: (W, f) => !f.devour && !f.swallow && !f.spheres?.length, go(W, f, m) {
         if (!m.perform({ clip: 'breath_in', secs: 1.6, at: 0 })) return false;

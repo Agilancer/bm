@@ -2,6 +2,7 @@
 // whoever lives at the lairs near you: stepTripo fills them as you come near a lair and lets them go when you're long gone.
 // An empty slot is a TripoEmpty: dead, dormant, never drawn. A full one is a TripoMonster, a FieldCreature with more to it:
 // several attacks, a breath, a bolt, wings, and the dolls that only move while you aren't looking at them.
+import { elderMotion, elderTime } from './elder-motion.js';
 import { ArmsRig } from './anim.js';
 import { FieldCreature } from './field-creature.js';
 import { foeOf } from './foes.js';
@@ -255,6 +256,7 @@ export class TripoMonster extends FieldCreature {
     // (Its own look, ArmsRig.aimHead: the weight eases in and out with the clip's info.aim, [from, to] in clip seconds.)
     if (rig.lookChain) this.rig.aim = { joints: rig.lookChain, share: LOOK_SHARE, tip: rig.mouthTip, to: [0, 0, 0], w: 0,
       lo: LOOK_LO, hi: LOOK_HI, most: LOOK_MOST, applied: 0 };
+    this.rig.elder = elderMotion(this);
     this.setClip(this.idleClip);
     // (Each its own way through its idle, so a pack stood together doesn't breathe as one.)
     this.t = Math.random() * (rig.clips[this.idleClip]?.dur || 1);
@@ -352,7 +354,7 @@ export class TripoMonster extends FieldCreature {
       const a = this.act, clip = clipOf(this.clip);
       a.t += dt;
       if (!a.done && a.face && !a.face.dead) this.yaw += clamp(wrapAngle(Math.atan2(a.face.x - this.x, a.face.z - this.z) - this.yaw), -dt * 7, dt * 7);
-      this.t = clip.loop ? this.t + dt : Math.min(clip.dur, this.t + dt * a.rate);
+      this.t = a.timed ? elderTime(a, clip) : clip.loop ? this.t + dt : Math.min(clip.dur, this.t + dt * a.rate);
       if (!a.done && a.t >= a.at) { a.done = true; a.fn?.(this, sim); }
       if (a.t >= a.secs && this.state === STATE.TRICK) { this.state = STATE.MOVE; this.act = null; this.cooldown = Math.max(this.cooldown, 0.35); this.setClip(this.rested()); }
     } else if (this.state === STATE.CAST) {
@@ -480,6 +482,7 @@ export class TripoMonster extends FieldCreature {
     this.hover += (lift - this.hover) * Math.min(1, dt * 2.5);
     this.stepBlobs(dt, sim);
     quatYaw(this.rig.rootQ, 0, this.yaw);
+    this.rig.elder?.step(dt);
     if (this.rig.aim) this.look(dt, sim);
     this.bridgeT += dt;
     this.rig.rootT[0] = this.x; this.rig.rootT[1] = this.y + this.rig.lift + this.hover + this.lifted(); this.rig.rootT[2] = this.z;
@@ -541,9 +544,10 @@ export class TripoMonster extends FieldCreature {
     this.vx = this.vz = 0;
     this.setClip(clip);
     this.t = a.from || 0;
-    const secs = a.secs ?? 1.4;
+    const timed = !!this.rig.elder && !a.from && !a.rate && (a.contact > 0 || a.cycles > 0 || clip === 'roar');
+    const secs = timed && clip === 'roar' ? Math.max(2.1, a.secs ?? 0) : a.secs ?? 1.4;
     // (rate, from: a move that goes on with a clip already playing, at its own pace: a landing a flight began.)
-    this.act = { face: null, at: 0.45, fn: null, ...a, secs, t: 0, done: false, rate: a.rate || clamp(rig.clips[clip].dur / secs, 0.7, 2.2) };
+    this.act = { face: null, at: 0.45, fn: null, ...a, secs, timed, t: 0, done: false, rate: a.rate || clamp(rig.clips[clip].dur / secs, 0.7, 2.2) };
     return true;
   }
 

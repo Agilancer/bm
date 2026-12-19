@@ -436,6 +436,7 @@ export class ArmsRig {
         tr[j * 3 + 2] = tr2[j * 3 + 2] * (1 - fade) + tr[j * 3 + 2] * fade;
       }
     }
+    this.elder?.pose(rot, clip, t, fade);
     this.poseModifier?.(rot, tr);
     if (this.fistK > 0.01) this.closeFists(rot, this.fistK);
     const aim = this.aim && this.aim.w > 0.001 ? this.aim : null;
