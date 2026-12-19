@@ -161,7 +161,7 @@ const dPacks = [
   { key: 'cd_walk', room: 'cd_chained', pick: ['velscour_knight_3', 'velscour_knight_4'], n: 2, pal: ['Royal'], at: [8, -12], r: 1, walk: [[60, -84], [60, -94], [50, -110]] },
 ];
 const dBosses = [
-  { key: 'censor', room: 'cd_vault', name: 'The Censor', models: ['cd_censor'], pal: ['Royal'], hp: 78000, damage: 240, reach: 3.2, loot: 8 },
+  { key: 'censor', room: 'cd_vault', name: 'The Censor', models: ['cd_censor'], pal: ['Royal'], hp: 28500, damage: 175, reach: 3.2, loot: 8 },
 ];
 const dWarnings = {
   cen_open: 'The Censor. He burns what is not to be read, and strikes out who read it: when he opens the Index and reads, every name he can see is struck. Put a rank of cases between you and him before he finishes.',
@@ -330,8 +330,8 @@ const hPacks = [
   { key: 'ch_walk', room: 'ch_sanct', pick: KNIGHTS, n: 2, pal: ['Skullwhite'], at: [-8, -30], r: 1, walk: [[-8, -96], [-8, -108], [-8, -116]] },
 ];
 const hBosses = [
-  { key: 'starreader', room: 'ch_observ', name: 'The Star-Reader', models: ['ch_starreader'], pal: ['Bloodred'], hp: 86000, damage: 280, reach: 3.2, loot: 8, at: [0, 5] },
-  { key: 'sexton', room: 'ch_ante', name: 'The Sexton of the High Ward', models: ['ch_sexton'], pal: ['Skullwhite'], hp: 120000, damage: 290, reach: 4, loot: 8, gives: 'key:sexton' },
+  { key: 'starreader', room: 'ch_observ', name: 'The Star-Reader', models: ['ch_starreader'], pal: ['Bloodred'], hp: 33700, damage: 194, reach: 3.2, loot: 8, at: [0, 5] },
+  { key: 'sexton', room: 'ch_ante', name: 'The Sexton of the High Ward', models: ['ch_sexton'], pal: ['Skullwhite'], hp: 39600, damage: 202, reach: 4, loot: 8, gives: 'key:sexton' },
 ];
 const hWarnings = {
   str_open: 'The Star-Reader. He brings his sky down a quarter at a time: when he calls the eclipse, three quarters of the room burn and one is dark. Stand in the dark.',
@@ -399,7 +399,7 @@ export const HIGH_WARD = {
     ['ch_roost', 'ch_roost', [-42, 3, -120], [-60, 1.4, -134]],
     ['ch_ante', 'ch_ante', [-16, 4, -174], [8, 3, -206]],
   ],
-  last: 'sexton', tough: { hp: 32, damage: 3.3 }, pay: { xp: 80000, gold: 11000 },
+  last: 'sexton', tough: { hp: 26, damage: 2.8 }, pay: { xp: 80000, gold: 11000 },
   names: { Necromancers: 'CANTOR', 'Plague Knights': 'SANCTUARY WARDEN', Harpies: 'COURT HARPY', 'Possessed Knights': 'DEAD GENERAL', 'Haunted Mannequins': 'EMPTY GLASS', "Velscour's Knights": 'HIGH WARD KNIGHT', 'Night Paralysis Demons': 'STAR-WARDEN', 'Plague Giants': 'TALLYMAN', 'Giant Skeleton Knights': 'BONE SENTINEL' },
   look: { ...LOOK, light: [1, 0.34, 0.2], fire: [1, 0.36, 0.2] },
   words: { enter: 'Castle Velscour: the High Ward. His own.', clear: 'The Sexton of the High Ward is dead! The way up to the Keep is open.', wipe: 'You fall... and wake at the head of the Sanctuaries Stair.' },

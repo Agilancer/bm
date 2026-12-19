@@ -182,12 +182,20 @@ export class Warrens {
       return;
     }
     const d = this.delve, [ix, iz] = toWorld(d.exitIn.x, d.exitIn.z, d), [ox, oz] = toWorld(d.exitOut.x, d.exitOut.z, d);
+    // A knockback or a backwards dodge at the Aqueduct Head could take you
+    // straight through the gate. During a pursuit, walk forward facing out
+    // to retreat deliberately. Uncontested gates still work from any angle.
+    const crossing = yaw => {
+      if (!sim.tripo?.slots().some(k => !k.dead && k.aggro && k.lair?.delve === d.key)) return true;
+      return !(p.dodgeT > 0) && sim.input[INPUT.MOVE_Z] > .15 && Math.cos(p.yaw - yaw) < -.25;
+    };
     // (Open OUT_ARM seconds after the last boss falls, not the moment it does: its hoard comes down first, and the way out
     // opens with a word and a sound of its own, step(). A last boss down in an earlier game's open already.)
     const cleared = this.down.has(d.last) && sim.time >= (this.outAt[d.key] ?? -1e9);
     // (A sewer's gate into the next sector: you're stood in front of that one's gate back, with your party.)
     const link = !this.fight && (d.links || []).find((l) => near(...toWorld(l.x, l.z, d), 1.6));
     // (A gate shut till a boss has died: its word, now and then, and you stay where you are. src/core/delve-castle.js shut.)
+    if (link && !crossing(link.yaw)) return;
     if (link && !this.open(link)) { this.warn(WARN[link.word], 12); return; }
     if (link) {
       const o = delveByKey(link.to), back = o.links[link.n], [bx, bz] = toWorld(back.x, back.z, o);
@@ -203,6 +211,7 @@ export class Warrens {
     }
     // (Up the ladder under a second mouth: out at that mouth.)
     const up = !this.fight && (d.ways || []).find((w) => near(...toWorld(w.in.x, w.in.z, d), 1.6));
+    if (up && !crossing(up.in.yaw)) return;
     if (up) {
       this.portalCd = 3;
       this.carry(up.x + Math.sin(up.yaw) * 4, up.z + Math.cos(up.yaw) * 4, up.yaw);
@@ -210,8 +219,9 @@ export class Warrens {
       sim.event(EV.DELVE, DELVE.LEAVE, this.downIn(d), DELVES.indexOf(d));
       return;
     }
-    const out = near(ix, iz, 1.6) || (cleared && near(ox, oz, 1.8));
-    if (out && !this.fight) {
+    const entrance = near(ix, iz, 1.6);
+    const out = entrance || (cleared && near(ox, oz, 1.8));
+    if (out && !this.fight && crossing(entrance ? d.exitIn.yaw ?? Math.PI : d.exitOut.yaw ?? 0)) {
       this.portalCd = 3;
       // Out in front of its portal on the land, facing away from it.
       const o = d.portal;
@@ -447,8 +457,12 @@ export class Warrens {
     m.boss = true; m.bossKey = b.key;
     const n = b.models.indexOf(m.opts.model);
     m.hp = m.maxHp = b.hp;
-    Object.assign(m.opts, { damage: b.damage, reach: b.reach, sight: 30, leash: 200, lootKind: b.loot, name: (b.names || [])[n] || b.name, pause: 0.9 });
-    m.opts.base = { damage: b.damage, pause: 0.9, speed: m.opts.speed };
+    // Solo bosses have nobody else to chase. Leave a gap for the player to
+    // cast or reposition between swings, without delaying telegraphed mechanics.
+    const solo = this.delve?.party === false;
+    const pause = solo ? 1.6 : 0.9;
+    Object.assign(m.opts, { damage: b.damage, reach: b.reach, sight: 30, leash: 200, lootKind: b.loot, name: (b.names || [])[n] || b.name, pause });
+    m.opts.base = { damage: b.damage, pause, speed: m.opts.speed };
     m.opts.hp = b.hp;
     if (b.key === 'venomaw') { m.breathCd = 1e9; m.opts.breathRange = 14; m.opts.breathDps = 26; m.opts.radius = 2.2; }
     // (A boss fights as itself, by its own deck: never a breath of its own accord, never stood stock-still because it's

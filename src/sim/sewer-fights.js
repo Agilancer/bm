@@ -110,8 +110,8 @@ export const SEWER_FIGHTS = {
     open: 'spq_open', pace: [4.2, 3.2, 0.35], turn: [20, 4], enrage: [240, 2, 'spq_enrage'],
     deck: ['spit', 'venom', 'web', 'leap', 'bite'],
     adds: [
-      { at: 0.7, warn: 'spq_brood', n: 3, pick: ['hd_spiderling'], from: 'doors', hp: 900, damage: 30, name: 'BROOD', pal: ['Nightshade'], setUp: brood },
-      { at: 0.35, warn: 'spq_brood', n: 4, pick: ['hd_spiderling'], from: 'doors', hp: 900, damage: 30, name: 'BROOD', pal: ['Nightshade'], setUp: brood },
+      { at: 0.7, warn: 'spq_brood', n: 3, pick: ['hd_spiderling'], from: 'doors', hp: 440, damage: 30, name: 'BROOD', pal: ['Nightshade'], setUp: brood },
+      { at: 0.35, warn: 'spq_brood', n: 4, pick: ['hd_spiderling'], from: 'doors', hp: 440, damage: 30, name: 'BROOD', pal: ['Nightshade'], setUp: brood },
     ],
     moves: {
       spit: { clip: 'atk2', secs: 1.3, warn: 'spq_spit', go: (W, f, m, t, P) => MOVES.spitFan(P, m, t, K(m, 0.8), { n: 5 }) },
@@ -139,8 +139,8 @@ export const SEWER_FIGHTS = {
     open: 'gwm_open', pace: [4.6, 3.5, 0.3], turn: [24, 4], enrage: [280, 2, 'gwm_enrage'],
     deck: ['spew', 'slam', 'silt', 'bite'],
     adds: [
-      { at: 0.65, warn: 'gwm_young', n: 3, pick: ['ps_mainworm'], from: 'doors', hp: 1400, damage: 34, name: 'WORMLING', pal: ['Cobalt'] },
-      { at: 0.3, warn: 'gwm_young', n: 4, pick: ['ps_mainworm'], from: 'doors', hp: 1400, damage: 34, name: 'WORMLING', pal: ['Cobalt'] },
+      { at: 0.65, warn: 'gwm_young', n: 3, pick: ['ps_mainworm'], from: 'doors', hp: 620, damage: 34, name: 'WORMLING', pal: ['Cobalt'] },
+      { at: 0.3, warn: 'gwm_young', n: 4, pick: ['ps_mainworm'], from: 'doors', hp: 620, damage: 34, name: 'WORMLING', pal: ['Cobalt'] },
     ],
     moves: {
       spew: { clip: 'breath', secs: 1.6, warn: 'gwm_spew', go(W, f, m, t, P) { for (const turn of [-0.5, 0, 0.5]) P.mark({ shape: 'line', x: m.x, z: m.z, yaw: yawTo(m, t) + turn, r: 18, w: 1.1, fuse: 1.1, dmg: K(m, 1.0), life: 3, dps: K(m, 0.4), elem: POISON, from: m, tag: 'spew' }); } },
@@ -191,14 +191,14 @@ export const SEWER_FIGHTS = {
     open: 'dab_open', pace: [4.2, 3.2, 0.4], turn: [24, 4], enrage: [260, 2, 'dab_enrage'],
     deck: ['circle', 'bones', 'eyes', 'wall'],
     adds: [
-      { at: 0.75, warn: 'dab_chapter', n: 3, pick: DROWNED, from: 'edge', places: 3, hp: 1800, damage: 40, name: 'DROWNED BROTHER', pal: ['Drowned'], setUp: brother },
-      { at: 0.4, warn: 'dab_chapter', n: 4, pick: DROWNED, from: 'edge', places: 4, hp: 1800, damage: 40, name: 'DROWNED BROTHER', pal: ['Drowned'], setUp: brother },
+      { at: 0.75, warn: 'dab_chapter', n: 3, pick: DROWNED, from: 'edge', places: 3, hp: 740, damage: 40, name: 'DROWNED BROTHER', pal: ['Drowned'], setUp: brother },
+      { at: 0.4, warn: 'dab_chapter', n: 4, pick: DROWNED, from: 'edge', places: 4, hp: 740, damage: 40, name: 'DROWNED BROTHER', pal: ['Drowned'], setUp: brother },
     ],
     moves: {
       // (Six seconds, not ten: so the floor can't fill.)
       circle: { clip: 'atk1', secs: 1.3, warn: 'dab_circle', go(W, f, m, t, P) { for (const b of new Set([t, W.farthest(m)])) P.mark({ x: b.x, z: b.z, r: 3.2, fuse: 1.6, dmg: K(m, 1.1), life: 6, dps: K(m, 0.9), elem: DRAIN, follow: b, lock: 0.5, from: m, tag: 'circle' }); } },
       bones: { clip: 'atk3', secs: 1.3, warn: 'dab_bones', go(W, f, m, t, P) { for (const turn of [-0.45, 0, 0.45]) P.march(m.x, m.z, yawTo(m, t) + turn, 10, 1.9, 0.14, { r: 1.25, fuse: 0.85, dmg: K(m, 1.4), knock: 2, elem: BONE, from: m, tag: 'bones' }); } },
-      eyes: { clip: 'atk2', at: 0.45, secs: 1.3, warn: 'dab_eyes', go: (W, f, m, t, P) => MOVES.seekers(P, m, t, K(m, 0.42), { n: 3, elem: VOID }) },
+      eyes: { clip: 'atk2', at: 0.45, secs: 1.3, warn: 'dab_eyes', go: (W, f, m, t, P) => MOVES.seekers(P, m, t, K(m, 0.36), { n: 2, elem: VOID }) },
       wall: { clip: 'atk5', at: 0.45, secs: 1.3, warn: 'dab_wall', go: (W, f, m, t, P) => MOVES.boltWall(P, m, t, K(m, 0.7), { width: 18, n: 11, speed: 7.5, elem: DRAIN }) },
     },
   },
@@ -208,8 +208,8 @@ export const SEWER_FIGHTS = {
     open: 'lmp_open', pace: [4.0, 3.0, 0.4], turn: [22, 4], enrage: [260, 2, 'lmp_enrage'],
     deck: ['pots', 'fan', 'wheel', 'cleave'],
     adds: [
-      { at: 0.7, warn: 'lmp_wicks', n: 3, pick: WICKS, from: 'doors', hp: 2000, damage: 42, name: 'WICK-MAN', pal: ['Sulphur'], setUp: wick },
-      { at: 0.35, warn: 'lmp_wicks', n: 4, pick: WICKS, from: 'doors', hp: 2000, damage: 42, name: 'WICK-MAN', pal: ['Sulphur'], setUp: wick },
+      { at: 0.7, warn: 'lmp_wicks', n: 3, pick: WICKS, from: 'doors', hp: 880, damage: 42, name: 'WICK-MAN', pal: ['Sulphur'], setUp: wick },
+      { at: 0.35, warn: 'lmp_wicks', n: 4, pick: WICKS, from: 'doors', hp: 880, damage: 42, name: 'WICK-MAN', pal: ['Sulphur'], setUp: wick },
     ],
     moves: {
       pots: { clip: 'atk2', secs: 1.3, warn: 'lmp_pots', go: (W, f, m, t, P) => MOVES.firepots(P, m, t, K(m, 0.8)) },

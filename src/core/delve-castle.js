@@ -216,7 +216,7 @@ const packs = [
   { key: 'cl_eway', room: 'cl_bunks', pick: KNIGHTS, n: 2, pal: ['Oxblood'], at: [-18, 11], r: 1, walk: [[60, 0], [34, 4], [12, 4]] },
 ];
 const bosses = [
-  { key: 'gatecaptain', room: 'cl_yard', name: 'The Gate Captain', models: ['cl_captain'], pal: ['Oxblood'], hp: 62000, damage: 230, reach: 3.4, loot: 8 },
+  { key: 'gatecaptain', room: 'cl_yard', name: 'The Gate Captain', models: ['cl_captain'], pal: ['Oxblood'], hp: 20500, damage: 152, reach: 3.4, loot: 8 },
 ];
 const warnings = {
   gcp_open: "The Gate Captain. While his garrison stands with him, their shields cover him: bring them down first. When he drops the gate's teeth, don't be under their slots. (Not ready for him? The servants' doors in the Gate Passage go round.)",
@@ -257,7 +257,7 @@ export const LOWER_WARD = {
     { id: 'aqhead', room: 'cl_aqhead', x: -111.6, z: -186, yaw: PI / 2, loot: 2 },
   ],
   vistas: [{ id: 'aqueduct_head', name: 'the Aqueduct Head', room: 'cl_aqhead', x: -100, z: -176, r: 5 }],
-  last: 'gatecaptain', tough: { hp: 22, damage: 2.5 }, pay: { xp: 36000, gold: 5200 },
+  last: 'gatecaptain', tough: { hp: 17, damage: 2.15 }, pay: { xp: 36000, gold: 5200 },
   names: { "Velscour's Knights": 'GARRISON KNIGHT', 'Plague Knights': 'GATE WARDEN', 'The Possessed': 'SCULLION', Kobolds: 'TURNSPIT', 'Haunted Mannequins': 'EMPTY HARNESS', 'Night Paralysis Demons': 'FORGE-WRAITH', 'Dead Children': 'THE FORGOTTEN', 'Plague Giants': 'GAOLER' },
   look: { wall: 'ashlar', foot: 'dark:block', floor: 'flags', banner: 'p2_banner_skull', roof: 'dark:stone', flame: 'dark:flame', light: [1, 0.4, 0.16], fire: [1, 0.44, 0.18], every: 8, high: 3, glow: 2.5, lit: true, beam: 'dark:stone', bays: 'chains' },
   words: { enter: "Castle Velscour: the Lower Ward. His garrison holds the gate; the servants' ways run behind the walls.", clear: 'The Gate Captain is dead! The gate is yours.', wipe: 'You fall... and wake in the Gate Passage.' },
@@ -471,7 +471,7 @@ const mPacks = [
   { key: 'cm_hway', room: 'cm_horns', pick: KNIGHTS, n: 2, pal: ['Abyssal'], at: [-2, 2], r: 1, walk: [[56, -144], [40, -144], [28, -144]] },
 ];
 const mBosses = [
-  { key: 'feast', room: 'cm_hall', name: 'The Feast That Walks', models: ['cm_feast'], pal: ['Oxblood'], hp: 96000, damage: 300, reach: 4.2, loot: 8 },
+  { key: 'feast', room: 'cm_hall', name: 'The Feast That Walks', models: ['cm_feast'], pal: ['Oxblood'], hp: 29400, damage: 187, reach: 4.2, loot: 8 },
 ];
 const mWarnings = {
   fea_open: 'The Feast That Walks. His servers bring him his courses through the doors by the screens: every one that reaches him feeds him. Cut them down on the way. When he heaves the tables, get into the aisle; when he sweeps the aisle, get in among the benches.',
@@ -521,7 +521,7 @@ export const MIDDLE_WARD = {
     { id: 'stacks', room: 'cm_stacks', x: -10.4, z: -191, yaw: PI / 2, loot: 2 },
   ],
   vistas: [{ id: 'ancient_library', name: 'the Ancient Library', room: 'cm_library', x: 12, z: -158, r: 5 }, { id: 'horn_walk', name: 'the Horn Galleries', room: 'cm_horns', x: 64, z: -150, r: 5 }],
-  last: 'feast', tough: { hp: 27, damage: 2.9 }, pay: { xp: 54000, gold: 7400 },
+  last: 'feast', tough: { hp: 23, damage: 2.55 }, pay: { xp: 54000, gold: 7400 },
   names: { "Velscour's Knights": 'COURT KNIGHT', 'Haunted Mannequins': 'EMPTY LIVERY', 'The Possessed': 'SITTER', 'Night Paralysis Demons': 'INKSHADE', Harpies: 'HORNWING', Necromancers: 'ARCHIVIST', 'Plague Knights': 'STILLWARDEN', 'Giant Spiders': 'THORN SPIDER' },
   look: { wall: 'ashlar', foot: 'dark:block', floor: 'flags', banner: 'p2_banner_skull', roof: 'dark:stone', flame: 'dark:flame', light: [1, 0.46, 0.2], fire: [1, 0.5, 0.22], every: 8, high: 3, glow: 2.5, lit: true, beam: 'dark:stone', bays: 'chains' },
   words: { enter: "Castle Velscour: the Middle Ward. His court's: the Great Hall, the Gallery, the Library.", clear: 'The Feast That Walks is dead! His hall is quiet.', wipe: 'You fall... and wake in the Middle Gate.' },

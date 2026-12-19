@@ -5,6 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOSSES, DELVES, caveFloorY, caveRoom, delveAt, delveByKey, roomOf, toWorld } from '../src/core/dungeon.js';
+import { Warrens } from '../src/sim/dungeon.js';
+import { INPUT } from '../src/core/layout.js';
 import { SEWERS } from '../src/core/delve-sewers.js';
 import { SEWER_MOUTHS, inSealSquare } from '../src/core/phobos-seals.js';
 import { cityIn } from '../src/core/east.js';
@@ -18,6 +20,28 @@ import { MATS, makeRng } from '../src/items/items.js';
 import { capsOf } from '../src/items/drops.js';
 
 const DOWN = POSTED.filter((p) => p.sewer);
+
+test('the Aqueduct gate ignores retreating steps and knockback but allows a deliberate escape', () => {
+  const d = delveByKey('lowerward'), gate = d.links.find(l => l.to === 'highconduits');
+  const [x, z] = toWorld(gate.x, gate.z, d);
+  const enemy = { aggro: true, lair: { delve: d.key } };
+  const player = { x, z, y: 0, yaw: gate.yaw };
+  const input = new Float32Array(128);
+  const w = new Warrens({ player, input, time: 5, world: { height: () => 0 }, tripo: { slots: () => [enemy] }, event() {} });
+  w.inside = true; w.delve = d;
+  let trips = 0;
+  w.carry = () => { trips++; };
+  input[INPUT.MOVE_Z] = -1; w.portals();
+  player.yaw += Math.PI; input[INPUT.MOVE_Z] = 0; w.portals();
+  player.dodgeT = .1; input[INPUT.MOVE_Z] = 1; w.portals();
+  assert.equal(trips, 0);
+  player.dodgeT = 0; w.portals();
+  assert.equal(w.delve.key, 'highconduits');
+  assert.equal(trips, 1);
+  enemy.aggro = false; w.portalCd = 0; w.delve = d;
+  player.yaw = gate.yaw; input[INPUT.MOVE_Z] = -1; w.portals();
+  assert.equal(trips, 2);
+});
 
 test('a backward dodge under the Rise does not send the player up the ladder', () => {
   const d = delveByKey('charnelruns'), room = roomOf('pc_rise'), ladder = d.ways[0].in;
