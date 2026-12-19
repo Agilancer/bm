@@ -10,7 +10,7 @@ import { FOE } from './foespells.js';
 import { TRICKS, tryTrick } from './moves.js';
 import { ELEM, FX } from './spells.js';
 import { parseGLB } from '../core/glb.js';
-import { dropFile } from '../core/files.js';
+import { dropFile, lanes } from '../core/files.js';
 import { C, C_HERO, C_PROPS, EV } from '../core/layout.js';
 import { carryMat4 } from '../core/carry.js';
 import { clamp, mat4FromQT, quatMul, quatRotate, quatYaw, wrapAngle } from '../core/math.js';
@@ -53,9 +53,13 @@ const HUMAN_SPHERES = [['Hips', 0.13], ['Spine2', 0.14], ['Head', 0.09], ['LeftU
 // ---- models ------------------------------------------------------------------------------------------------------
 
 const rigs = new Map();   // id -> Promise of a rig, the clips made ready for the game; kept, newest last
-let RIGS_KEPT = 14;
+const loading = new Map();
+let RIGS_KEPT = 14, loadRig = task => task();
 // (A phone's fewer: the boot message's, from its tier, src/gfx/gpu.js tripoRigs; lighter still after the browser's closed the game.)
-export function keepRigs(n) { if (n > 0) RIGS_KEPT = n | 0; }
+export function keepRigs(n, lean = false) {
+  if (n > 0) RIGS_KEPT = n | 0;
+  loadRig = lean ? lanes(1) : task => task();
+}
 
 export function prepareRig(id, meta, buffer) {
   const glb = parseGLB(buffer);
@@ -188,18 +192,25 @@ function underParents(glb, rig, scale) {
   }
 }
 
-function rigFor(id, meta, base) {
-  let r = rigs.get(id);
-  if (r) { rigs.delete(id); rigs.set(id, r); return r; }
-  r = fetch(`${base}${TRIPO_BASE}${meta?.src || id}.glb`).then((res) => {
+// Pending downloads are separate from the LRU. A pack larger than the
+// cache can still share one download per model, even while queued.
+export function rigFor(id, meta, base) {
+  const cached = rigs.get(id);
+  if (cached) { rigs.delete(id); rigs.set(id, cached); return cached; }
+  if (loading.has(id)) return loading.get(id);
+  const request = loadRig(async () => {
+    const res = await fetch(`${base}${TRIPO_BASE}${meta?.src || id}.glb`);
     if (!res.ok) throw new Error(`${id}: ${res.status}`);
-    return res.arrayBuffer();
-  }).then((b) => { const rig = prepareRig(id, meta, b); dropFile(b); return rig; });
-  // (A fetch that failed is forgotten, so the next to want it asks again rather than being refused for the session.)
-  r.catch(() => { if (rigs.get(id) === r) rigs.delete(id); });
-  rigs.set(id, r);
-  while (rigs.size > RIGS_KEPT) rigs.delete(rigs.keys().next().value);
-  return r;
+    const buffer = await res.arrayBuffer();
+    try { return prepareRig(id, meta, buffer); }
+    finally { dropFile(buffer); }
+  }).then(rig => {
+    rigs.set(id, request);
+    while (rigs.size > RIGS_KEPT) rigs.delete(rigs.keys().next().value);
+    return rig;
+  }).finally(() => loading.delete(id));
+  loading.set(id, request);
+  return request;
 }
 
 // ---- an empty slot -----------------------------------------------------------------------------------------------
