@@ -1,11 +1,17 @@
 // Positions for individual props, in metres. Ground scenery lives at the
 // edges of paths, like the small non-blocking props in the streamed city.
+import { roomOf } from './dungeon.js';
 import { terrainHeight } from './terrain.js';
 
 const half = Math.PI / 2;
 export function landmarkProps() {
   const places = [];
   const outside = (id, x, z, size, yaw = 0, y = terrainHeight(x, z) - .04) => places.push({ id, x, y, z, size, yaw });
+  const inside = (room, id, dx, dz, lift, size, yaw = 0) => {
+    const r = roomOf(room), d = r.delve;
+    places.push({ id, room, x: d.x + r.x + dx, y: d.y + r.y + lift, z: d.z + r.z + dz, size, yaw, range: 55 });
+  };
+
   // The western quay, upstream of the sluice. The wreck sits in the water.
   outside('wreck', 9922, 337, 7.8, -.42, 54.1);
   outside('crane', 9913, 334, 5.6, half);
@@ -29,5 +35,28 @@ export function landmarkProps() {
   outside('idol', 9641, -473, 4.5, .9 + Math.PI);
   outside('altar', 9635, -464, 3.4, half);
 
+  // Lower Ward, beside the armour racks and clear of the road.
+  outside('ballista', 10825, 22, 6.2, -1.9);
+  outside('ram', 10835, 21, 6.6, -1.4);
+  outside('arrows', 10823, 26, 2.4, -1.3);
+  outside('trophy', 10844, 26, 3.9, -1.9);
+  outside('oil', 10839, 25, 2.6, .4);
+  outside('mantlet', 10830, 19, 3, 1.85);
+
+  // The high table stands on a half-metre dais. Leave the centre aisle
+  // and the lanes of the table sweep open.
+  inside('cm_hall', 'boar', -14, 2, 1.35, 2.2, half);
+  inside('cm_hall', 'cake', 10, -7, .85, 1.1, -.3);
+  inside('cm_hall', 'chalice', -14, .1, 1.35, .77);
+  inside('cm_hall', 'stag', 5.5, 13.3, 5.2, 3.1, half);
+  inside('cm_hall', 'throne', -18, 2, .5, 4, 0);
+  inside('cm_hall', 'wine', 20, 11.7, 0, 3, half);
+
+  inside('au_still', 'still', 11, -12, 0, 4.3, -1);
+  inside('au_jars', 'tank', -9, 10, 0, 4.4, 2.1);
+  inside('au_cold', 'table', 8, 7.8, 0, 3.2, .5);
+  inside('au_cupboard', 'press', 2, 3.6, 0, 2, Math.PI);
+  inside('au_still', 'orrery', -10.8, 12.7, 0, 3.7, 1.7);
+  inside('au_jars', 'vials', 1, 8, .85, 1.14, Math.PI);
   return places;
 }

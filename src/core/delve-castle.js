@@ -352,7 +352,7 @@ const mProps = [];
   // ---- the Great Hall: the high table on its dais, his chair behind it facing down the hall, his mark on the wall over it;
   // two long tables and their benches, what's left of the feast on them; a great hearth in each long wall; chandeliers; the
   // hunt in tapestry. (The north door, behind the high table, opens once he's dead: exitOut.)
-  add('table', -90, -56, { hx: 0.7, hz: 5, cloth: 'blood:cloth_red' }); add('seat', -94, -56, { hx: 1.1, hz: 0.9, yaw: PI / 2, stone: 'dark:stone' });
+  add('table', -90, -56, { hx: 0.7, hz: 5, cloth: 'blood:cloth_red' }); // The chair streams with the feast in landmark-props.js.
   // (The far end lit: a chandelier over the high table, a brazier either side of his chair, so the dais is the room's end.)
   add('chandelier', -90, -56, { up: 6.5, hang: true }); add('brazier', -95.5, -50.5); add('brazier', -95.5, -61.5);
   add('daylight', -86, -58, { r: 3.2, window: true });
