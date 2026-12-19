@@ -28,6 +28,12 @@ export const swapCode = ([dh, sat, val]) => 10 + ((dh % 1) + 1) % 1 + 2 * Math.r
 export const dyeCode = ([d, l, a, v, hair = 0]) => 1000 + (d & 15) + 16 * (l & 15) + 256 * (a & 3) + 1024 * (v & 15) + 131072 * (hair & 7);
 const infoOf = (swap) => (swap.dye ? dyeCode(swap.dye) : swapCode(swap.tint));
 
+// Load well beyond the end of a phone's shadows. The wider release radius
+// keeps a turn at the edge of town from fetching the same body twice.
+export function nearFolk(w, px, pz, resident = false) {
+  return !!w && Math.hypot(w.x - px, w.z - pz) <= (resident ? 240 : 160);
+}
+
 export class FolkBodies {
   constructor(renderer, map) {
     this.r = renderer; this.map = map;
@@ -80,14 +86,17 @@ export class FolkBodies {
       const b = this.bodies[i], k = this.made.get(i);
       if (!b || !k) return;
       this.bodies[i] = null; this.made.delete(i);
+      this.map.inbox[FIN.SEEN + i] = 0;
       deferDestroy(r.device, b.outBuf, b.palette, b.params, b.ubo);
       for (const q of b.parts || []) deferDestroy(r.device, q.srcBuf, q.outBuf, q.palette, q.params, q.IB, q.sideVB, q.lodIB, q.ubo);
       for (const f of k.files) untexture(f);
-      geo.get(k.mk)?.then((g) => {
-        if (--g.live > 0 || donors.has(k.mk)) return;
+      // Remove the last reference before next() can start a new load that
+      // would otherwise pick up a mesh already scheduled for destruction.
+      const g = k.mesh;
+      if (--g.live === 0 && !donors.has(k.mk)) {
         geo.delete(k.mk);
         deferDestroy(r.device, g.base.srcBuf, g.base.IB, g.base.sideVB, g.base.lodIB);
-      }, () => {});
+      }
       left.add(i);
     };
     // (Whoever's nearest you next, each time: the town's, when you start in it; a small town's own people when you've come
@@ -108,6 +117,7 @@ export class FolkBodies {
     // city's wall, together, as you came out of a seal outside it, on top of the city's own cells: an iPhone's browser closed
     // the game. Whoever's waiting their turn waits apart: the rest go on loading round them.)
     const lean = !!r.tier.lean;
+    const stream = r.gpu.mobile;
     const crowdN = lean ? Math.min(CROWD_LEAN, r.tier.folkCrowd || CROWD_LEAN) : Infinity;
     const crowd = PEOPLE.filter((p) => p.crowd);
     // (Past the phone's few, only those a quest wants, src/folk/questcrowd.js: loaded as you come into their district, and
@@ -127,19 +137,28 @@ export class FolkBodies {
       if (now - lookedAt < 3000) return;
       lookedAt = now;
       const px = this.map.inbox[FIN.PX], pz = this.map.inbox[FIN.PZ];
-      for (const i of this.made.keys()) if (asked(i) && !questUp(PEOPLE[i], px, pz, QUEST_LET_GO)) unload(i);
+      for (const i of this.made.keys()) {
+        if ((stream && this.slot && !nearFolk(this.where(i), px, pz, true)) ||
+            (asked(i) && !questUp(PEOPLE[i], px, pz, QUEST_LET_GO))) unload(i);
+      }
     };
     const next = () => {
       const px = this.map.inbox[FIN.PX], pz = this.map.inbox[FIN.PZ];
       let best = -1, bd = Infinity;
-      for (const k of left) { if (!open(k)) continue; const w = this.where(k), d = w ? Math.hypot(w.x - px, w.z - pz) : 1e9 + k; if (d < bd) { bd = d; best = k; } }
+      for (const k of left) {
+        if (!open(k)) continue;
+        const w = this.where(k);
+        if (stream && !nearFolk(w, px, pz)) continue;
+        const d = w ? Math.hypot(w.x - px, w.z - pz) : 1e9 + k;
+        if (d < bd) { bd = d; best = k; }
+      }
       if (best >= 0) left.delete(best);
       return best;
     };
     const nap = (ms) => new Promise((res) => setTimeout(res, ms));
     let wave = null;
     // (A phone with quest folk to load and let go of keeps on: whoever's let go waits in `left` again.)
-    const keepOn = lean && PEOPLE.some((p, k) => asked(k));
+    const keepOn = stream || (lean && PEOPLE.some((p, k) => asked(k)));
     while (left.size || keepOn) {
       // (On a phone, never while the city's cells are coming in: the two together were what closed it. src/gfx/phobos-near.js.)
       if (lean) for (let n = 0; n < 60 && r.phobosNear?.waiting; n++) await nap(250);
@@ -147,7 +166,7 @@ export class FolkBodies {
       // (The town's own all in: loaded, as it was once only the crowd and the castle's were left.)
       if (!this.loaded) { let rest = false; for (const k of left) if (!PEOPLE[k].crowd && !PEOPLE[k].late) { rest = true; break; } if (!rest) this.loaded = true; }
       const i = next();
-      if (i < 0) { await nap(4000); continue; }
+      if (i < 0) { if (stream && this.slot) this.loaded = true; await nap(stream ? 450 : 4000); continue; }
       const p = PEOPLE[i], w = p.late ? 'late' : p.crowd ? 'crowd' : null;
       if (w && w !== wave) { wave = w; noteEvent(w === 'crowd' ? 'folk phobos' : 'folk castle'); }
       try {
@@ -157,7 +176,7 @@ export class FolkBodies {
         const g = await model(mk);
         const sk = g.used++ ? r.cloneSkinned(g.base) : g.base;
         g.live = (g.live || 0) + 1;
-        const made = { mk, files: [swap?.c || m.c, m.n, m.m] };
+        const made = { mk, mesh: g, files: [swap?.c || m.c, m.n, m.m] };
         this.made.set(i, made);
         const [alb, nrm, mr] = await maps(swap?.c || m.c, m.n, m.m);
         const ubo = r.device.createBuffer({ size: UBO_BYTES, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });

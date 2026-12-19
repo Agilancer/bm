@@ -13,7 +13,9 @@ export class ClipBank {
     this.count = meta.skeleton.length;
     this.clips = {};
     const rot = new Int16Array(bin, 0, meta.pelvisByteOffset >> 1);
-    const pel = new Float32Array(bin, meta.pelvisByteOffset);
+    // Each pelvis track is a view. Copy just the tail so the views don't
+    // retain the entire packed rotation bank after it has been expanded.
+    const pel = new Float32Array(bin, meta.pelvisByteOffset).slice();
     for (const [name, c] of Object.entries(meta.clips)) {
       const tracks = new Array(this.count).fill(null);
       for (const [j, off, still] of c.tracks) {
