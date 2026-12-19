@@ -120,3 +120,18 @@ test('round with a fire wheel: never caught by an arm, and never out of reach of
   // (Nowhere near it: nothing to do with it.)
   assert.equal(wheelSpot({ shape: 'cross', x: 0, z: 0, r: 11, w: 0.75, arms: 4, spin: 0.7, live: true, yaw: 0 }, 20, 0), null);
 });
+
+test('ground cues distinguish shared hits and waves without changing the footprint', async () => {
+  const { Perils } = await import('../src/sim/perils.js');
+  const calls = [];
+  const p = new Perils({ world: { height: () => 0 }, casting: { fx: (...args) => calls.push(args) } });
+  p.mark({ r: 4, seed: 1 });
+  p.mark({ r: 4, seed: 1, share: true, soak: true });
+  p.mark({ r: 4, seed: 1, soak: true, tag: 'sp_fever' });
+  p.mark({ shape: 'ring', r: 4, r0: 3, jump: true });
+  p.mark({ shape: 'cross', r: 4, arms: 7 });
+  p.drawMarks();
+  assert.deepEqual(calls.map(a => a.at(-1)), [0, 8, 0, 17, 4.07]);
+  assert.deepEqual(calls[0].slice(0, -1), calls[1].slice(0, -1));
+  assert.equal(calls[3][7], 0.75);
+});

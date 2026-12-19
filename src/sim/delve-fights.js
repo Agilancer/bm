@@ -1263,7 +1263,7 @@ export const FIGHTS = {
         rite.on = t;
         // (It lands on every one of you, wherever you are: what each takes is the whole of it shared by however many stood
         // in the circle. Nobody in it, and each takes it all. Leaving it saves nobody.)
-        rite.grave = P.mark({ x: t.x, z: t.z, r: 4.6, fuse: 5.2, follow: t, lock: 0.15, soak: true, elem: LIGHT, from: m, tag: 'grave', then: (q, P2, inside) => {
+        rite.grave = P.mark({ x: t.x, z: t.z, r: 4.6, fuse: 5.2, follow: t, lock: 0.15, soak: true, elem: LIGHT, from: m, tag: 'grave', share: true, then: (q, P2, inside) => {
           const share = K(m, 3.0) / Math.max(1, inside.length);
           for (const b of W.bodies()) { P.hurt(b, share * (b.role === 'tank' ? 0.5 : 1), q.x, q.z, 0, false, 'grave'); sim.casting.burst(FX.SHOCK, LIGHT, b.x, b.y + 1, b.z, 0.5, 2, 0.4, { light: 5, lightR: 5 }); }
         } });

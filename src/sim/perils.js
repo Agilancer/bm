@@ -221,7 +221,10 @@ export class Perils {
       if (m.dim) { const k = live ? m.dim : Math.max(0.4, m.dim); alpha *= k; light *= live ? m.dim * 0.3 : k; }
       const k = SHAPE[m.shape] ?? 0;
       const A = k === 1 ? (m.r0 || 0) / R : k === 2 ? m.half : k >= 3 ? m.w / R : 0, B = k >= 3 ? m.r / R : 0;
-      c.fx(FX.MARK, m.elem, m.x, m.y + 0.06, m.z, R, Math.sin(m.yaw), A, Math.cos(m.yaw), B, alpha, light, R * 1.4, fill, m.seed, k === 4 ? 4 + (m.arms || 4) / 100 : k);
+      // Fold the action into the shape word. "soak" alone also covers
+      // scenery, tethers and debuffs which must never invite a stack.
+      const kind = k + (m.jump ? 16 : m.share ? 8 : 0) + (k === 4 ? (m.arms || 4) / 100 : 0);
+      c.fx(FX.MARK, m.elem, m.x, m.y + 0.06, m.z, R, Math.sin(m.yaw), A, Math.cos(m.yaw), B, alpha, light, R * 1.4, fill, m.seed, kind);
       // (What burns on throws its fire up now and then.)
       if (live && m.life > 0 && (m.dps > 0 || m.touch > 0) && ((sim.tick + (m.seed * 97 | 0)) & 7) === 0 && this.pointIn(m, at)) {
         const y = sim.world.height(at[0], at[1]);
