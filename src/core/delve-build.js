@@ -13,6 +13,7 @@
 
 import { hash2, vnoise } from './terrain-noise.js';
 import { tileOf } from './sites.js';
+import { hangRelics } from './delve-relics.js';
 import { dress } from './delve-dress.js';
 import { PROPS_B } from './delve-props-b.js';
 import { PROPS_A } from './delve-props-a.js';
@@ -1944,6 +1945,7 @@ export function buildDelves(K, portalWall, only = DELVES) {
       make(K, d, p, x, caveFloorY(x, z), z);
     }
     dress(K, d);
+    hangRelics(K, d);
     K.delve = d;
     portalWall(K, d.x + d.exitIn.x, d.z + d.exitIn.z, d.exitIn.yaw ?? Math.PI, `${d.tag}_in`, caveFloorY);
     portalWall(K, d.x + d.exitOut.x, d.z + d.exitOut.z, d.exitOut.yaw ?? 0, `${d.tag}_out`, caveFloorY);
