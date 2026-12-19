@@ -252,6 +252,19 @@ test('a lancer raises boards of light: they turn round him, cut what they touch,
   assert.ok(!hero.orbiting, 'and they come down again');
 });
 
+test('a ninja cancels a delayed star throw when the target has left the fight', () => {
+  const { sim, hero, foes, w, step } = stage('ninja');
+  hero.gcd = 1e9; hero.hold = 1e9;
+  const target = foes[0];
+  target.x = hero.x + 6;
+  hero.skill(sim, 'spirit_star', target);
+  assert.ok(hero.tossing);
+  for (const f of foes) { f.x += 900; f.aggro = false; }
+  hero.foe = null;
+  step(0.7);
+  assert.equal(w.shots.filter(s => s.kind === 'x').length, 0);
+});
+
 test('a boomerang knight looses fifteen that find their mark, and one of gold that comes back', () => {
   const { sim, hero, foes, w, step } = stage('boomerang');
   for (const f of foes) f.x += 2;

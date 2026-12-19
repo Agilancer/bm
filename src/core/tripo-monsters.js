@@ -47,6 +47,8 @@ export const kindOfGroup = (g) => TRIPO_KIND + GROUP_KEYS.indexOf(g);
 // (loot: what it drops and the experience it's worth, by drops.js and src/items/levels.js XP_OF: 5 the rank and file, 6 and 7
 // more, 8 a champion's, 1 a great beast's, 0 a dragon's hoard, as Velscour's black knight leaves.)
 export const MODEL_STATS = {
+  // A 1.9 m young worm shares the giant's skin, not its four-metre bite or its whole-room breath.
+  ps_mainworm: { hp: 105, damage: 13, reach: 1.65, breathRange: 6, breathDps: 7 },
   flesh_spider_demon: { name: 'FLESH DEMON', hp: 260, damage: 22, speed: 4.6, reach: 2.4, loot: 8 },
   harpy_queen: { name: 'HARPY QUEEN', hp: 150, damage: 16 },
   necromancer_lord: { name: 'NECROMANCER LORD', hp: 170, damage: 13, loot: 8 },

@@ -113,7 +113,7 @@ const westPacks = [
   { key: 'pw_over', room: 'pw_over', pick: RAKERS, n: 4, elite: SPIDERS, pal: ['Bogblack'], at: [0, 12], r: 2.5 },
 ];
 const westBosses = [
-  { key: 'spiderqueen', room: 'pw_larder', name: 'The Spider Queen', models: ['pw_queen'], pal: ['Nightshade'], hp: 24000, damage: 120, reach: 3.6, loot: 0 },
+  { key: 'spiderqueen', room: 'pw_larder', name: 'The Spider Queen', models: ['pw_queen'], pal: ['Nightshade'], hp: 10200, damage: 84, reach: 3.6, loot: 0 },
 ];
 const westWarnings = {
   spq_open: 'The Spider Queen. Out of her webs: they hold you a while, and burn. Kill her brood before they reach the cocoons.',
@@ -215,7 +215,7 @@ const sloughPacks = [
   { key: 'ps_weir', room: 'ps_weir', pick: DROWNED, n: 4, pal: ['Drowned'], at: [-6, 10], r: 4 },
 ];
 const sloughBosses = [
-  { key: 'greatworm', room: 'ps_bed', name: 'The Great Worm', models: ['ps_worm'], pal: ['Cobalt'], hp: 31000, damage: 140, reach: 5, loot: 0 },
+  { key: 'greatworm', room: 'ps_bed', name: 'The Great Worm', models: ['ps_worm'], pal: ['Cobalt'], hp: 12400, damage: 94, reach: 5, loot: 0 },
 ];
 const sloughWarnings = {
   gwm_open: 'The Great Worm. When it goes under, keep moving: it comes up where you stood.',
@@ -240,7 +240,7 @@ export const SLOUGH_MAINS = {
   portal: { x: 9861.7, z: 379.9, yaw: 0.153, r: 2.2 },
   ways: [{ x: 10062.7, z: 589.1, yaw: 0.284, in: { x: 121.4, z: -140, yaw: -PI / 2 } }],
   links: [{ x: -61.4, z: -140, yaw: PI / 2, to: 'westdrains', n: 0 }, { x: 167.4, z: -292, yaw: -PI / 2, to: 'charnelruns', n: 0 }],
-  last: 'greatworm', tough: { hp: 14, damage: 2.1 }, pay: { xp: 14000, gold: 2100 },
+  last: 'greatworm', tough: { hp: 12, damage: 1.85 }, pay: { xp: 14000, gold: 2100 },
   names: { 'The Possessed': 'THE DROWNED', 'Dead Children': 'GUTTER CHILD', 'Plague Giants': 'BLOATED THING', 'Giant Worms': 'MAIN-WORM' },
   look: { wall: 'dark:course', foot: 'dark:block', floor: 'dark:flags', roof: 'dark:stone', flame: 'frost:flame', banner: false, lamp: 'wisp', still: true, light: [0.45, 0.72, 1], fire: [0.5, 0.78, 1], every: 9, high: 2.4, glow: 1.6, lit: 0.5, beam: 'dark:block' },
   words: { enter: 'The Slough Mains. Everything the Wharf and the market throw away comes down here.', clear: 'The Great Worm is dead! The Slough Mains run clear.', wipe: 'You fall... and wake in the Wharf Outfall.' },
@@ -309,7 +309,7 @@ const charnelPacks = [
   { key: 'pc_rise', room: 'pc_rise', pick: SINGERS.concat(UNQUIET), n: 4, pal: ['Amethyst'], at: [0, 0], r: 3 },
 ];
 const charnelBosses = [
-  { key: 'drownedabbot', room: 'pc_chapter', name: 'The Drowned Abbot', models: ['pc_abbot'], pal: ['Base'], hp: 38000, damage: 160, reach: 3, loot: 0 },
+  { key: 'drownedabbot', room: 'pc_chapter', name: 'The Drowned Abbot', models: ['pc_abbot'], pal: ['Base'], hp: 14900, damage: 108, reach: 3, loot: 0 },
 ];
 const charnelWarnings = {
   dab_open: 'The Drowned Abbot. He keeps his hours: when he calls his chapter up out of the water, put them down before they reach him and give him their breath.',
@@ -335,7 +335,7 @@ export const CHARNEL_RUNS = {
   // Keep the climb out of the pack's spawn and the straight retreat from the doorway.
   ways: [{ x: 10322.1, z: -415.7, yaw: -0.675, in: { x: 57.5, z: -235.5, yaw: 0 } }],
   links: [{ x: -55.4, z: -124, yaw: PI / 2, to: 'sloughmains', n: 1 }, { x: 130, z: -265.4, yaw: 0, to: 'highconduits', n: 0 }],
-  last: 'drownedabbot', tough: { hp: 17, damage: 2.2 }, pay: { xp: 20000, gold: 3000 },
+  last: 'drownedabbot', tough: { hp: 14, damage: 2.0 }, pay: { xp: 20000, gold: 3000 },
   names: { Necromancers: 'CHARNEL-SINGER', 'Dead Children': 'THE UNBURIED', 'Bone Giants': 'OSSUARY HULK' },
   look: { wall: 'pale:course', foot: 'pale:block', floor: 'pale:flags', roof: 'pale:stone', flame: 'spore:flame', banner: false, lamp: 'bowl', still: true, light: [0.66, 0.42, 1], fire: [0.7, 0.46, 1], every: 9, high: 2.4, glow: 1.6, lit: 0.5, beam: 'pale:block' },
   words: { enter: 'The Charnel Runs. The Bone Yards drain down here, and so do their dead.', clear: 'The Drowned Abbot is dead! His chapter lies still.', wipe: 'You fall... and wake in the Bone Yards Outfall.' },
@@ -411,7 +411,7 @@ const highPacks = [
   { key: 'pa_approach', room: 'pa_approach', pick: KNIGHTS, n: 4, pal: ['Oxblood'], at: [0, 10], r: 2.5 },
 ];
 const highBosses = [
-  { key: 'lamplighter', room: 'pa_lamp', name: 'The Lamplighter', models: ['pa_lamplighter'], pal: ['Furnace'], hp: 46000, damage: 190, reach: 3.2, loot: 0 },
+  { key: 'lamplighter', room: 'pa_lamp', name: 'The Lamplighter', models: ['pa_lamplighter'], pal: ['Furnace'], hp: 17300, damage: 122, reach: 3.2, loot: 0 },
 ];
 const highWarnings = {
   lmp_open: 'The Lamplighter. He lights the dark: every fire he sets keeps burning. Keep off them, and put his wicks out before they reach a lamp.',
@@ -436,7 +436,7 @@ export const HIGH_CONDUITS = {
   portal: { x: 10152.9, z: 79.7, yaw: -0.496, r: 2.2 },
   ways: [{ x: 10591.1, z: 53.6, yaw: 1.249, in: { x: 132.6, z: -336, yaw: PI / 2 } }],
   links: [{ x: -55.4, z: -120, yaw: PI / 2, to: 'charnelruns', n: 1 }, { x: 189.4, z: -341, yaw: -PI / 2, to: 'lowerward', n: 0 }],
-  last: 'lamplighter', tough: { hp: 20, damage: 2.35 }, pay: { xp: 28000, gold: 4200 },
+  last: 'lamplighter', tough: { hp: 16, damage: 2.1 }, pay: { xp: 28000, gold: 4200 },
   names: { 'Plague Knights': 'CONDUIT WARDEN', 'Haunted Mannequins': 'WICK-MAN', "Velscour's Knights": 'KNIGHT OF THE CONDUITS', 'Night Paralysis Demons': 'SOOT-DEMON' },
   look: { wall: 'course', foot: 'block', floor: 'flags', roof: 'stone', flame: 'flame', banner: false, lamp: 'bowl', still: true, light: [1, 0.66, 0.3], fire: [1, 0.7, 0.34], every: 9, high: 2.4, glow: 1.6, lit: 0.5, beam: 'block' },
   words: { enter: 'The High Conduits. The castle\'s water comes down through here, and the old lamps still burn.', clear: 'The Lamplighter is out! The High Conduits go dark and quiet.', wipe: 'You fall... and wake in the Barracks Outfall.' },

@@ -665,6 +665,9 @@ function orbitRun(h, sim, w, m, k, line, dt) {
 function throwStar(h, sim, m, kind, hand = 0, spread = 0, big = 1) {
   const w = sim.heroWorld, c = sim.casting, P = h.power(), rk = rank(h), hp = h.handPos(hand ? 'l' : 'r');
   const d = Math.hypot(m.x - hp[0], m.z - hp[2]), a = Math.atan2(m.x - hp[0], m.z - hp[2]) + spread, v = 19;
+  // Release is delayed by the throw animation. A target may have gone through
+  // a portal since windup. Never size a returning star's lifetime to that trip.
+  if (d > 24) return;
   const base = { x: hp[0], y: hp[1], z: hp[2], vx: Math.sin(a) * v, vy: (m.y + 1.15 - hp[1]) / Math.max(0.2, d / v), vz: Math.cos(a) * v, life: Math.min(1.3, d / v + 0.25), hand, size: big };
   const drawAs = (elem, mat, n) => (cc, s) => {
     const vv = Math.hypot(s.vx, s.vy, s.vz) || 1, sz = 0.2 * s.size;
