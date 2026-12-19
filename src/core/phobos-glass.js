@@ -8,7 +8,7 @@ export function rose(K, x, y, z, nx, nz, size, cold = false) {
   const at = (u, v, depth) => [x + size * (nz * u + nx * depth), y + size * v, z + size * (-nx * u + nz * depth)];
   const ray = (a, r, d) => at(Math.cos(a) * r, Math.sin(a) * r, d);
   const pane = (m, ...p) => K.quad(m, ...p, normal);
-  const count = cold ? 9 : 11;
+  const count = K.lean ? 7 : cold ? 9 : 11;
   for (let i = 0; i < 2 * count; i++) {
     const a = tau * i / (2 * count), b = tau * (i + 1) / (2 * count);
     // Bevel the outer rim down to the wall to close the sides at oblique angles.
