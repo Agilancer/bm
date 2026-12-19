@@ -7,7 +7,7 @@ import { H } from '../core/layout.js';
 import { CUE_IDS } from '../core/opening-script.js';
 import { smoothstep } from '../core/math.js';
 import {
-  BURST_CANDLE, CANDLES, CANDLES_AT, CAVE, CAVE_LINE, CAVE_MOUTH, DAZZLE, HERD, DUST_AT, OPENING, PORTAL, REVEAL_AT, SNAP_AT, SPARK_AT,
+  BURST_CANDLE, CANDLES, CANDLES_AT, CAVE, CAVE_LINE, CAVE_MOUTH, DAZZLE, HERD, DUST_AT, OPENING, PORTAL, PORTAL_SHOT, REVEAL_AT, SNAP_AT, SPARK_AT,
   SWAP_AT,
 } from '../core/opening.js';
 
@@ -280,9 +280,7 @@ export class OpeningSound {
     const lit = stage > OPENING.WAKE || t > CANDLES_AT;
     this.loop('cave', 0.22 * cave);
     this.loop('cave_drips', 0.18 * cave);
-    // (And her hearth, lit with them: louder the nearer the story has brought you to it, as she stands at it.)
-    const atFire = stage === OPENING.WAKE ? 0.1 * smoothstep(CAVE.toHearth + 2, CAVE.toHearth + 6, t) * (1 - smoothstep(CAVE.ledger, CAVE.toYou, t)) : 0;
-    this.loop('fire_medium', lit ? (0.12 + atFire) * cave : 0);
+    this.loop('fire_medium', lit ? 0.12 * cave : 0);
     const book = [her[0], her[1] + 1.1, her[2]];
     // The summons' drone is only under her reading, up to her snap: if the story's gone past that any other way (a skip,
     // a jump), it's cut here, or it hummed under the whole game.
@@ -300,7 +298,8 @@ export class OpeningSound {
         if (crossed(CANDLES_AT)) this.fx('light_torch_1', her[0], her[1] + 2, her[2], 0.5);
         if (crossed(CANDLES_AT + 1.3)) this.fx('light_torch_2', snap[H.PX], snap[H.PY] + 2, snap[H.PZ], 0.3, 0.9);
         for (const k of CANDLES) if (crossed(k.at)) this.pop(k.x, k.y, k.z);
-        // Her name for you: the door breathes once more behind her, and the flames lean in.
+        // A low swell draws attention to the visible portal.
+        if (crossed(PORTAL_SHOT.hold)) this.breath();
         if (crossed(REVEAL_AT + 0.15)) { this.breath(); this.whine(); this.crackThud(0.4); }
         // Embers on your knuckles; the spark; the candle bursting.
         if (crossed(CAVE.hands + 0.3)) this.fx('firebuff_2', snap[H.PX], snap[H.PY] + 1.1, snap[H.PZ], 0.22, 0.9);

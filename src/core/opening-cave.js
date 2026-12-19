@@ -4,7 +4,9 @@ import { VOICE_SECONDS } from './voiced.js';
 import { voiceKey } from './voicekey.js';
 
 // Before the flash, set by hand: your eyes come open (if hazy) at GLAMOUR_AT, and the flash breaks the glamour at SWAP_AT.
-export const GLAMOUR_AT = 7.6;
+export const GLAMOUR_AT = 2.2;
+// The player is still seated. Turn through one side of the room while she crosses it.
+export const PORTAL_SHOT = { start: 8.6, hold: 10.85, back: 14.85, end: 17.1 };
 export const SWAP_AT = 19.4;
 const YOUNG = 'Lisandra';
 const GAP = 0.38;           // s between one line and the next, unless a line says otherwise
@@ -27,59 +29,55 @@ export function speechSecs(voice, text) {
 export const READ_CPS = 15;
 export const readSecs = (text) => text.length / READ_CPS + 0.6;
 
-// She has given the same speech forty-three times. This is where it goes wrong.
+// She knows where the others landed, but only the candle tells her what this stranger can do.
 const STORY = [
-  { w: 0.75, m: 'oh', text: 'You saw that?' },
-  { w: 0.25, m: 'drop', text: 'My spell fooled all forty-three of the others.', mutter: true },
+  { w: 0.65, m: 'oh', text: 'You saw my face change?' },
+  { m: 'drop', text: 'I use a spell to look younger. You just broke it.' },
   { m: 'backOff', hold: 2.25 },
-  { m: 'aim', text: 'Let’s have some light.' },
-  { m: 'snap', hold: 0.85 },
-  { m: 'candles', hold: 0.9 },
-  { m: 'comeBack', hold: 2.8 },
-  { m: 'lean', text: 'There. That one never takes a flame.', eye: true },
-  { w: 0.2, m: 'steps', text: 'Would you try?', eye: true },
-  { m: 'hands', hold: 0.9 },
-  { m: 'cast', hold: 3.6 },
-  { m: 'goOn', text: 'Just a spark.' },
-  { w: 0.8, m: 'spark', hold: 1.4 },
-  { m: 'magic', text: 'Oh, I know that fire.' },
-  { w: 0.25, m: 'bow', hold: 1.25 },
-  { m: 'named', text: 'Lisandra. I carried your lantern.' },
-  // Give her time to cross to the hearth and get her hands to the fire.
-  { w: 0.25, m: 'toHearth', text: 'Two hundred years ago you broke Velscour’s throne. I held the light.' },
-  { m: 'turn', text: 'At that door you said, “If he rises, call me.”' },
-  { text: 'He rose forty years ago.' },
-  { w: 0.35, m: 'ledger', text: 'Each time I called, a stranger came.' },
-  { text: 'I put a sword in every hand. Told them they were you.' },
-  { w: 0.25, m: 'shame', text: 'Some still believe me.', mutter: true },
-  { w: 0.6, m: 'toYou', text: 'They woke in fields. In ditches. Miles from here.', eye: true, hold: 0.55 },
-  { m: 'round', text: 'You stepped right through my door.', eye: true },
-  { w: 0.4, m: 'reveal', text: 'Welcome home, Tessariel.', eye: true },
-  { w: 0.6, m: 'after' },
-  { m: 'pointOut', text: 'Bellmourn’s down the hill. The dead are on the road.' },
-  { m: 'toOffer', hold: 1.1 },
-  { m: 'offer', text: 'There I go, naming strangers. What’s your name?', eye: true },
-  { w: 0.25, m: 'prompt' },
+  { m: 'aim', text: 'Hang on. Let me get the lights.' },
+  { m: 'snap', hold: 0.65 },
+  { m: 'candles', hold: 0.75 },
+  { m: 'comeBack', text: 'Wait. I want to try something.' },
+  { m: 'lean', text: 'See that last candle?', eye: true },
+  { m: 'steps', text: 'Can you light it for me?', eye: true },
+  { m: 'hands', hold: 0.65 },
+  { m: 'cast', hold: 2.7 },
+  { m: 'goOn', text: 'Aim for the wick.' },
+  { w: 0.45, m: 'spark', hold: 1.15 },
+  { m: 'magic', text: 'You can do magic!' },
+  { m: 'bow', hold: 0.35 },
+  { m: 'named', text: 'Sorry, I’m staring. I’m Lisandra.' },
+  { m: 'others', text: 'Forty-three people came through my portal before you.' },
+  { m: 'turn', text: 'You’re the first one who can use magic.' },
+  { m: 'ledger', text: 'I wrote down all their names. I owe them an apology.' },
+  { m: 'shame', text: 'I told them they were heroes and sent them off to fight.' },
+  { m: 'toYou', text: 'I’d meant to bring back just one person. My friend Tessariel.' },
+  { m: 'round', text: 'We fought Velscour together. He’s back, and he’s raising the dead.' },
+  { m: 'reveal', text: 'When you lit that candle, I thought you might be Tessariel.', eye: true },
+  { w: 0.25, m: 'after', text: 'Sorry. I’m getting ahead of myself.' },
+  { m: 'pointOut', text: 'Will you come with me? We need to warn Bellmourn.' },
+  { m: 'toOffer', hold: 0.45 },
+  { m: 'offer', text: 'What should I call you?', eye: true },
+  { w: 0.2, m: 'prompt' },
 ];
 
 const HERD_STORY = [
   { w: 0.2, m: 'name', text: '{name}.', say: '', secs: 1.6 },
-  { m: 'book', text: 'That’s the name I’ll write.' },
-  { m: 'point', text: 'Through the tunnel. I’ll follow.' },
+  { m: 'book', text: 'It’s good to meet you.' },
+  { m: 'point', text: 'Follow me to the tunnel.' },
   { m: 'go' },
   { w: 0.1, m: 'control' },
   { w: 0.5, m: 'end' },
 ];
 
-// Outside, after she has checked you for injuries.
 export const FALL_FROM = 15.2;
 const FALL_STORY = [
-  { m: 'rubble', text: 'I kept that door open for two hundred years.' },
-  { text: 'I can let go now.', mutter: true },
-  { w: 0.6, m: 'catch', text: 'Stop staring.' },
-  { w: 0.3, m: 'sun', text: 'It’s the sun. For a few hours I get my own face back.' },
-  { w: 0.4, m: 'home', hold: 2.1 },
-  { m: 'coming', text: 'Well, {name}. I’ll walk you down to Bellmourn.', say: 'Well. I’ll walk you down to Bellmourn.' },
+  { m: 'rubble', text: 'I kept that portal open for two hundred years.' },
+  { text: 'I didn’t think the whole cave would come down with it.' },
+  { m: 'catch', text: 'Oh, my face?' },
+  { m: 'sun', text: 'It’s the sunlight. I look like this until it gets dark.' },
+  { w: 0.3, m: 'home', hold: 1.6 },
+  { m: 'coming', text: 'Come on, {name}. I’ll show you the way to Bellmourn.', say: 'Come on. I’ll show you the way to Bellmourn.' },
   { w: 0.4, m: 'end' },
 ];
 

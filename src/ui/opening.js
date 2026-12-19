@@ -6,7 +6,7 @@ import { C, CHARS_START, C_PROPS, C_SIZE, H } from '../core/layout.js';
 import { clamp, damp, lerp, smoothstep, wrapAngle } from '../core/math.js';
 import {
   BURST_CANDLE, CANDLES, CANDLES_AT, CAST_AT, CAVE, CAVE_LINE, CAVE_MOUTH, CAVE_OUT, COLLAPSE_END, DAZZLE, DUST_AT, ESCORT_TO, FALL, GLAMOUR_AT, HEARTH,
-  HERD, HERD_CONTROL, OPENING, OPENING_REVISION, REVEAL_AT, SNAP_AT, SPARK_AT, SWAP_AT, caveNearest, chamberPoint, chamberShape, collapseEye,
+  HERD, HERD_CONTROL, OPENING, OPENING_REVISION, PORTAL, PORTAL_SHOT, REVEAL_AT, SNAP_AT, SPARK_AT, SWAP_AT, caveNearest, chamberPoint, chamberShape, collapseEye,
   prettyShown, storyHolds, wakeEyeBack, wakeEyeH,
 } from '../core/opening.js';
 import { OpeningSound } from './opening-sound.js';
@@ -28,13 +28,9 @@ const framing = (d, span, lo = 9, hi = 64) => clamp(2 * Math.atan(span / 2 / Mat
 // The town, far below the ledge (the woods leave a line of sight to it: src/core/forest.js viewLane).
 const valley = () => [ESCORT_TO[0], terrainHeight(ESCORT_TO[0], ESCORT_TO[1]) + 6, ESCORT_TO[1]];
 
-// How far your eyes are open in the first moments: three tries; a little wider as she talks you round; and the flash,
-// which makes you screw them up for a moment before they fly open.
+// Wake in a single blink so the arrival and her reaction are visible.
 function lidsAt(t) {
-  if (t >= SWAP_AT) return lerp(0.78, 1, clamp((t - SWAP_AT) / 0.12, 0, 1)) - 0.42 * bump(t, SWAP_AT + 0.05, SWAP_AT + 0.18, SWAP_AT + 0.35, SWAP_AT + 0.9);
-  const flutter = (k) => 1 + 0.025 * Math.sin(t * 9.0 + k) * Math.sin(t * 3.1);
-  return 0.15 * bump(t, 3.0, 3.5, 3.9, 4.4) + 0.4 * bump(t, 4.7, 5.3, 6.0, 6.5) * flutter(1)
-    + (0.7 + 0.26 * smoothstep(GLAMOUR_AT, GLAMOUR_AT + 1.5, t)) * smoothstep(6.9, GLAMOUR_AT, t) * flutter(2);
+  return smoothstep(0.1, GLAMOUR_AT, t) * (1 - 0.38 * bump(t, 2.6, 2.85, 2.9, 3.24));
 }
 // After the flash, your sight swims: a hard blur that clears over DAZZLE seconds, wavering as it goes.
 const dazzleAt = (t) => (t < SWAP_AT ? 0 : 1 - smoothstep(SWAP_AT + 0.1, SWAP_AT + DAZZLE, t));
@@ -57,8 +53,8 @@ export class OpeningHUD {
       <div class="op-flash"></div>
       <div class="op-bar op-top"></div><div class="op-bar op-bottom"></div>
       <div class="op-sub"><b></b><p></p></div>
-      <div class="op-title"><h1></h1><p>Tessariel · Beacon of the Infinite</p><p class="op-class">Wizard</p></div>
-      <div class="op-her"><h2>Lisandra</h2><p>Keeper of the Door</p></div>
+      <div class="op-title"><h1></h1><p>The road to Bellmourn</p><p class="op-class">Wizard</p></div>
+      <div class="op-her"><h2>Lisandra</h2><p>Keeper of the Portal</p></div>
       <div class="op-cast"></div>
       <div class="op-quest"><small></small><span></span></div>
       <div class="op-track"></div>
@@ -157,8 +153,8 @@ export class OpeningHUD {
     // Let her come into focus as the eyes open. A full-screen backdrop blur
     // over a moving WebGPU canvas needs another screen-sized surface on iOS.
     const haze = stage !== OPENING.WAKE || this.touched ? 0
-      : t < SWAP_AT ? 6 * (1 - smoothstep(4.6, GLAMOUR_AT + 0.65, t)) : 5 * dazzle ** 3;
-    const vignette = stage !== OPENING.WAKE ? 0 : lerp(0.9, 0.28, smoothstep(5, GLAMOUR_AT + 1, t));
+      : t < SWAP_AT ? 3 * (1 - smoothstep(0.75, GLAMOUR_AT + 0.65, t)) : 5 * dazzle ** 3;
+    const vignette = stage !== OPENING.WAKE ? 0 : lerp(0.9, 0.28, smoothstep(0.4, GLAMOUR_AT + 1, t));
     this.eyes.style.setProperty('--lid', `${((1 - lids) * 51).toFixed(2)}vh`);
     this.eyes.style.setProperty('--haze', `${haze.toFixed(2)}px`);
     this.eyes.classList.toggle('hazy', haze > 0.05);
@@ -167,7 +163,7 @@ export class OpeningHUD {
     // The flash when the glamour breaks; and the dark, if you're knocked flat on the road.
     const fell = snap[H.OPENING_FELL];
     // (And a white glare left on your eyes, fading with the blur.)
-    const white = stage === OPENING.WAKE ? 0.42 * (t < SWAP_AT ? smoothstep(SWAP_AT - 0.06, SWAP_AT, t) : Math.max(1 - smoothstep(SWAP_AT, SWAP_AT + 0.6, t), 0.14 * dazzle * dazzle)) : 0;
+    const white = stage === OPENING.WAKE ? 0.18 * (t < SWAP_AT ? smoothstep(SWAP_AT - 0.06, SWAP_AT, t) : Math.max(1 - smoothstep(SWAP_AT, SWAP_AT + 0.6, t), 0.14 * dazzle * dazzle)) : 0;
     const black = fell < 1.8 ? 1 - smoothstep(0.5, 1.8, fell) : 0;
     this.flash.style.opacity = Math.max(white, black).toFixed(3);
     this.flash.classList.toggle('dark', black > white);
@@ -440,8 +436,7 @@ export class OpeningHUD {
     return this.cam;
   }
 
-  // Act I. Lying in the circle, three tries at opening your eyes, and her coming to you; the flash, a scramble back;
-  // sitting up as she comes to herself; then on your feet from the snap, on her wherever she goes in her cave.
+  // Act I. Follow her approach, turn to the portal and get up as the cave lights.
   wakeShot(t, P, h) {
     const C = CAVE;
     const toHer = yawTo(P, h);
@@ -449,15 +444,19 @@ export class OpeningHUD {
     const eye = [P[0] - Math.sin(toHer) * back, P[1] + wakeEyeH(t), P[2] - Math.cos(toHer) * back];
     const D = Math.hypot(h[0] - eye[0], h[2] - eye[2]);
     if (t < SWAP_AT) {
-      // Each try starts low on the floor, lifts toward her, and sags as the lids close; the lens pushes in each time. Then
-      // it keeps her framed as she comes to you, easing back to take in more of her as she talks you round.
-      const k = t < 4.55 ? 0 : t < 6.7 ? 1 : 2; // The early lens changes happen behind closed lids.
-      const lift = [0.45 * bump(t, 3.0, 3.8, 3.95, 4.5), 0.75 * bump(t, 4.7, 5.6, 6.0, 6.6), 0.97 * smoothstep(6.9, 7.9, t)][k];
-      const floor = [eye[0] + Math.sin(toHer) * 1.6, P[1] - 0.1, eye[2] + Math.cos(toHer) * 1.6];
-      const aim = [h[0], k === 2 ? h[4] - 0.17 : h[1] + (k ? 1.3 : 1), h[2]];
-      const ease = k === 2 ? bump(t, GLAMOUR_AT + 0.6, GLAMOUR_AT + 3.5, SWAP_AT - 4.0, SWAP_AT - 1.6) : 0;
-      const fov = k === 2 ? framing(D, lerp(0.96, 1.45, ease), 8, 54) : [40, 24][k];
-      return { eye, look: mix3(floor, aim, lift), fov, fovRate: k === 2 ? 2.5 : 30, rate: 7, sway: true, inside: true };
+      const a = PORTAL_SHOT;
+      const turn = bump(t, a.start, a.hold, a.back, a.end);
+      // Interpolate the angle, never the two opposing aim points. Always take
+      // the same side of the chamber, even when she crosses the centreline.
+      const portalYaw = yawTo(eye, PORTAL);
+      const arc = Math.PI + wrapAngle(portalYaw - toHer - Math.PI);
+      const yaw = toHer + arc * turn;
+      const aim = [h[0], h[4] - 0.18, h[2]];
+      const pitch = lerp(pitchTo(eye, aim), pitchTo(eye, PORTAL) - 0.041, turn);
+      const look = [eye[0] + Math.sin(yaw), eye[1] + Math.tan(pitch), eye[2] + Math.cos(yaw)];
+      const widen = bump(t, a.start - 0.8, a.start + 0.8, a.end - 0.8, a.end + 0.8);
+      const fov = lerp(framing(D, 1.55, 11, 54), 76, widen);
+      return { eye, look, fov, rate: 9, fovRate: 6, free: 0, inside: true };
     }
     const knees = [h[0], h[4] - 0.24, h[2]], face = [h[0], h[4] - 0.08, h[2]], up = [h[0], h[1] + 3.0, h[2]];
     // How much of her: close in, waist up; further off, more of her, and at her hearth, her and the room round her.
@@ -473,7 +472,7 @@ export class OpeningHUD {
       look = mix3(face, knees, smoothstep(C.backOff, C.aim, t)); fov = her(lerp(0.89, 1.6, smoothstep(C.backOff, C.aim, t)));
     } else if (t < C.comeBack + 1.6) {
       // The candles open it out and lift it to them.
-      look = mix3(knees, up, 0.75 * bump(t, CANDLES_AT - 0.2, CANDLES_AT + 0.8, C.comeBack, C.comeBack + 1.6));
+      look = mix3(knees, up, 0.5 * bump(t, CANDLES_AT - 0.2, CANDLES_AT + 0.8, C.comeBack, C.comeBack + 1.6));
       fov = lerp(framing(D, 1.65), 50, smoothstep(SNAP_AT, CANDLES_AT + 0.6, t) * (1 - smoothstep(C.comeBack, C.comeBack + 1.6, t) * 0.4));
     } else if (t > C.lean && t < SPARK_AT + 1.8) {
       // Hold both the wick and her face through impact, including an early cast.
@@ -483,14 +482,9 @@ export class OpeningHUD {
       look = mix3(portrait, [c.x, c.y + c.tall, c.z], pan * 0.46);
       fov = lerp(her(), 43, pan); rate = 5;
     } else {
-      // Keep her eyes above centre and the hands in frame. Look toward the
-      // hearth as she reaches it, then return to her as she turns back.
-      const fire = bump(t, C.toHearth + 2.2, C.toHearth + 4.7, C.turn, C.turn + 2.5);
-      const portrait = [h[0], h[4] - 0.23, h[2]];
-      look = mix3(portrait, [HEARTH[0], h[1] + 0.9, HEARTH[1]], 0.32 * fire);
-      fov = her(); rate = t < SPARK_AT + 1.2 ? 6 : 3.5;
-      // At her hearth the lens eases wider still, to the fire and the room it lights; on her name for you, it leans in.
-      fov *= 1 + 0.18 * bump(t, C.toHearth + 2, C.toHearth + 6, C.turn + 2.4, C.ledger);
+      const close = bump(t, C.others, C.turn, C.shame, C.round);
+      look = [h[0], h[4] - 0.22 + 0.08 * close, h[2]];
+      fov = her(lerp(1.35, 1.04, close)); rate = 4;
       fov *= 1 - 0.14 * bump(t, REVEAL_AT - 0.4, REVEAL_AT + 0.3, REVEAL_AT + 2.2, REVEAL_AT + 3.4);
     }
     const shake = t >= SWAP_AT && t < SWAP_AT + 0.35 ? 0.012 * (1 - scramble) : 0;

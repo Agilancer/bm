@@ -9,7 +9,7 @@ export const OPENING_REVISION = 4;
 
 // The beats every part of the game keys off, in seconds into WAKE: the scene is laid out in src/core/opening-cave.js, by how
 // long her lines take to say. Your eyes come open (if hazy) at GLAMOUR_AT, and the flash is at SWAP_AT.
-export { CAST_AT, CAVE, CANDLES_AT, FALL, FALL_FROM, GLAMOUR_AT, HERD, NAME_AT, REVEAL_AT, SNAP_AT, SPARK_AT, SWAP_AT } from './opening-cave.js';
+export { CAST_AT, CAVE, CANDLES_AT, FALL, FALL_FROM, GLAMOUR_AT, HERD, NAME_AT, PORTAL_SHOT, REVEAL_AT, SNAP_AT, SPARK_AT, SWAP_AT } from './opening-cave.js';
 import { CANDLES_AT, CAVE, FALL, HERD, SPARK_AT, SWAP_AT } from './opening-cave.js';
 export const DAZZLE = 3.2;             // s after the flash: your eyes swim, and clear
 // In WAKE, your eyes: how high (lying in the circle, scrambling back at the flash, sitting up as she comes to you again,
@@ -205,15 +205,13 @@ export const WITCH_MARK = at(3.6, -1.0);
 export const WITCH_STOP = at(WAKE_S - 1.9, 0.2);      // 1.9 m in front of you, as the glamour breaks
 // Her way across to you as she talks you round, through her own things.
 export const WEAVE = [at(3.6, -1.0), at(5.4, -2.2), at(7.6, -1.6), at(9.4, 0.9), at(11.6, 0.6), WITCH_STOP];
-// Her marks through the rest of the cave (docs/OPENING-SCRIPT.md): a step back, seen; among her things for the snap; close
-// in to look you over; a little back, arms folded; by her hearth, for the old story; back before you for the three
-// proofs; round behind you to stand before the door; and where she holds out her hand for your name.
+// Her marks during the lesson and the conversation beside the circle.
 export const SEEN_SPOT = at(WAKE_S - 2.75, 0.12);
 export const SNAP_SPOT = at(WAKE_S - 5.0, 1.5);
 export const LEAN_SPOT = at(WAKE_S - 1.05, 0.12);
 export const FOLD_SPOT = at(WAKE_S - 1.7, 0.2);
 export const HEARTH = at(7.8, -6.6);
-export const HEARTH_SPOT = at(8.9, -5.1);
+export const STORY_SPOT = at(WAKE_S - 2.4, 1.05);
 export const LANTERN = (() => { const [x, z] = at(10.35, -6.75); return [x, chamberShape(10)[2] + 0.84, z]; })();
 export const DOOR_SPOT = at(WAKE_S + 1.8, 0.0);
 export const ROUND_R = 1.75;                // the half circle round you, on your left as you face her
@@ -255,10 +253,12 @@ export const CLUTTER_SIZE = {
 };
 const FLAT = new Set(['books', 'hide', 'ragrug', 'rug', 'broom']);
 export function clutterBoxes() {
-  return CLUTTER.filter((c) => !FLAT.has(c[0]) && c[5] === undefined).map(([kind, s, q, yaw, k]) => {
+  const boxes = CLUTTER.filter((c) => !FLAT.has(c[0]) && c[5] === undefined).map(([kind, s, q, yaw, k]) => {
     const [x, z] = at(s, q), [hx, hz, h] = CLUTTER_SIZE[kind];
     return { x, z, hx: hx * k, hz: hz * k, yaw: yaw + CHAMBER_YAW, h: h * k };
   });
+  boxes.push({ x: PORTAL[0], z: PORTAL[2], hx: 2, hz: 0.39, yaw: PORTAL_YAW, h: 3.85 });
+  return boxes;
 }
 
 // The floating candles: where each hangs, and when it catches in the wave that rolls out from her past you. They hang low,
