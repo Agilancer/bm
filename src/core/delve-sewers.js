@@ -332,7 +332,8 @@ export const CHARNEL_RUNS = {
   entry: { x: 0, z: 2.5, yaw: PI }, exitIn: { x: 0, z: 5.4 }, exitOut: { x: 147.4, z: -206, yaw: -PI / 2 },
   // The Bone Yards' mouth, by Ash Lane; the Mages' Rise's, by the High Loop, down to under the Rise.
   portal: { x: 9933.9, z: -559.1, yaw: -2.723, r: 2.2 },
-  ways: [{ x: 10322.1, z: -415.7, yaw: -0.675, in: { x: 64, z: -233.4, yaw: 0 } }],
+  // Keep the climb out of the pack's spawn and the straight retreat from the doorway.
+  ways: [{ x: 10322.1, z: -415.7, yaw: -0.675, in: { x: 57.5, z: -235.5, yaw: 0 } }],
   links: [{ x: -55.4, z: -124, yaw: PI / 2, to: 'sloughmains', n: 1 }, { x: 130, z: -265.4, yaw: 0, to: 'highconduits', n: 0 }],
   last: 'drownedabbot', tough: { hp: 17, damage: 2.2 }, pay: { xp: 20000, gold: 3000 },
   names: { Necromancers: 'CHARNEL-SINGER', 'Dead Children': 'THE UNBURIED', 'Bone Giants': 'OSSUARY HULK' },

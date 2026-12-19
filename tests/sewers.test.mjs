@@ -4,7 +4,7 @@
 // on what dies there and nowhere else.   node --test tests/sewers.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BOSSES, DELVES, caveFloorY, caveRoom, delveAt, delveByKey, toWorld } from '../src/core/dungeon.js';
+import { BOSSES, DELVES, caveFloorY, caveRoom, delveAt, delveByKey, roomOf, toWorld } from '../src/core/dungeon.js';
 import { SEWERS } from '../src/core/delve-sewers.js';
 import { SEWER_MOUTHS, inSealSquare } from '../src/core/phobos-seals.js';
 import { cityIn } from '../src/core/east.js';
@@ -18,6 +18,14 @@ import { MATS, makeRng } from '../src/items/items.js';
 import { capsOf } from '../src/items/drops.js';
 
 const DOWN = POSTED.filter((p) => p.sewer);
+
+test('a backward dodge under the Rise does not send the player up the ladder', () => {
+  const d = delveByKey('charnelruns'), room = roomOf('pc_rise'), ladder = d.ways[0].in;
+  const pack = d.packs.find((q) => q.room === room.id);
+  assert.ok(caveRoom(...toWorld(ladder.x, ladder.z, d)) > 1.6);
+  // Spawn radius, a three-metre dodge, and the automatic climb trigger.
+  assert.ok(Math.hypot(ladder.x - room.x - pack.at[0], ladder.z - room.z - pack.at[1]) > pack.r + 3 + 1.6);
+});
 
 test('four sectors, each with two mouths in the city and gates that go both ways', () => {
   assert.deepEqual(SEWERS.map((d) => d.key), ['westdrains', 'sloughmains', 'charnelruns', 'highconduits']);
