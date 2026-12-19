@@ -167,7 +167,7 @@ export class OpeningHUD {
     // The flash when the glamour breaks; and the dark, if you're knocked flat on the road.
     const fell = snap[H.OPENING_FELL];
     // (And a white glare left on your eyes, fading with the blur.)
-    const white = stage === OPENING.WAKE ? 0.82 * (t < SWAP_AT ? smoothstep(SWAP_AT - 0.06, SWAP_AT, t) : Math.max(1 - smoothstep(SWAP_AT, SWAP_AT + 0.6, t), 0.14 * dazzle * dazzle)) : 0;
+    const white = stage === OPENING.WAKE ? 0.42 * (t < SWAP_AT ? smoothstep(SWAP_AT - 0.06, SWAP_AT, t) : Math.max(1 - smoothstep(SWAP_AT, SWAP_AT + 0.6, t), 0.14 * dazzle * dazzle)) : 0;
     const black = fell < 1.8 ? 1 - smoothstep(0.5, 1.8, fell) : 0;
     this.flash.style.opacity = Math.max(white, black).toFixed(3);
     this.flash.classList.toggle('dark', black > white);
@@ -186,7 +186,7 @@ export class OpeningHUD {
     const asked = stage === OPENING.WAKE && t > CAST_AT + 0.3 && t < SPARK_AT;
     document.body.classList.toggle('op-cast', asked);
     this.castHint.style.opacity = asked ? '1' : '0';
-    if (asked && !this.castHint.textContent) this.castHint.innerHTML = this.touched ? 'Tap <kbd>CAST</kbd>' : 'Press <kbd>F</kbd> to cast';
+    if (asked && !this.castHint.textContent) this.castHint.innerHTML = this.touched ? 'Tap <kbd>CAST</kbd> to light the wick' : 'Press <kbd>F</kbd> to light the wick';
     // The quest: down to Bellmourn with her; when the dead come up on the road (you reach the place, src/sim/opening.js),
     // putting them all down; then on down with her again.
     const fight = stage === OPENING.ESCORT && snap[H.OPENING_FIGHT] > 0;
@@ -314,9 +314,9 @@ export class OpeningHUD {
       }
       if (crossed(SPARK_AT + 0.25)) {
         const y = burst.y + burst.tall + 0.05;
-        r.emit(7, 40, burst.x, y, burst.z, 0, 1, 0, 0.9, 1.2, 3.2, 0.04, 0.12, 0.35, 0.8);
+        r.emit(7, 14, burst.x, y, burst.z, 0, 1, 0, 0.7, 0.35, 1.3, 0.012, 0.035, 0.18, 0.42);
         r.emit(6, 30, burst.x, y, burst.z, 0, 1, 0, 1.4, 1, 3, 0.005, 0.012, 0.6, 1.4);
-        r.emit(4, 6, burst.x, y + 0.3, burst.z, 0, 1, 0, 0.5, 0.2, 0.6, 0.15, 0.4, 1.2, 2.2);
+        r.emit(4, 2, burst.x, y + 0.18, burst.z, 0, 1, 0, 0.5, 0.2, 0.6, 0.05, 0.12, 0.5, 0.9);
       }
       // Her hearth, once it's lit: a spark now and then, and a thread of smoke.
       if (t > CANDLES_AT + 0.6 && every(0.5)) this.hearth(r);
@@ -407,7 +407,7 @@ export class OpeningHUD {
     if (!d) {
       // Taking over from wherever you were looking.
       d = this.dir = { yaw: input.yaw, pitch: input.pitch, fov: 64, offYaw: 0, offPitch: 0, inYaw: input.yaw, inPitch: input.pitch, cutKey: null };
-      if (stage === OPENING.WAKE && t < 2) { d.yaw = want.yaw; d.pitch = want.pitch; }
+      if (stage === OPENING.WAKE) { d.yaw = want.yaw; d.pitch = want.pitch; d.fov = shot.fov; }
     }
     if (shot.cut && d.cutKey !== shot.cut) { d.yaw = want.yaw; d.pitch = want.pitch; d.fov = shot.fov; }
     d.cutKey = shot.cut || null;
@@ -456,30 +456,32 @@ export class OpeningHUD {
       const floor = [eye[0] + Math.sin(toHer) * 1.6, P[1] - 0.1, eye[2] + Math.cos(toHer) * 1.6];
       const aim = [h[0], k === 2 ? h[4] - 0.17 : h[1] + (k ? 1.3 : 1), h[2]];
       const ease = k === 2 ? bump(t, GLAMOUR_AT + 0.6, GLAMOUR_AT + 3.5, SWAP_AT - 4.0, SWAP_AT - 1.6) : 0;
-      const fov = k === 2 ? framing(D, lerp(1.4, 1.95, ease), 11.5, 56) : [40, 24][k];
+      const fov = k === 2 ? framing(D, lerp(0.96, 1.45, ease), 8, 54) : [40, 24][k];
       return { eye, look: mix3(floor, aim, lift), fov, fovRate: k === 2 ? 2.5 : 30, rate: 7, sway: true, inside: true };
     }
-    const knees = [h[0], h[1] + 1.12, h[2]], face = [h[0], h[4] - 0.1, h[2]], up = [h[0], h[1] + 3.0, h[2]];
+    const knees = [h[0], h[4] - 0.24, h[2]], face = [h[0], h[4] - 0.08, h[2]], up = [h[0], h[1] + 3.0, h[2]];
     // How much of her: close in, waist up; further off, more of her, and at her hearth, her and the room round her.
     const her = (span) => framing(D, span ?? clamp(0.33 * D + 0.72, 1.05, 4.4), 18, 62);
     let look, fov, rate = 3.5;
     if (t < C.drop) {
       // A long lens holds her knees up, through the scramble and her fright.
-      look = knees; fov = framing(D, 1.65); rate = t < SWAP_AT + 0.6 ? 12 : 3.5;
+      look = knees; fov = framing(D, 1.19); rate = t < SWAP_AT + 0.6 ? 12 : 3.5;
     } else if (t < C.backOff) {
       // She touches her cheek. Come in close enough to see her hand.
-      look = mix3(knees, face, smoothstep(C.drop, C.drop + 1.2, t)); fov = her(1.15); rate = 4;
+      look = mix3(knees, face, smoothstep(C.drop, C.drop + 1.2, t)); fov = her(0.89); rate = 4;
     } else if (t < SNAP_AT) {
-      look = mix3(face, knees, smoothstep(C.backOff, C.aim, t)); fov = her(lerp(1.15, 1.6, smoothstep(C.backOff, C.aim, t)));
+      look = mix3(face, knees, smoothstep(C.backOff, C.aim, t)); fov = her(lerp(0.89, 1.6, smoothstep(C.backOff, C.aim, t)));
     } else if (t < C.comeBack + 1.6) {
       // The candles open it out and lift it to them.
       look = mix3(knees, up, 0.75 * bump(t, CANDLES_AT - 0.2, CANDLES_AT + 0.8, C.comeBack, C.comeBack + 1.6));
       fov = lerp(framing(D, 1.65), 50, smoothstep(SNAP_AT, CANDLES_AT + 0.6, t) * (1 - smoothstep(C.comeBack, C.comeBack + 1.6, t) * 0.4));
-    } else if (t > C.hands - 0.35 && t < SPARK_AT + 1.1) {
-      // Down at your hand, the staff in it; and back up to her as the spark goes.
-      const dn = [eye[0] + Math.sin(toHer) * 0.55, eye[1] - 1.05, eye[2] + Math.cos(toHer) * 0.55];
-      const dip = bump(t, C.hands - 0.35, C.hands + 0.65, SPARK_AT, SPARK_AT + 1.1);
-      look = mix3(face, dn, dip); fov = lerp(her(), 58, dip); rate = 5;
+    } else if (t > C.lean && t < SPARK_AT + 1.8) {
+      // Hold both the wick and her face through impact, including an early cast.
+      const c = CANDLES[BURST_CANDLE];
+      const pan = bump(t, C.lean, C.lean + 1.7, SPARK_AT + 0.65, SPARK_AT + 1.8);
+      const portrait = [h[0], h[4] - 0.19, h[2]];
+      look = mix3(portrait, [c.x, c.y + c.tall, c.z], pan * 0.46);
+      fov = lerp(her(), 43, pan); rate = 5;
     } else {
       // Keep her eyes above centre and the hands in frame. Look toward the
       // hearth as she reaches it, then return to her as she turns back.

@@ -102,7 +102,9 @@ body.touch { --hl: 0px; --hr: 0px; --hb: 0px; --u: clamp(.8px, calc(100vh / 390)
 #bTake > .lb { text-shadow: none; }
 /* The opening's own cast (src/ui/opening.js): the one button there is, where the staff's will be. */
 #bCast { display: none; }
-body.op-cast #bCast { display: flex; visibility: visible !important; animation: tb-call 1.1s ease-in-out infinite; }
+/* The cast button must clear the lower cinematic bar. No other thumb controls are active here. */
+body.op-held :is(#vskull, #vskullTag, #autoBtn, #critCam) { visibility: hidden; }
+body.op-cast #bCast { translate: 0 -10.5vh; display: flex; visibility: visible !important; animation: tb-call 1.1s ease-in-out infinite; }
 @keyframes tb-call { 50% { box-shadow: inset 0 0 0 2px #f1d68a, inset 0 0 0 6px rgba(8, 6, 4, .6), 0 0 calc(22 * var(--u)) rgba(241, 214, 138, .8); } }
 
 /* The six spells, in their ring: a tap casts, a hold keeps casting. */

@@ -126,3 +126,23 @@ test('a fresh cast advances to the spark and the skips still preserve naming and
   op.skip();
   assert.equal(op.stage, OPENING.ESCORT);
 });
+
+test('the casting lesson leaves a single visible wick dark until the spark reaches it', async () => {
+  const { BURST_CANDLE, CANDLES, CIRCLE_Y, LEAN_SPOT, OPENING_SPAWN } = await import('../src/core/opening.js');
+  const { OpeningHUD } = await import('../src/ui/opening.js');
+  const c = CANDLES[BURST_CANDLE];
+  assert.equal(CANDLES.filter((q) => q.at > CAST_AT).length, 1);
+  assert.equal(c.at, SPARK_AT + 0.25);
+  const p = [OPENING_SPAWN[0], CIRCLE_Y, OPENING_SPAWN[1]];
+  const h = [LEAN_SPOT[0], CIRCLE_Y, LEAN_SPOT[1], 0, CIRCLE_Y + 1.5];
+  for (const t of [CAST_AT, SPARK_AT, c.at]) {
+    const { eye, look, fov } = OpeningHUD.prototype.wakeShot(t, p, h);
+    const pitch = (v) => Math.atan2(v[1] - eye[1], Math.hypot(v[0] - eye[0], v[2] - eye[2]));
+    const yaw = (v) => Math.atan2(v[0] - eye[0], v[2] - eye[2]);
+    for (const v of [[c.x, c.y + c.tall, c.z], [h[0], h[4], h[2]]]) {
+      const half = fov * Math.PI / 360;
+      assert.ok(Math.abs(pitch(v) - pitch(look)) < half * 0.78);
+      assert.ok(Math.abs(yaw(v) - yaw(look)) < Math.atan(Math.tan(half) * 4 / 3));
+    }
+  }
+});
