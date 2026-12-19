@@ -8,15 +8,16 @@ import { LandmarkProps } from '../src/gfx/landmark-props.js';
 import { caveFloorY, roomOf } from '../src/core/dungeon.js';
 
 const places = landmarkProps();
-test('all three city landmarks have six distinct, packed, grounded props', () => {
-  assert.equal(places.length, 18);
-  assert.equal(new Set(places.map(p => p.id)).size, 18);
+test('all six landmarks have six distinct, packed, grounded props', () => {
+  assert.equal(places.length, 36);
+  assert.equal(new Set(places.map(p => p.id)).size, 36);
   for (const p of places) {
     assert.ok([p.x, p.y, p.z, p.size, p.yaw].every(Number.isFinite), p.id);
     if (p.room) {
       const r = roomOf(p.room);
       assert.ok(Math.abs(p.x - r.delve.x - r.x) < r.hx && Math.abs(p.z - r.delve.z - r.z) < r.hz);
-      assert.ok(caveFloorY(p.x, p.z) < p.y + .08, p.id);
+      const aboveFloor = p.id === 'stag' ? 5.2 : ['boar', 'cake', 'chalice', 'vials'].includes(p.id) ? .85 : 0;
+      assert.ok(Math.abs(p.y - caveFloorY(p.x, p.z) - aboveFloor) < .01, p.id);
     }
     const b = readFileSync(new URL('../assets/game/landmarks/' + p.id + '.glb', import.meta.url));
     assert.ok(b.length < 650000, p.id);

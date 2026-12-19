@@ -141,6 +141,7 @@ const props = [];
   for (const [x, z] of [[52, -108], [58, -116], [64, -108], [66, -117]]) add('cocoon', x, z);
   add('table', 50, -119.6, { hx: 2.6, hz: 0.8 }); add('bones', 50, -117.6, { r: 0.5 }); add('heap', 68, -104, { r: 1, layer: 'pale:stone' }); add('heap', 47.5, -104, { r: 0.8, layer: 'pale:stone' });
   add('barrels', 68.4, -120); add('brazier', 48, -110.6);
+  add('chandelier', 65, -105.5, { up: 3.8, hang: true }); // light over the surgical table
   // Warm lamps draw the eye through the bends towards the cold store.
   add('brazier', 41.4, -72); add('brazier', 41.4, -89);
   add('brazier', 32.6, -87); add('brazier', 32.6, -108);
