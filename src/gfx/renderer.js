@@ -2920,7 +2920,7 @@ export class Renderer {
     const nextD = take < lit.length ? lit[take].d : 1e9;
     for (let i = 0; i < take; i++) {
       const L = lit[i].L;
-      const fl = 1 + L.flicker * 0.25 * (Math.sin(t * 9.1 + i * 2.1) * 0.6 + Math.sin(t * 17.3 + i) * 0.4);
+      const fl = 1 + (L.flicker ?? 0) * 0.25 * (Math.sin(t * 9.1 + i * 2.1) * 0.6 + Math.sin(t * 17.3 + i) * 0.4);
       const fade = Math.min(1, nextD - lit[i].d);
       putLight(d, O.LIGHTS + i * 8, L, L.i * fl * fade * (L.dim ?? 1));
     }
