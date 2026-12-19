@@ -20,6 +20,7 @@ import { forestAmount, forestTrees } from '../core/forest.js';
 import { LAND_EDGE, PATHS, PLOTS, ROADS, SUMMIT, openingTerrain, terrainHeight } from '../core/terrain.js';
 import { CHURCH_SITE, churchAt } from '../core/church.js';
 import { COUNTRIES, COUNTRY_KEYS, SITES, WATERS, countryWeights } from '../core/lands.js';
+import { SEALS } from '../core/sites.js';
 import { allWays } from '../core/roads.js';
 import { FACTIONS } from '../core/wilds.js';
 import { OUTPOSTS } from '../core/wilds-data.js';
@@ -592,7 +593,7 @@ export class WorldMap {
 
   // The pinned place: a gold pin on each spot with its name (a ring round it when anywhere near counts), an arrow at the rim
   // for one that's off the edge, and the quest's name across the top.
-  drawPin(g, toScreen, k, dpr, W, Hh, text) {
+  drawPin(g, toScreen, k, dpr, W, Hh, text, px, pz) {
     const P = this.pin, t = (performance.now() - P.t0) / 1000, m = 22 * dpr;
     for (const sp of P.spots) {
       const q = sp.at?.() || sp;
@@ -622,6 +623,21 @@ export class WorldMap {
       g.beginPath(); g.moveTo(sx, sy); g.arc(sx, sy - 14 * dpr, 7.5 * dpr, Math.PI / 2 + side, Math.PI / 2 - side); g.closePath(); g.fill(); g.stroke();
       g.fillStyle = '#2a1700'; g.beginPath(); g.arc(sx, sy - 14 * dpr, 2.6 * dpr, 0, 6.2832); g.fill();
       if (sp.name) text(sp.name, sx, sy + 11 * dpr, 13, false, '#ffe07a');
+    }
+    // Keep the bearing separate from the walked path. An undiscovered seal
+    // must never be revealed by looking up a far quest.
+    if (!P.chart && !this.place) {
+      const hint = pinBearing(P.spots, px, pz, this.portals);
+      if (hint) {
+        const distance = hint.metres < 1000 ? Math.round(hint.metres) + ' m' : (hint.metres / 1000).toFixed(1) + ' km';
+        const route = hint.to ? '   ·   ' + hint.from.name + ' → ' + hint.to.name : '';
+        text(distance + ' away' + route, W / 2, 39 * dpr, 12, false, '#ffe8b0');
+        if (hint.to) {
+          const [x, y] = toScreen(hint.to.x, hint.to.z);
+          g.beginPath(); g.arc(x, y, (9 + Math.sin(4 * t)) * dpr, 0, Math.PI * 2);
+          g.strokeStyle = '#a6ebff'; g.lineWidth = 1.8 * dpr; g.stroke();
+        }
+      }
     }
     if (P.title) text(`\u25C6 ${P.title}`, W / 2, 18 * dpr, 15, false, '#ffd21f');
   }
@@ -790,7 +806,7 @@ export class WorldMap {
     const px = snap[H.PX], pz = snap[H.PZ];
     this.marks(g, snap, toScreen, place ? 80 : Math.min(400, Math.max(120, this.span)), px, pz, dpr, view);
     if (!place) this.drawBoss(g, toScreen, W, Hh, dpr, text);
-    if (this.pin) this.drawPin(g, toScreen, k, dpr, W, Hh, text);
+    if (this.pin) this.drawPin(g, toScreen, k, dpr, W, Hh, text, px, pz);
     // You: the arrow, or at the map's rim a small one pointing the way back to you.
     // (Facing yaw goes along (sin, cos) in x and z, which is (-sin, -cos) on the paper.)
     const [sx, sy] = toScreen(px, pz), m = 14 * dpr;
@@ -809,4 +825,27 @@ export class WorldMap {
     text('N', W - 20 * dpr, 34 * dpr, 13, false, '#c9a35c');
     g.fillStyle = '#c9a35c'; g.beginPath(); g.moveTo(W - 20 * dpr, 10 * dpr); g.lineTo(W - 15 * dpr, 22 * dpr); g.lineTo(W - 25 * dpr, 22 * dpr); g.closePath(); g.fill();
   }
+}
+
+// Straight-line distance to the closest live pin. Recommend a shortcut
+// only when both ends are known and it saves a meaningful walk.
+export function pinBearing(spots, x, z, portals) {
+  let target, metres = Infinity;
+  for (const spot of spots) {
+    if (spot.below) continue;
+    const q = spot.at?.() || spot, d = Math.hypot(q.x - x, q.z - z);
+    if (d < metres) { target = q; metres = d; }
+  }
+  if (!target) return null;
+  const direct = { metres };
+  if (metres < 600 || portals.length < 2) return direct;
+  let from, to, approach = Infinity, tail = Infinity;
+  for (const [sx, sz] of portals) {
+    const seal = SEALS.find(s => s.x === sx && s.z === sz);
+    if (!seal) continue;
+    const a = Math.hypot(x - sx, z - sz), b = Math.hypot(target.x - sx, target.z - sz);
+    if (a < approach) { approach = a; from = seal; }
+    if (b < tail) { tail = b; to = seal; }
+  }
+  return approach + tail + 250 < metres ? { metres, from, to } : direct;
 }
