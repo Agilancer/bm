@@ -436,9 +436,9 @@ export class Perils {
   // ---- for whoever has to get out of the way ------------------------------------------------------------------------------
 
   /** Where a body at (x, z) should step to, out of every mark it's in or within pad of; null if it's clear. */
-  danger(x, z, pad = 0.8) {
+  danger(x, z, pad = 0.8, body = null) {
     if (!this.marks.length) return null;
-    return wayOut(this.marks.filter((m) => !m.jump && !m.soak), x, z, pad, (qx, qz) => !this.sim.world.inside(qx, qz, 0.7));
+    return wayOut(this.marks.filter((m) => !m.jump && !m.soak && !(body && m.spare?.(body))), x, z, pad, (qx, qz) => !this.sim.world.inside(qx, qz, 0.7));
   }
 
   /** Whether (x, z) is clear of every mark. */

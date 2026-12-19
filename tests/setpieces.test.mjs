@@ -10,7 +10,7 @@ import { countryAt } from '../src/core/lands.js';
 import { townDist } from '../src/core/town.js';
 
 const root = new URL('../', import.meta.url);
-const read = (p) => fs.readFileSync(new URL(p, root), 'utf8');
+const read = (p) => fs.readFileSync(new URL(p, root), 'utf8').replace(/\r\n/g, '\n');
 const roster = withVariants(JSON.parse(read('assets/monsters/tripo/roster.json')));
 const sim = read('src/sim/setpieces.js');
 const fightSrc = (key) => { const i = sim.indexOf(`\n  ${key}: {`); assert.ok(i > 0, `${key} has no fight in src/sim/setpieces.js`); const j = sim.indexOf('\n  },\n', i); return sim.slice(i, j); };

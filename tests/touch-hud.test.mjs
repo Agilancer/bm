@@ -14,7 +14,7 @@ import { SPELLS } from '../src/sim/spells.js';
 import { GEMS, GEM_GRADES } from '../src/items/items.js';
 import { SHEETS, pieces, specText } from '../tools/ui/pieces.mjs';
 
-const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
+const read = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const html = read('../index.html'), css = read('../src/ui/hud.css');
 // Phones on their sides, small to large, and a tablet: CSS pixels.
 const SCREENS = [[568, 320], [640, 360], [667, 375], [740, 360], [780, 360], [844, 390], [915, 412], [932, 430], [1024, 768], [1180, 820]];

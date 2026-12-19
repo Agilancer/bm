@@ -135,3 +135,28 @@ test('ground cues distinguish shared hits and waves without changing the footpri
   assert.deepEqual(calls[0].slice(0, -1), calls[1].slice(0, -1));
   assert.equal(calls[3][7], 0.75);
 });
+
+test('stacked attacks do not multiply the distance a companion runs', () => {
+  const h = { x: 0, z: 0, r: 4 };
+  assert.deepEqual(wayOut([h, h, h], 1, 0), wayOut([h], 1, 0));
+});
+
+test('the way out skirts a separate burning pool between here and safe ground', () => {
+  const warning = { x: 0, z: 0, r: 5 }, pool = { x: 3, z: 0, r: 1 };
+  for (const live of [{ t: 2, fuse: 1, dps: 10 }, { live: true, burn: true }]) {
+    const [x, z] = wayOut([warning, { ...pool, ...live }], 1, 0);
+    assert.ok(!covers(warning, x, z));
+    for (let i = 0; i <= 100; i++) assert.ok(!covers(pool, 1 + (x - 1) * i / 100, z * i / 100, 0.12));
+  }
+});
+
+test('a tank holds against a spared breath and still dodges other attacks', async () => {
+  const { Perils } = await import('../src/sim/perils.js');
+  const p = new Perils({ world: { height: () => 0, inside: () => false } }), tank = {};
+  p.mark({ shape: 'cone', r: 9, spare: (b) => b === tank });
+  assert.equal(p.danger(0, 3, 0.8, tank), null);
+  assert.ok(p.danger(0, 3, 0.8, {}));
+  assert.ok(p.danger(0, 3));
+  p.mark({ x: 0, z: 3, r: 2 });
+  assert.ok(p.danger(0, 3, 0.8, tank));
+});

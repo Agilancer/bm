@@ -102,3 +102,16 @@ test('the other Tessariels have the towns down the roads to walk to', () => {
   assert.ok(far.length >= 8);
   for (const p of far) assert.ok(Number.isFinite(p.spot[0]) && Number.isFinite(p.spot[1]) && p.name && !/blackvigil|keep|crown/i.test(p.name), p.id);
 });
+
+test('walking across the market goes round the solid village well, including road shortcuts', () => {
+  for (const endpoints of [[-9, 1, 9, 1], [-1.5, -8, -1.5, 8], [-3.9, 1, 0.9, 1], [-3.7, 1, 0.7, 1]]) {
+    const route = overLand(...endpoints);
+    assert.ok(route.length > 2);
+    for (let i = 1; i < route.length; i++) {
+      const [x, z] = route[i - 1], [tx, tz] = route[i];
+      for (let j = 0; j <= 100; j++) {
+        assert.ok(Math.abs(x + (tx - x) * j / 100 + 1.5) > 1.65 || Math.abs(z + (tz - z) * j / 100 - 1) > 1.65);
+      }
+    }
+  }
+});
