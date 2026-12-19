@@ -66,6 +66,14 @@ const designs = {
     gem('pale:flame', 0, -.39, .22);
   },
   elder({ beam, ring, gem }) {
+    // The suspended eye is circled by a broken halo and a chain of
+    // satellites. Leave a gap where the wings cross it.
+    for (let k = 0; k < 20; k++) {
+      const a = k * tau / 20, b = a + tau / 20;
+      if (Math.abs(Math.sin((a + b) / 2)) < .58) continue;
+      beam(brass, 1.32 * Math.cos(a), 1.32 * Math.sin(a), 1.32 * Math.cos(b), 1.32 * Math.sin(b), .044);
+      if (k % 2 === 0) gem('spore:flame', 1.32 * Math.cos(a), 1.32 * Math.sin(a), .085);
+    }
     ring(brass, 0, 0, .63);
     gem('spore:flame', 0, 0, .33);
     for (const s of sides) {
