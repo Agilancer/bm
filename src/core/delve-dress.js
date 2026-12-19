@@ -65,6 +65,74 @@ function doorways(K, d) {
 }
 
 // Piers along a room's walls, between its lights; and in the lower rooms a beam across from each to the one opposite.
+// A pair of carved ribs grows out of opposite piers. The voussoirs taper
+// toward a metal clasp, with a slender inner moulding in the hall's colour.
+// Use the already-tested wall anchors and leave the floor entirely alone.
+function ribVault(K, d, r, pair, wood) {
+  if (!K.geometry || !pair[0] || !pair[1] || r.roof < 5) return;
+  const [a, b] = pair, width = Math.hypot(b[0] - a[0], b[2] - a[2]);
+  if (width < 5 || width > 32 || Math.abs(a[1] - b[1]) > .35) return;
+  const x = (a[0] + b[0]) / 2, z = (a[2] + b[2]) / 2;
+  const top = Math.min(a[1], b[1], caveRoofY(x, z)) - .55;
+  const rise = Math.min(width * .42, top - caveFloorY(x, z) - 3.05);
+  if (rise < 1) return;
+  const stone = wood ? 'dark:wood' : r.foot || d.look.foot || 'dark:stone';
+  const edge = d.look.fire[2] > d.look.fire[0] ? 'pale:stone' : 'gold';
+  const t = Math.min(.32, width * .022);
+  for (const [sx, , sz] of pair) {
+    const at = (u, lift = 0) => {
+      const k = u * (.4 + .6 * u);
+      return [sx + (x - sx) * k, top - rise * (1 - u) * (1 - .34 * u) + lift, sz + (z - sz) * k];
+    };
+    for (let i = 0; i < 4; i++) {
+      const u = i / 4, v = u + .25;
+      bar(K, stone, at(u), at(v), t * (1.55 - .6 * u), t * (1.55 - .6 * v));
+      bar(K, edge, at(u, -t * (1.68 - .6 * u)), at(v, -t * (1.68 - .6 * v)), .047);
+    }
+    // A diagonal fills the spandrel and ties it back into the roof.
+    bar(K, wood ? 'wood' : 'iron', at(.4), [sx, top + .4, sz], t * .48);
+  }
+  K.box('iron', x, top - .43, z, .37, .9, .37, Math.PI / 4, NO);
+  K.box(edge, x, top - .48, z, .42, .12, .42, Math.PI / 4, NO);
+}
+
+// Mineral teeth in the ice caves, fruiting bodies in the Sporehold,
+// clusters of hanging roots in the Vaults and iron hoists in the mine.
+function caveCrowns(K, d) {
+  if (!K.geometry) return;
+  for (const r of d.rooms) {
+    if (!(r.r >= 6)) continue;
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      const a = i * TAU / n + r.x, rad = r.r * .72;
+      const x = d.x + r.x + rad * Math.cos(a), z = d.z + r.z + rad * Math.sin(a);
+      const y = caveRoofY(x, z), height = y - caveFloorY(x, z);
+      if (!(height > 5.5)) continue;
+      const drop = Math.min(height - 3.8, 1.5 + 2 * hash2(x, z));
+      const tip = [x, y - drop, z];
+      if (d.key === 'warrens') {
+        if (i % 2) continue;
+        bar(K, 'iron', [x, y + .4, z], tip, .04);
+        const q = tip[1];
+        for (const side of [-1, 1]) bar(K, 'iron', tip, [x + side * .26, q + .36, z], .05);
+        bar(K, 'wood', [x - .48, q + .32, z], [x + .48, q + .32, z], .08);
+      } else {
+        const frost = d.key === 'deeps', spore = d.key === 'sporehold';
+        for (let j = 0; j < 3; j++) {
+          const dx = .36 * Math.cos(a + j * 2.1), dz = .36 * Math.sin(a + j * 2.1);
+          const end = [x + dx, y - drop * (1 - .24 * j), z + dz];
+          bar(K, frost ? 'ice' : 'dark:wood', [x + dx * .6, y + .4, z + dz * .6], end, frost ? .26 : .12, .025);
+          if (spore) {
+            const [bx, by, bz] = end;
+            bar(K, 'spore:flame', end, [bx, by - .25, bz], .045, .21);
+            bar(K, 'voidglass', [bx, by - .25, bz], [bx, by - .55, bz], .21, .012);
+          }
+        }
+      }
+    }
+  }
+}
+
 function piers(K, d) {
   const L = d.look, every = (L.every || 9);
   for (const r of d.rooms) {
@@ -92,8 +160,28 @@ function piers(K, d) {
           K.box(stone, px, y + 0.65, pz, 0.22, top - y - 1.25, 0.4, yaw, NO);
           K.box(stone, px, top - 0.62, pz, 0.36, 0.64, 0.56, yaw, { collide: false, top: false });
         }
+        if (K.geometry && i % 2 === 1 && top - y >= 5 && !wood) {
+          // A two-faced enamel lozenge set into the pier, visible from either
+          // direction down the aisle. Floor height and collisions stay intact.
+          const mid = y + Math.min((top - y) * .55, 5.3);
+          const h = Math.min(1.86, (top - y) * .22);
+          const enamel = d.look.flame;
+          const metal = L.fire[2] > L.fire[0] ? 'pale:stone' : 'gold';
+          const at = (u, v, depth) => [px + nx * depth - nz * u, mid + v * h, pz + nz * depth + nx * u];
+          for (const side of [-1, 1]) {
+            const half = (mat, w, v, depth) => {
+              K.quad(mat, at(0, v, depth), at(side * w, .08, depth - w * .57),
+                at(0, -v, depth), at(0, 0, depth + .045), [nx - nz * side * .57, 0, nz + nx * side * .57]);
+            };
+            half(metal, .53, 1, .65);
+            half('obsidian', .435, .89, .72);
+            half(enamel, .18, .67, .80);
+          }
+          for (const sign of [-1, 1]) bar(K, metal, at(0, sign * .95, .65), at(0, sign * 1.18, .2), .075);
+        }
         pair.push([px, top, pz]);
       }
+      if (i % 2 === 1 && !r.tz) ribVault(K, d, r, pair, wood);
       stood.push(pair);
     }
     if (!beams && !L.loculi) continue;
@@ -343,5 +431,6 @@ export function dress(K, d) {
   if (d.style === 'castle') { doorways(K, d); piers(K, d); return; }
   // (The Elder Gods' void has no roof for anything to hold up: its edges' scree and its litter, nothing across its ways.)
   if (d.style === 'void') { scree(K, d); litter(K, d); underfoot(K, d); return; }
+  caveCrowns(K, d);
   scree(K, d); spans(K, d); litter(K, d); underfoot(K, d);
 }

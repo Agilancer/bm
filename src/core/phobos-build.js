@@ -1581,6 +1581,12 @@ function marketSilks(K, x, z) {
   const p = (i, r, up) => [x + Math.cos(i * TAU / bays) * r, y + up, z + Math.sin(i * TAU / bays) * r];
   const cloth = (mat, a, b, c, d) => { K.quad(mat, a, b, c, d); K.quad(mat, d, c, b, a); };
   for (let i = 0; i < bays; i++) {
+    // Narrow clerestory lights above the canopy. Reuse the coloured
+    // glass and mullions already used by the gatehouse.
+    if (i % 2 === 0) {
+      const angle = i * TAU / bays, [ax, ay, az] = p(i, 7.52, 14.2);
+      leadedLight(K, ax, ay, az, Math.cos(angle), Math.sin(angle), .88, 5.9);
+    }
     const corner = p(i, 14.8, 5.6), fabric = i % 2 ? 'cloth_red' : 'cloth_oat';
     if (!K.lean) K.beam('iron', p(i, 7.4, 13), corner, .11);
     K.beam('dark:wood', p(i, 7.4, 8.4), corner, .18);
@@ -1592,6 +1598,23 @@ function marketSilks(K, x, z) {
       const drop = k => p(k, 14.8, 5.13 - sag(k));
       cloth(fabric, edge(a), edge(b), drop(b), drop(a));
       if (!K.lean) cloth('gold', drop(a), drop(b), p(b, 14.8, 5 - sag(b)), p(a, 14.8, 5 - sag(a)));
+    }
+    // Pointed silk tails hang from the seam, with a smaller gold lining.
+    // Follow the sag at both corners so no strip floats off the canopy.
+    const middle = p(i + .5, 14.85, 3.23);
+    const hem = k => p(i + k, 14.82, 5.16 - .63 * Math.sin(k * Math.PI));
+    cloth(fabric, hem(.18), hem(.5), middle, p(i + .27, 14.85, 3.92));
+    cloth(fabric, hem(.5), hem(.82), p(i + .73, 14.85, 3.92), middle);
+    if (!K.lean) {
+      const diamond = (k, y) => p(i + k, 14.92, y);
+      cloth(i % 2 ? 'gold' : 'cloth_red', diamond(.5, 4.49), diamond(.59, 4.07), diamond(.5, 3.53), diamond(.41, 4.07));
+      // A chain of pennants inside the ring, visible from the stalls too.
+      for (let j = 0; j < 4; j++) {
+        const at = (k, h) => p(i + k, 11, 5.4 - .58 * Math.sin(k * Math.PI) + h);
+        const a = j * .25, b = a + .25;
+        K.beam('iron', at(a, 0), at(b, 0), .036);
+        cloth(j % 2 ? 'cloth_red' : 'cloth_oat', at(a, 0), at(b, 0), at(b - .09, -.72), at(a + .09, -.72));
+      }
     }
     // Keep every light source, omit unlit copies of the lantern on phones.
     if (K.lean && i % 3) continue;
@@ -1909,6 +1932,25 @@ export function phobosCastle(K) {
   for (const s of [-1, 1]) tower(K, C, gx, s * 22, 13, 74, RT, { steep: 2.2, lit: 0.65 });
   K.box(S, gx, gy + 13, 0, 9, 40, 10, 0, { collide: false });
   rose(K, gx - 9.2, gy + 30, 0, -1, 0, 8.7);
+  // Two folded standards on the drums. Carry the window's eight-point
+  // emblem down to eye level, with a brass rail and a forked hem.
+  for (const s of [-1, 1]) {
+    const at = (u, h, lift = 0) => [gx - 13.25 - .32 * Math.cos(u * 2.4) - lift, gy + h, 22 * s + u];
+    const panel = (layer, a, b, c, d) => K.quad(layer, a, b, c, d, [-1, 0, 0]);
+    K.beam('gold', at(-4, 35, .7), at(4, 35, .7), .22);
+    for (const u of [-3, 3]) K.beam('iron', at(u, 35, .9), at(u, 35, -2), .26);
+    const hem = u => 8 + 4 * (1 - Math.abs(u) / 3);
+    for (let i = -6; i < 6; i++) {
+      const a = i / 2, b = a + .5;
+      panel(Math.abs(a + .25) > 2.6 ? 'gold' : 'cloth_red', at(a, 35, .55), at(a, hem(a), .55), at(b, hem(b), .55), at(b, 35, .55));
+      panel('gold', at(a, hem(a), .6), at(a, hem(a) - .24, .6), at(b, hem(b) - .24, .6), at(b, hem(b), .6));
+    }
+    const ray = (a, r) => at(Math.cos(a) * r, 23 + Math.sin(a) * r * 1.75, 1.25);
+    for (let i = 0; i < 8; i++) {
+      const a = i * TAU / 8;
+      panel('gold', ray(a, .32), ray(a - .29, .95), ray(a, i % 2 ? 1.62 : 2.36), ray(a + .29, .95));
+    }
+  }
   for (const s of [-1, 1]) {
     for (let i = 0; i < 3; i++) leadedLight(K, gx - 9.23, gy + 14 - i * 1.25, s * (1.4 + 2.9 * i), -1, 0, 1.27, 7.1 + i * 1.9);
     // Two nested archivolts tracing the mouth of the gate.
