@@ -190,6 +190,36 @@ def face_front(rots, hips, j, base, restR, rest_t, chain=()):
     return rots, hips, np.degrees(mean)
 
 
+def orient_rest(rig, reference):
+    """Match facing before aligning individual bones. Leave the skin bind matrices alone.
+
+    Even a side-facing export can have identity rotation on Hips. Measure
+    the lateral axis across the legs and arms. Turn the working rest pose
+    at its root so spine, head and limb roll all use the same basis.
+    """
+    def heading(r):
+        at = {name.split(':')[-1]: j for j, name in enumerate(r.names)}
+        axes = []
+        for part in ('UpLeg', 'Arm'):
+            side = r.worldP[at['Left' + part]] - r.worldP[at['Right' + part]]
+            axis = side[[0, 2]]
+            if np.linalg.norm(axis) > 1e-6:
+                axes.append(axis / np.linalg.norm(axis))
+        if not axes or np.linalg.norm(np.sum(axes, axis=0)) < 1e-6:
+            raise ValueError('Cannot determine facing from the hips and shoulders')
+        x, z = np.sum(axes, axis=0)
+        return np.arctan2(-z, x)
+
+    root = next(j for j, name in enumerate(rig.names) if name.endswith(':Hips'))
+    if rig.parent[root] >= 0:
+        raise ValueError('Expected Hips at the root of the humanoid rig')
+    yaw = _qa([0, 1, 0], np.degrees(heading(reference) - heading(rig)))
+    local = qmul(qmul(qinv(rig.base), yaw), rig.base)
+    rig.restR[root] = qnorm(qmul(local, rig.restR[root]))
+    wr, wp = rig.fk(rig.restR[None], rig.restT[None])
+    rig.worldR, rig.worldP = wr[0], wp[0]
+
+
 def shoulder_bias(rig, rots):
     """Align a locomotion loop to its average shoulder line, including asymmetric rest poses."""
     arm = lambda side: next(j for j, name in enumerate(rig.names) if name.endswith(':' + side + 'Arm'))
@@ -202,6 +232,61 @@ def shoulder_bias(rig, rots):
 def _qa(axis, deg):
     h = np.radians(np.asarray(deg, float)) / 2
     return np.concatenate([np.asarray(axis, float) * np.sin(h)[..., None], np.cos(h)[..., None]], -1)
+
+
+def balance_torso(rig, rots, clip):
+    """Spread the spine and neck motion in a common frame, without changing the pelvis or attack facing."""
+    at = {name.split(':')[-1]: j for j, name in enumerate(rig.names)}
+    hips, spine, mid, chest, neck, head = (at[k] for k in ('Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head'))
+    chain = [hips, spine, mid, chest, neck, head]
+    if any(rig.parent[j] != p for p, j in zip(chain, chain[1:])):
+        raise ValueError('Expected the Mixamo spine and neck chain')
+
+    def portion(q, share, limit=None):
+        # Shortest-arc interpolation from identity. Ease into a limit so a
+        # forceful cast can still move the head at the top of the gesture.
+        q = np.where(q[:, 3:] < 0, -q, q)
+        size = np.linalg.norm(q[:, :3], axis=1, keepdims=True)
+        half = np.arctan2(size, q[:, 3:])
+        if limit is not None:
+            knee, cap = np.radians(limit) / 2
+            half = np.minimum(half, knee) + (cap - knee) * np.tanh(np.maximum(half - knee, 0) / (cap - knee))
+        half *= share
+        return np.concatenate((q[:, :3] * np.sin(half) / np.maximum(size, 1e-12), np.cos(half)), axis=1)
+
+    # World rotation away from the aligned rest pose. Work only on this
+    # chain so the limbs keep their authored swing and the feet stay put.
+    world = rig.base
+    delta = {}
+    for j in chain:
+        world = qmul(world, rots[:, j])
+        delta[j] = qmul(world, qinv(rig.worldR[j]))
+
+    # Preserve the chest endpoint. A single upper joint carried most of
+    # the turn on sword attacks, while the lowest joint hardly moved.
+    twist = qmul(qinv(delta[hips]), delta[chest])
+    for j, share in ((spine, 1/3), (mid, 2/3)):
+        even = qmul(delta[hips], portion(twist, share))
+        delta[j] = qmul(even, portion(qmul(qinv(even), delta[j]), .3))
+
+    # Keep a travelling creature looking where it goes. Look-arounds and
+    # attacks retain their own aim. Avoid a hard stop in the neck.
+    if clip == 'idle' or clip.startswith(('walk', 'run')):
+        forward = qrot(delta[head], np.broadcast_to([0., 0., 1.], (len(rots), 3)))
+        yaw = np.degrees(np.arctan2(forward[:, 0], forward[:, 2]))
+        # The crouched walk can look almost straight into the floor. Keep
+        # some downward pitch and bob without straightening the whole body.
+        pitch = np.degrees(np.arctan2(forward[:, 1], np.hypot(forward[:, 0], forward[:, 2])))
+        level = _qa([1, 0, 0], pitch - 16 * np.tanh(pitch / 24))
+        facing = qmul(_qa([0, 1, 0], -yaw), delta[head])
+        delta[head] = qmul(_qa([0, 1, 0], .2 * yaw), qmul(level, facing))
+    look = portion(qmul(qinv(delta[chest]), delta[head]), 1, limit=(42, 65))
+    delta[neck] = qmul(delta[chest], portion(look, .45))
+    delta[head] = qmul(delta[chest], look)
+    for p, j in zip(chain, chain[1:]):
+        parent = qmul(delta[p], rig.worldR[p])
+        rots[:, j] = qnorm(qmul(qinv(parent), qmul(delta[j], rig.worldR[j])))
+    return rots
 
 
 def scream(rots, new, times):
@@ -371,6 +456,9 @@ def build(entry, lis, lis_anims):
         print(f"  {skirt_weights(doc, buf, new, new.worldP[:, 1].max() * 1.1)} skirt vertices now hang off the hips")
     if entry['id'].startswith(roster.TAILS):
         print(f"  {tail_weights(doc, buf, new)} tail vertices now hang off the hips")
+    bind_rotations = new.restR.copy()
+    if entry.get('square'):
+        orient_rest(new, lis)
     A, _ = alignments(lis, new)
     hn = next(n for n in new.names if n.endswith('Hips'))
     scale = new.worldP[new.at[hn]][1] / lis.worldP[lis.at[hn]][1]
@@ -406,12 +494,9 @@ def build(entry, lis, lis_anims):
         turned = 0
         if game.startswith(('idle', 'walk', 'run')):   # moves and falls may swing any way round
             rots, hips, turned = face_front(rots, hips, new.at[hn], new.base, new.restR, rest_t, chest)
-        # The sewer rigs face off-axis at rest. Keep the cast and strike twists,
-        # but align the locomotion loops to the direction of travel.
-        bias = {'drowned_abbot': -21, 'lamplighter': -31}.get(entry['id'])
+        # Centre the authored stance without straightening attack windups.
         if entry.get('square') and game.startswith(('idle', 'walk', 'run')):
             bias = shoulder_bias(new, rots)
-        if bias and game.startswith(('idle', 'walk', 'run')):
             yaw = _qa([0, 1, 0], bias)
             fix = qmul(qmul(qinv(new.base), yaw), new.base)
             rots[:, new.at[hn]] = qmul(fix, rots[:, new.at[hn]])
@@ -446,12 +531,14 @@ def build(entry, lis, lis_anims):
             F = wings.flaps(game, times, hover=entry['family'] == 'flyer')
             for k, j in enumerate(wing_j):
                 rots[:, j] = qmul(np.broadcast_to(new.restR[j], (len(times), 4)), F[:, k])
+        if entry.get('square'):
+            rots = balance_torso(new, rots, game)
         t_acc = w.acc(times[:, None].astype(np.float32), 'SCALAR', minmax=True)
         samplers, channels = [], []
         for j, node in enumerate(new.nodes):
             track = rots[:, j]
-            if np.abs(track - track[:1]).max() < 1e-4 and min(np.abs(track[0] - new.restR[j]).max(),
-                                                              np.abs(track[0] + new.restR[j]).max()) < 1e-4:
+            if np.abs(track - track[:1]).max() < 1e-4 and min(np.abs(track[0] - bind_rotations[j]).max(),
+                                                              np.abs(track[0] + bind_rotations[j]).max()) < 1e-4:
                 continue
             q = np.round(np.clip(track, -1, 1) * 32767).astype(np.int16)
             samplers.append({'input': t_acc, 'output': w.acc(q, 'VEC4', 5122, True), 'interpolation': 'LINEAR'})
