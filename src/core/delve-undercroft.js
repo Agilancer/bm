@@ -52,6 +52,9 @@ const tunnels = [
   { pts: [[62, -96], [62, -104]], w: 3, h: 3.6 },                   // the Cold Store up to the Hatch Stair
   // The Poison Cupboard: behind the Hall of Jars' west shelves, where one stands a hand out from the wall. On no map.
   { pts: [[-70, -52], [-82, -52]], w: 1.3, h: 3 },
+  // Service passage between the two east runs. Both ends open onto
+  // corridors so it never cuts through a boss, a secret or a hatch.
+  { pts: [[40, -66], [40, -88], [34, -88], [34, -114]], w: 2.4, h: 4 },
   // Where they come in from: the jar stores, the Retort Room's flues, the Vault's sumps.
   { pts: [[-70, -40], [-78, -40]], w: 2, h: 4, dead: true, door: 'au_jars' },
   { pts: [[-50, -34], [-50, -26]], w: 2, h: 4, dead: true, door: 'au_jars' },
@@ -138,6 +141,9 @@ const props = [];
   for (const [x, z] of [[52, -108], [58, -116], [64, -108], [66, -117]]) add('cocoon', x, z);
   add('table', 50, -119.6, { hx: 2.6, hz: 0.8 }); add('bones', 50, -117.6, { r: 0.5 }); add('heap', 68, -104, { r: 1, layer: 'pale:stone' }); add('heap', 47.5, -104, { r: 0.8, layer: 'pale:stone' });
   add('barrels', 68.4, -120); add('brazier', 48, -110.6);
+  // Warm lamps draw the eye through the bends towards the cold store.
+  add('brazier', 41.4, -72); add('brazier', 41.4, -89);
+  add('brazier', 32.6, -87); add('brazier', 32.6, -108);
   // ---- the Hatch Stair: sacks and crates; up through the trapdoor is the Alchemists' Wing.
   add('crates', 57.6, -96.4); add('barrels', 66.6, -96); add('brazier', 58, -88.4);
   // ---- the Growing Vault: twenty-two metres up; the great vat it came out of, copper, as tall as a house, at the room's
@@ -175,7 +181,7 @@ const bosses = [
   { key: 'greatwork', room: 'au_vault', name: 'The Great Work', models: ['au_greatwork'], pal: ['Forest'], hp: 114000, damage: 292, reach: 4.6, loot: 0, needs: ['jarmother', 'distiller'], shut: 'gwk_shut', gives: 'key:undercroft', at: [0, -2] },
 ];
 const warnings = {
-  jar_open: "The Jar-Mother. She cracks her jars for her brood. Where one of them dies it leaves its brine on the flags, and only stood in brine does she take a blow as she should: kill them where you want her, and bring her into it.",
+  jar_open: "Kill a hatchling, then draw the Jar-Mother into its brine. That’s where your blows bite.",
   jar_spit: 'The Jar-Mother spits! Between the gobs, and out of what they leave.',
   jar_breath: 'She breathes it out! Out of the cone.',
   jar_pounce: 'She gathers herself! Out of the line.',
@@ -185,25 +191,25 @@ const warnings = {
   jar_dry: 'The brine dries. She shrugs your blows off again.',
   jar_turn: 'The Jar-Mother turns on you! Get behind the tank, or out of her reach, till she lets go.',
   jar_enrage: 'The Jar-Mother is enraged!',
-  dst_open: "The Distiller. His vents open one after another, and each one's fume spreads till the room's full of it. By every vent is a wheel: whoever's nearest, get to it and hold it till it's shut.",
+  dst_open: "The Distiller is opening the vents. Hold each wheel until its vent shuts.",
   dst_cleave: 'The Distiller swings his ladle! Out of the arc.',
   dst_flask: 'Flasks! Out of the pools.',
   dst_spray: 'He opens a tap on you! Out of the cone.',
   dst_quake: 'He stamps the flags! Jump the ring as it reaches you.',
-  dst_vent: "A VENT OPENS! Its fume spreads till it's shut: whoever's nearest, to its wheel, and hold it!",
+  dst_vent: "Vent open! Whoever’s closest, hold the wheel.",
   dst_shut: 'The vent is shut.',
   dst_turn: 'The Distiller turns on you! Get behind the tank, or out of his reach, till he lets go.',
   dst_enrage: 'The Distiller is enraged!',
   gwk_shut: "The Growing Vault is shut. Its doors open to the Great Work's two: the Jar-Mother and the Distiller.",
-  gwk_open: "The Great Work. Its fume comes two ways. The heavy lies along the floor: get up onto the gallery at the far end. The light rises: get down off it. It says which. Each pump you emptied on the way leaves it less to call up.",
+  gwk_open: "Watch the fumes. Climb the far gallery for heavy gas. Drop to the floor for light gas.",
   gwk_less_one: 'One of its pumps is stopped: less comes up out of the sumps for it.',
   gwk_less_two: 'Both its pumps are stopped: almost nothing comes up out of the sumps for it.',
   gwk_slam: 'The Great Work brings both fists down! Out of the arc.',
   gwk_shards: 'It throws what it stands in! Out of the circles.',
   gwk_quake: 'It stamps! Jump the ring as it reaches you.',
   gwk_lines: 'It drags its hands through the floor! Out of the three lines.',
-  gwk_heavy: 'THE HEAVY FUME! It lies along the floor: up onto the gallery at the far end, now!',
-  gwk_light: 'THE LIGHT FUME! It rises to the gallery: down off it, now!',
+  gwk_heavy: "Heavy fumes! Climb the far gallery.",
+  gwk_light: "Light fumes! Get down to the floor.",
   gwk_clear: 'The fume thins.',
   gwk_grown: 'The grown come up out of the sumps!',
   gwk_turn: 'The Great Work turns on you! Get behind the tank, or out of its reach, till it lets go.',
@@ -242,7 +248,7 @@ export const UNDERCROFT = {
   // (Its wall lights are green, what they burn down here, one every sixteen metres; each room's own two or three lamps are
   // fire, as the stills' are.)
   look: { wall: 'ashlar', foot: 'dark:block', floor: 'flags', banner: 'p2_banner_green', roof: 'dark:stone', flame: 'dark:flame', light: [0.5, 1, 0.45], fire: [1, 0.66, 0.34], every: 16, high: 3, glow: 3.2, lit: true, beam: 'dark:stone', bays: 'chains' },
-  words: { enter: "Castle Velscour: the Alchemists' Undercroft. Up in the wing they distil. Down here they grow.", clear: 'The Great Work is dead! The Glass Key is yours.', wipe: 'You fall... and wake on the Undercroft Stair.' },
+  words: { enter: "The Alchemists’ Undercroft. The lamps in the distillery passage lead to the Cold Store.", clear: 'The Great Work is dead! The Glass Key is yours.', wipe: 'You fall... and wake on the Undercroft Stair.' },
 };
 
 export const UNDERCROFT_VARIANTS = {
