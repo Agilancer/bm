@@ -2,19 +2,19 @@
 // the walk down to town. The camera, the words and the sound follow the same clock (src/ui/opening.js).
 import { CUES, CUE_IDS } from '../core/opening-script.js';
 import {
-  CAST_AT, CAVE, CAVE_LINE, CAVE_MOUTH, CHAMBER_AXIS, COLLAPSE_END, DOOR_SPOT, DUST_AT, FALL, FALL_FROM, FOLD_SPOT, HEARTH, HEARTH_SPOT, HERD, KNEEL_UP,
-  LEAN_SPOT, LECTERN, OFFER_SPOT, PORTAL, ROUND_R, SEEN_SPOT, SNAP_AT, SNAP_SPOT, SPARK_AT, WAY, WAY_FOOT, WAY_HALF, WAY_HEAD, WRITE_SPOT, collapseEye, wakeEyeBack, wakeEyeH,
+  CAST_AT, CAVE, CAVE_LINE, CAVE_MOUTH, CHAMBER_AXIS, COLLAPSE_END, DUST_AT, FALL, FALL_FROM, FOLD_SPOT, HEARTH, HEARTH_SPOT, HERD, KNEEL_UP,
+  LEAN_SPOT, LECTERN, OFFER_SPOT, PORTAL, SEEN_SPOT, SNAP_AT, SNAP_SPOT, SPARK_AT, WAY, WAY_FOOT, WAY_HALF, WAY_HEAD, WRITE_SPOT, collapseEye, wakeEyeBack, wakeEyeH,
   HERD_END, NAME_AT, OPENING, OPENING_SPAWN, OPENING_YAW, SWAP_AT, TUNNEL_LEN, WEAVE, WITCH_MARK, WITCH_STOP,
   caveNearest, chamberPoint, storyHolds,
 } from '../core/opening.js';
 import { DIVE_TO, ROUTE, STORM_TO, VIEW_SPOT, cornerNear, routeAt, routeDir, routeNear } from '../core/escort.js';
 import { EV, INPUT } from '../core/layout.js';
-import { clamp, wrapAngle } from '../core/math.js';
+import { clamp } from '../core/math.js';
 import { ELEM, FX } from './spells.js';
 import { CELL, TREE_FLOATS, treesInCells } from '../core/forest.js';
 import { openingCaster, openingRaise } from './undead.js';
 
-const WEAVE_FROM = 9.4;             // into WAKE: she sets off across the cave to you
+const WEAVE_FROM = 8.15;             // into WAKE: she sets off across the cave to you
 const LEAVE_PACE = 2.4;             // how fast you can go in the cave, until the tunnel starts to come down
 // The tunnel shakes: once she's begged the door to hold (after this long, or this far in), and how hard.
 const QUAKE = { after: 3.6, deep: 12, shake: 0.42 };
@@ -228,8 +228,8 @@ export class Opening {
         if (this.time >= NAME_AT) this.setStage(OPENING.NAME);
         break;
       case OPENING.NAME:
-        // Arms folded, then a foot tapping.
-        b = { clip: t < 1.2 ? 'Idle_FoldArms_Loop' : 'wait', face: yawTo([w.x, w.z], you), look: eye };
+        // Wait for an answer without folding her arms mid-gesture.
+        b = { clip: 'idle', face: yawTo([w.x, w.z], you), look: eye, blend: 2.5 };
         break;
       case OPENING.HERD: {
         // She takes the name where she stands, points you out, and goes on ahead of you to her ledger.
@@ -276,7 +276,7 @@ export class Opening {
     const at = (p, y) => [p[0], floor + y, p[1]];
     // The glamour. Reading the summons from her book; her hand held out to you as your eyes come open; then across
     // the cave to you through her clutter, soft and easy; and her hand out again for her last words as the glamour breaks.
-    if (t < 9.4) {
+    if (t < WEAVE_FROM) {
       const f0 = yawTo(WITCH_MARK, you);
       const book = [w.x + Math.sin(w.yaw + 0.5) * 0.45, w.y + 1.15, w.z + Math.cos(w.yaw + 0.5) * 0.45];
       if (t < 6.0) return { clip: 'Spell_Simple_Idle_Loop', face: f0, look: book };
@@ -284,76 +284,71 @@ export class Opening {
       return { clip: 'Interact', hold: 1.05, rate: 0.8, face: f0, look: eye, blend: 3 };
     }
     if (t < SWAP_AT - 2.4) return this.weave(w, you, eye);
-    // The witch is caught in it too, square on, her hand still held out to you, for a long breath after the flash.
-    if (t < SWAP_AT + 0.85) return { clip: 'Interact', hold: 1.05, rate: 0.8, face, look: eye, blend: 3, tremble: t > SWAP_AT + 0.4 };
-    // Seen. Two quick steps back, her hands up, as startled as you; and she holds there, staring.
-    if (t < SWAP_AT + 1.25) {
-      const back = [WITCH_STOP[0] - Math.sin(face) * 0.7, WITCH_STOP[1] - Math.cos(face) * 0.7];
-      return { to: back, speed: 1.8, keepFace: true, face, clip: 'frightened', from: 0.25, hold: 0.6, look: eye, tremble: true, blend: 12, reach: GUARD };
-    }
-    if (t < C.drop) return { clip: 'frightened', hold: 0.6, face, look: eye, tremble: true, reach: GUARD };
-    // "Not at the girl. At me.": her hands come down, one of them by way of her own cheek; a slow step back, watching you.
+    // The spell slips. Let the reaching hand recoil first, then put weight
+    // through two backward steps. A held fright clip slid across the floor.
+    if (t < SWAP_AT + 0.32) return { clip: 'Interact', hold: 1.05, rate: 0.8, face, look: eye, blend: 3 };
+    if (t < C.oh && off(here, SEEN_SPOT) > 0.04)
+      return { to: SEEN_SPOT, speed: 1.05, keepFace: true, face, clip: 'walk', look: eye, lean: -0.08, reach: GUARD, blend: 6 };
+    if (t < C.drop) return { clip: 'idle', face, look: eye, tremble: t < C.oh + 0.4, reach: GUARD, blend: 3 };
     if (t < C.backOff) {
       const d = t - C.drop;
-      if (d < 2.3) return { clip: 'idle', face, look: eye, reach: d > 0.25 && d < 1.9 ? CHEEK : null, blend: 3 };
-      return { to: SEEN_SPOT, speed: 0.7, keepFace: true, face, clip: 'walk', rate: -0.75, look: eye };
+      return { clip: 'idle', face, look: eye, reach: d > 0.25 && d < 1.95 ? CHEEK : null, lean: 0.04 };
     }
-    // The snap. She backs away among her things, working her cold fingers; raises the right hand at you; and snaps.
-    if (t < C.aim) return { to: SNAP_SPOT, speed: this.paceTo(SNAP_SPOT, C.aim - 0.2 - t), keepFace: true, face, clip: 'walk', rate: -0.85, look: eye, fists: Math.sin(t * 5.5) > 0 };
-    if (t < SNAP_AT - 0.3) return { clip: 'idle', face, look: eye, reach: [['R', [-0.14, 1.32, 0.5], 'down']], blend: 4, fists: t < C.aim + 0.6 && Math.sin(t * 5.5) > 0 };
+    if (t < C.aim && off(here, SNAP_SPOT) > 0.04)
+      return { to: SNAP_SPOT, speed: this.paceTo(SNAP_SPOT, C.aim - 0.15 - t), keepFace: true, face, clip: 'walk', look: eye };
+    if (t < SNAP_AT - 0.3) return { clip: 'idle', face, look: eye, reach: [['R', [-0.14, 1.32, 0.5], 'down']], blend: 3 };
     if (t < SNAP_AT + 0.9) return { clip: 'Spell_Simple_Shoot', face, look: eye, snap: t - SNAP_AT + 0.3, rate: 0.55, blend: 10 };
     // The candles catch in a wave from her hand: she watches them go, up and round the cave.
     if (t < C.comeBack) return { clip: 'idle', face, look: [w.x + Math.sin(face) * 3, w.y + 3.5, w.z + Math.cos(face) * 3] };
     // She comes back through her things, watching your eyes the whole way; stops close, and leans in to tell you what it was.
-    if (t < C.lean) return { to: LEAN_SPOT, speed: this.paceTo(LEAN_SPOT, C.lean - 0.5 - t), look: eye, face };
-    if (t < C.steps) return { clip: 'Idle_Talking_Loop', rate: 0.6, face, look: eye, lean: 0.16, blend: 3 };
-    // "…And what is that in your hand?": her eyes drop to it, and she points at it. Your spark bursts the candle, and she
-    // flinches.
+    if (t < C.lean && off(here, LEAN_SPOT) > 0.04) return { to: LEAN_SPOT, speed: this.paceTo(LEAN_SPOT, C.lean - 0.5 - t), look: eye, face };
+    if (t < C.steps) return { clip: 'idle', face, look: eye, lean: 0.085, blend: 3 };
+    // Her eyes find the fire before she points to your hand.
     const yours = [you[0] + (w.x - you[0]) * 0.12, this.sim.player.y + 1.0, you[1] + (w.z - you[1]) * 0.12];
     if (t < SPARK_AT + 0.25) return { clip: 'idle', face, look: t < C.steps + 0.6 ? eye : yours, lean: 0.1, point: t > C.steps + 1.0 && t < C.hands ? yours : null, blend: 3 };
-    if (t < SPARK_AT + 1.6) return { clip: 'frightened', from: 0.25, hold: 0.6, face, look: eye, tremble: true, blend: 12, reach: GUARD };
-    // "Magic.": a slow step back from you, staring at you.
+    if (t < SPARK_AT + 1.05) return { clip: 'idle', face, look: yours, lean: -0.09, reach: GUARD, whip: true };
+    // Step back from the spark, eyes still on the player.
     if (t < C.bow) {
-      if (off(here, FOLD_SPOT) > 0.06) return { to: FOLD_SPOT, speed: 0.7, keepFace: true, face, clip: 'walk', rate: -0.75, look: eye };
+      if (off(here, FOLD_SPOT) > 0.06) return { to: FOLD_SPOT, speed: 0.7, keepFace: true, face, clip: 'walk', look: eye };
       return { clip: 'Idle_Talking_Loop', rate: 0.6, face, look: eye, blend: 2.5 };
     }
     // Who she is. Her hand to her heart, and a slow, stiff bow; then she talks.
-    if (t < C.bow + 0.9) return { clip: 'Idle_Talking_Loop', rate: 0.6, face, look: eye, reach: HEART, blend: 3 };
-    if (t < C.named + 1.3) return { clip: 'bow', from: 0.4, rate: 0.62, hold: 3.4, face, look: eye, reach: HEART, blend: 3 };
+    if (t < C.bow + 0.65) return { clip: 'idle', face, look: eye, reach: HEART, blend: 3 };
+    if (t < C.named + 1.45) return { clip: 'bow', from: 0.4, rate: 0.8, hold: 3.4, face, look: null, reach: HEART, blend: 3 };
     if (t < C.toHearth) return { clip: 'Idle_Talking_Loop', rate: 0.6, face, look: eye, blend: 2 };
     // The old story, at her hearth: across to it, her hands held to the fire, telling it into the flames.
     const fire = at(HEARTH, 0.45), door = [PORTAL[0], PORTAL[1], PORTAL[2]];
     if (t < C.turn) {
-      if (off(here, HEARTH_SPOT) > 0.06) return { to: HEARTH_SPOT, speed: this.paceTo(HEARTH_SPOT, C.toHearth + 5.0 - t), look: t < C.toHearth + 1.4 ? eye : fire };
+      if (off(here, HEARTH_SPOT) > 0.06) return { to: HEARTH_SPOT, speed: this.paceTo(HEARTH_SPOT, C.toHearth + 4.55 - t), look: t < C.toHearth + 1.4 ? eye : fire };
       return { clip: 'idle', face: yawTo(here, HEARTH), turn: 3, look: fire, reach: WARM, blend: 3 };
     }
-    // "Then the stranger left by that door": round from the fire, her hand out past you at the door you came through.
+    // Turn from the fire and indicate the door behind the player.
     if (t < C.turn + 3.2) return { clip: 'Pointing into the distance', face: yawTo(here, [PORTAL[0], PORTAL[2]]), turn: 3, look: t < C.turn + 2.6 ? door : eye, blend: 4 };
     if (t < C.ledger) return { clip: 'Idle_FoldArms_Loop', face, turn: 2.6, look: eye, blend: 2.5 };
     // The forty-three: a hand out down the room at the ledger on its stand; then her eyes on the floor.
     const ledger = at(LECTERN, 1.25);
-    if (t < C.ledger + 3.2) return { clip: 'Pointing into the distance', face: yawTo(here, LECTERN), turn: 2.6, look: ledger, blend: 4 };
+    if (t < C.ledger + 3.2) return { clip: 'idle', face: yawTo(here, LECTERN), turn: 2.6, look: ledger, point: ledger, blend: 3 };
     if (t < C.shame) return { clip: 'Idle_Talking_Loop', rate: 0.6, face, turn: 2.6, look: t < C.ledger + 5 ? ledger : eye, blend: 2.5 };
     if (t < C.toYou) return { clip: 'depressed', rate: 0.8, face, turn: 2, look: [w.x + Math.sin(face) * 1.2, floor + 0.3, w.z + Math.cos(face) * 1.2], blend: 3 };
-    // "But you saw through me.": back across the cave to you.
-    if (t < C.round) {
-      if (off(here, FOLD_SPOT) > 0.06) return { to: FOLD_SPOT, speed: this.paceTo(FOLD_SPOT, C.round - 0.5 - t), look: eye };
-      return { clip: 'Idle_Talking_Loop', rate: 0.6, face, look: eye, blend: 2.5 };
+    // Return to the circle and settle directly into the recognition pose.
+    if (t < C.round && off(here, FOLD_SPOT) > 0.06) {
+      return { to: FOLD_SPOT, speed: this.paceTo(FOLD_SPOT, C.round - 0.5 - t), look: eye };
     }
-    // Who you are. A slow half circle round you, to stand between you and the door; and she says it.
-    if (t < C.reveal - 0.3) return this.arc(clamp((t - C.round) / (C.reveal - 1.1 - C.round), 0, 1), FOLD_SPOT, DOOR_SPOT, w, you, eye);
+    // Let her see the face in front of her. Both previous semicircles whipped
+    // the player's head around just as the important lines came up.
     if (t < C.pointOut) {
-      if (off(here, DOOR_SPOT) > 0.06) return { to: DOOR_SPOT, speed: 0.6, face, look: eye, turn: 3 };
-      return { clip: t < C.after ? 'idle' : 'Idle_Talking_Loop', rate: 0.6, face, look: eye, blend: 2.5 };
+      const recognition = t > C.reveal - 0.45 && t < C.after;
+      return { clip: 'idle', face, look: eye, lean: recognition ? 0.065 : 0, reach: recognition ? HEART : null, blend: 2.6 };
     }
-    // What to do: her hand out down the cave, past you, to the tunnel and the world.
     const tunnel = chamberPoint(0, 0), out = at(tunnel, 1.5);
-    if (t < C.pointOut + 3.6) return { clip: 'Pointing into the distance', face: yawTo(here, tunnel), turn: 3, look: out, blend: 4 };
-    if (t < C.toOffer) return { clip: 'Idle_Talking_Loop', rate: 0.6, face, look: eye, blend: 2.5 };
-    // The name. Round in front of you again; and only now does she hold out her hand: the old one.
-    if (t < C.offer) return this.arc(clamp((t - C.toOffer) / (C.offer - 0.6 - C.toOffer), 0, 1), DOOR_SPOT, OFFER_SPOT, w, you, eye);
-    if (off(here, OFFER_SPOT) > 0.06) return { to: OFFER_SPOT, speed: 0.8, face, look: eye };
-    return { clip: 'Interact', hold: 1.05, rate: 0.8, face, look: eye, blend: 3 };
+    if (t < C.toOffer) {
+      // Indicate the exit over her shoulder, then look back to ask for a name.
+      const show = t < C.pointOut + 2.6;
+      return { clip: 'idle', face: show ? face + 1.25 : face, turn: 2.8, look: show ? out : eye, blend: 3 };
+    }
+    // Open one palm and let the question hang. A looping interaction here
+    // used to freeze her whole body while the player read the line.
+    return { clip: 'idle', face, look: eye, lean: 0.035, reach: t < C.offer + 2.65 ? [['R', [-0.22, 1.02, 0.42], 'up']] : null };
   }
 
   // The pace that brings her to p in the time left (never a shuffle, never a run).
@@ -371,19 +366,6 @@ export class Opening {
       return { clip: 'Idle_Talking_Loop', rate: 0.75, face: yawTo([w.x, w.z], you), look: eye, blend: 2.5 };
     }
     return { to, speed: this.weavePace, look: eye, face: yawTo([w.x, w.z], you) };
-  }
-
-  // Round you on your left, at ROUND_R, from one mark to another (k: how far round, 0 to 1), her eyes on you.
-  arc(k, from, to, w, you, eye) {
-    const a0 = Math.atan2(from[0] - you[0], from[1] - you[1]), a1 = Math.atan2(to[0] - you[0], to[1] - you[1]);
-    let da = wrapAngle(a1 - a0);
-    // (Always by the same side of you, the one away from her kitchen: there and back by one way.)
-    const side = Math.sign(wrapAngle(Math.atan2(CHAMBER_AXIS[1], -CHAMBER_AXIS[0]) - a0)) || 1;
-    if (Math.sign(da) !== side && Math.abs(da) > 0.05) da += side * Math.PI * 2;
-    const a = a0 + da * Math.min(1, k + 0.06);
-    const at = [you[0] + Math.sin(a) * ROUND_R, you[1] + Math.cos(a) * ROUND_R];
-    if (k >= 1 && off(at, [w.x, w.z]) < 0.08) return { clip: 'idle', face: yawTo([w.x, w.z], you), look: eye };
-    return { to: at, speed: clamp(off(at, [w.x, w.z]) / 0.35, 0.5, 1.5), look: eye };
   }
 
   // ---- walking out ------------------------------------------------------------------------------------------------------
@@ -463,28 +445,27 @@ export class Opening {
     if (t < KNEEL_UP) return { clip: 'Farm_PlantSeed', rate: 0.66, hold: 1.95, face: kneel, look: low, heave: true };
     if (t < 11.4) return { clip: 'Farm_PlantSeed', rate: 0.85, face, turn: 3, look: low };
     if (t < 12.0) return { clip: 'idle', face, look: low, blend: 4 };
-    // "WHAT HAVE YOU DONE?!": fists, a step at you with her finger stabbing at your face, leaning into it; then both fists
-    // driven down at her sides.
-    if (t < 12.45) return { to: STORM_TO, speed: 1.7, face, look: low, fists: true };
-    if (t < 13.45) return { clip: 'angry_02', from: 0.25, rate: 0.25, hold: 0.4, face, look: low, point: low, fists: true, lean: 0.22, blend: 8 };
-    if (t < 14.6) return { clip: 'angry_02', rate: 0.9, hold: 1.3, face, look: low, fists: true, lean: 0.16, blend: 6 };
-    if (t < FALL_FROM) return { clip: 'idle', face, look: eye };
+    // She thinks you may be hurt. Come close, check your face, and let
+    // the hand fall away once she knows you're all right.
+    if (t < 12.6 && off([w.x, w.z], STORM_TO) > 0.05) return { to: STORM_TO, speed: 1.45, face, look: low };
+    if (t < FALL_FROM) return { clip: 'idle', face, look: t < 13.9 ? low : eye, lean: t < 14 ? 0.1 : 0,
+      reach: t < 13.85 ? [['R', [-0.16, 1.3, 0.4], null]] : null, blend: 3.5 };
     const rubble = yawTo([w.x, w.z], CAVE_MOUTH), F = FALL;
     const side = Math.sin(face - rubble) >= 0 ? 1 : -1, away = rubble + side * AWAY_TURN, to = rubble + side * AWAY_TURN * 1.6;
     const past = [w.x + Math.sin(to) * 3, w.y + 1.0, w.z + Math.cos(to) * 3];
     // "Two hundred years I kept that door open…" and "It was only ever waiting for you.": turned to the rubble.
     if (t < F.catch - 0.5) return { clip: t < F.rubble + 4.2 ? 'idle' : 'depressed', face: away, turn: 3, look: past };
     // Back to you, and she catches you looking.
-    if (t < F.sun) return { clip: t < F.catch + 1.4 ? 'Idle_FoldArms_Loop' : 'wait', face, look: eye, turn: 4 };
+    if (t < F.sun) return { clip: 'idle', face, look: eye, turn: 3, blend: 3 };
     // "Oh. The sun.": down at her own hands in the sun, turned over; then she tells you what you're seeing.
     const hands = [w.x + Math.sin(face) * 0.36, w.y + 1.0, w.z + Math.cos(face) * 0.36];
     if (t < F.sun + 3.4) return { clip: 'idle', face, look: t < F.sun + 2.4 ? hands : eye, reach: t < F.sun + 2.9 ? PALMS_UP : null, blend: 4 };
     if (t < F.home) return { clip: 'Idle_Talking_Loop', rate: 0.7, face, look: eye, blend: 3 };
     // Her home: she holds her own arms, turned to the rubble, a moment; then back to you.
-    if (t < F.coming) return { clip: t < F.home + 2.2 ? 'hug' : 'depressed', hold: t < F.home + 2.2 ? 0.95 : undefined, face: away, turn: 3, look: past };
+    if (t < F.coming) return { clip: 'idle', face: away, turn: 2.4, look: past, reach: HEART, blend: 2.5 };
     // Coming with you: her hand out along the shelf, the way down.
     const down = routeAt(24);
-    if (t < F.coming + 3.6) return { clip: 'Pointing into the distance', face: yawTo([w.x, w.z], down), turn: 4, look: [down[0], w.y + 0.8, down[1]] };
+    if (t < F.coming + 2.1) return { clip: 'Pointing into the distance', face: yawTo([w.x, w.z], down), turn: 4, look: [down[0], w.y + 0.8, down[1]] };
     return { clip: 'Idle_Talking_Loop', rate: 0.7, face, look: eye, blend: 3 };
   }
 

@@ -1,9 +1,9 @@
 # Bellmourn : Velscour's Throne — the opening
 
-The script in the game, from the first words in the dark to Lisandra's quest at the edge of Bellmourn. The owner read the
-lines and had them wired in (November 2026). The words live in `src/core/opening-cave.js` (the cave, the name, the
-ledge), `src/core/opening-script.js` (the summons, and everything said on the way down) and `src/folk/lines/lisandra.js`
-(the town). This page is written out from them; when they change, so should it.
+The December edit follows Lisandra from the summons to the town. Her words come from
+`src/core/opening-cave.js`, `src/core/opening-script.js` and `src/folk/lines/lisandra.js`.
+Run `node tools/opening/play.mjs` to see the timing with a player who casts as soon as prompted.
+Use `--idle` for the automatic spark or `--walk` for a slower trip.
 
 ## The logic in eight sentences
 
@@ -31,215 +31,114 @@ Everyone else sees only her glamours: the crone they call Old Lis by day, and a 
 
 **The V and T rule in the words.** No line names both sides: where one line needs both, one of them is "he" or "you".
 
-## How it's told
-
-- **Cut, November 2026.** The opening was cut by about half at the owner's word ("janky, doesn't feel good"), and
-  reviewed by two critics (see "The cut, and the two critics" at the end). The cave came to the name prompt at 4:51,
-  with your first cast at about 3:07; now it's 2:28, and you cast at about 1:00. Fifteen of the cave's thirty-four lines went,
-  and the three proofs became one thing you do: she sees fire in your hand, and you throw it.
-- **Order.** She starts her usual speech, is caught, lights the cave to look at you, sees your hand, and then tells it straight: who
-  she is, the door, the forty-three, who you are, what to do. Her own past with Velscour is kept for the road.
-- **Time.** Her words are read, not heard (her recordings aren't played), so every line is up as long as it takes to
-  read, at 15 characters a second and a moment to find it (`readSecs` in `src/core/opening-cave.js`), and the next
-  waits for it. Every scene is laid end to end that way (`lay`). `tests/opening-script.test.mjs` holds the lines to it.
-- **The view is hers** from your waking until she has sent you out, but from the flash on you can look a little way
-  round it (the mouse, once the game has it), eased back when you let go. Holding to skip stays.
-- **Lines written for her voice** (docs/VOICES.md): whole sentences, no lone words or barks. The lines written in the
-  cut aren't recorded yet.
-
-## WAKE — the cave
-
-### 1 · The glamour (0:00 – 0:22, young voice)
-
-*Black. The door's hum, violet light from the portal behind you. She reads the summons from her book across the cave, then comes to you through her things, lovely, her hand held out. Your sight is hazed: you are still waking. She is giving you the speech she has given forty-three times when the flash cuts her off.*
-
-**LISANDRA** *(heard before she's seen)*: By the light that does not set, I call you back. Cross over. Come home.
-
-**LISANDRA**: Shh. There you are, little star. Don’t be afraid.
-
-**LISANDRA**: Look at me. Only at me. I’m going to tell you who you are.
-
-**LISANDRA**: You are Tessariel. And I have waited two hundred years for you to—
-
-### 2 · Seen (0:22 – 0:30)
-
-*The flash. The glamour goes out like a struck lamp: an old woman stands where the girl was, her hand still out. She snatches it back and scrambles two steps away, her hands up; then they come down, one by way of her own cheek.*
-
-**LISANDRA**: …You’re looking straight at me.
-
-**LISANDRA**: Not at the girl. At me.
-
-### 3 · The snap (0:30 – 0:54)
-
-*She backs away among her things, working her cold fingers, raises her right hand at you, and snaps. The hum cuts dead. A breath of silence. Then the candles catch in a wave from her hand, across the cave and past you, and the fire in her hearth with them: light, to see you by. She comes back, watching your eyes the whole way, and leans in.*
-
-**LISANDRA**: Stay where you are. I want a proper look at you.
-
-**LISANDRA**: Everyone who came through that door before you saw the girl.
-
-**LISANDRA**: You’re the first who’s seen the old woman underneath.
-
-### 4 · Your hand (0:54 – 1:09)
-
-*Her eyes drop to your hand, and she points. The view tips down to it: embers on your knuckles, the staff in your grip.
-"Press F to cast" (on a phone, the cast button). Cast, and a spark leaps from your hand and bursts the nearest candle.
-Leave it seven seconds and she eggs you on; leave it ten, and it goes by itself. She flinches.*
-
-**LISANDRA**: …And what is that in your hand? Look down.
-
-**LISANDRA** *(if you haven't)*: Go on. Throw it.
-
-**LISANDRA**: Magic. Nobody has been born with that since the Dark Lord drank it all, to live.
-
-### 5 · Who she is, and the old story (1:09 – 1:53)
-
-*A step back from you. Her hand to her heart, and a slow, stiff bow: her name comes up on screen. Then across to her
-hearth, her hands held to the fire, telling it into the flames; round from it, her hand out past you at the door you
-came through. Then a hand down the room at the ledger on its stand by the tunnel, and her eyes on the floor.*
-
-**LISANDRA**: My name is Lisandra. The girl was a glamour. Nobody follows an old woman into a war.
-
-**LISANDRA**: Two hundred years ago, a stranger broke the Dark Lord Velscour on his own throne.
-
-**LISANDRA**: We called him Tessariel. He left by that door, and swore to come back if his enemy ever rose.
-
-**LISANDRA**: Forty years ago, the Dark Lord rose. I’ve called through that door every night since.
-
-**LISANDRA**: A season ago, the door began to answer. Forty-three times, and always the wrong person.
-
-**LISANDRA**: I told each of them what I told you, and sent them off to fight him.
-
-**LISANDRA** *(under her breath)*: I had stopped believing the real one would come.
-
-### 6 · Who you are (1:53 – 2:10)
-
-*Back across the cave to you; then a slow half circle round you, to stand between you and the door. On the name the
-door's hum comes back for one breath, the portal swells and every flame leans toward you.*
-
-**LISANDRA**: But you saw through me. And you came through with fire in your hand.
-
-**LISANDRA**: So I’ll say it again, and this time it’s true.
-
-**LISANDRA**: You are Tessariel. You said you’d come back, and you have.
-
-### 7 · What to do, and the name (2:10 – 2:28)
-
-*Her hand out down the cave, past you, to the tunnel and the world. Then round in front of you again, and only now does
-she hold out her hand: the old one.*
-
-**LISANDRA**: Take the Long Road down the hill to Bellmourn. They need help there, and you need practice.
-
-**LISANDRA**: Tessariel is what we called you. What did they call you, on the far side?
-
-*The name prompt.*
-
-## NAME — while the prompt waits
-
-**LISANDRA** *(at 10 s)*: It’s your own name. The one you had on the far side.
-
-**LISANDRA** *(at 20 s)*: You’ve had it all your life. It will come back to you.
-
-**LISANDRA** *(at 32 s)*: Take your time. I’ve waited this long. I can wait a minute more.
-
-## HERD — she takes the name and sends you out
-
-*She takes the name where she stands, points down the cave, and goes ahead of you to the lectern by the tunnel. You can
-look and walk again 14 seconds after the name. When you pass the lectern she is writing your name in the ledger.*
-
-**LISANDRA**: {name}. *(on screen only; the name can't be recorded)*
-
-**LISANDRA**: Good. That goes in the book: the first name in it I didn’t choose.
-
-**LISANDRA**: The way out is down that tunnel. Go on ahead of me.
-
-| When | Line |
-|---|---|
-| You turn back toward the door | Not that way. You’ve only just come through it. The way out is down the tunnel. |
-| And again | I said out. That door doesn’t open for the asking. Down the tunnel with you. |
-| You pass her at the lectern, writing | I’ll see you as far as the ledge. That door keeps me alive, and I can’t leave it long. |
-| In the tunnel, the door straining (her voice from behind you) | Hold, door. Please. One more morning… |
-| A few seconds on, or a few strides deeper: the door lets go | *(shouted from behind you)* It’s letting go! Run for the light, and don’t you stop! |
-
-**The escape.** Until the door lets go you keep to a walk in the cave. Then the roof groans and cracks all round you,
-dust and stones come down ahead of you, the view shakes, and you can run: out of the tunnel's last ten metres and
-into the sun (`QUAKE` in `src/sim/opening.js`).
-
-## COLLAPSE — the ledge
-
-*You come out onto the ledge, into the morning sun, the valley and the town far below. Behind you the door gives way
-and the tunnel falls in. She comes out of the dust at a run and down on one knee; in the sunlight she is the girl
-again, and from the dust on she speaks in her young voice. She has it out with you; turns to the rubble; catches you
-staring; looks at her own hands in the sun; and points you along the shelf. The scene ends at about 0:49, and the
-walk is yours.*
-
-**LISANDRA**: No. No, no, no.
-
-**LISANDRA** *(shouting)*: WHAT HAVE YOU DONE?!
-
-**LISANDRA**: Two hundred years I kept that door open. You walk through it once, and it lets go.
-
-**LISANDRA** *(under her breath)*: It was only ever waiting for you.
-
-**LISANDRA**: …Why are you staring at me like that?
-
-**LISANDRA**: Oh. The sun. That’s no glamour: daylight gives me back the face I had when I took up the door.
-
-*She holds her own arms, turned to the rubble, a moment. Then back to you, and her hand out along the shelf.*
-
-**LISANDRA**: So I’m coming to Bellmourn with you, {name}. Somebody has to get you down this road in one piece.
-
-## The way down
-
-From the ledge: a shelf cut across the hillside, four flights of stone steps that double back on each other, a path
-along the foot of the hill, and then the Long Road to the town's edge: 463 m in all, 142 m of it before
-the road (`WAY` in `src/core/opening.js`, `src/core/escort.js`). She leads, about five metres ahead, at your pace. Stop,
-and once she's a few steps on she stops, turns round and looks at you; she turns back and goes on when you've come up
-to her, or gone past. You keep to a walk on the shelf and the steps; after that, your own pace.
-
-Her lines queue and never overlap, and each waits until you are near her (a call doesn't). Seconds are how long each
-stays up: as long as it takes to read.
-
-| Where | Line | Seconds |
-|---|---|---|
-| Off the ledge, as the walk starts | Down there I’m Old Lis, who trades herbs for salt. Nobody but you sees this face. | 6.4 |
-|  | No door to keep me alive now. One day I’ll die, like everyone else. I’d quite forgotten. | 6.9 |
-| Along the shelf | I cut this shelf out of the hill myself. It took ten years. I had the time. | 6 |
-| The head of the steps | Mind the steps. I only ever mended the ones I tripped on. | 4.8 |
-| Partway down them | You don’t say much, do you? Good. The others all made speeches. | 5.2 |
-| The road, 142 m | This is the Long Road. Bellmourn is at the bottom, on the far side of those pines. | 6.5 |
-|  | That staff is not a walking stick. When something comes at you, point it and let fly. | 6.7 |
-|  | And keep your distance. The others had armour. You have a robe. | 5.2 |
-| With nothing else to say, above the pines (in turn) | Everything I own is under that rock. I had a very good kettle. | 5.1 |
-|  | Don’t look at me like that. It’s the dust. I am not crying. | 4.9 |
-| Nearing the pines (the dead wait till both have been read) | Stay on the road through the pines. The dead are in there, and they don’t read prophecies. | 7 |
-|  | Every spark you throw, the Dark Lord feels. Let him wonder which of the forty-three it is. | 7 |
-| The dead come up | The dead, in the trees! Point the staff and burn them! | 4.6 |
-| The second wave | More, and children with them. He lets no one go. | 4.2 |
-| The necromancers | Necromancers! Burn them first, or the dead won’t stay down! | 4.9 |
-| The last of them down | Well. You’ll do. You’ll do very nicely. | 3.6 |
-| Who Velscour was, and what he was to her (all of it, at the town's edge if need be) | Velscour was a healer once. He held the hands of the dying until they went cold. | 6.3 |
-|  | Then he lost a little girl he’d sat with nine nights, and swore nobody he loved would die again. | 7.4 |
-|  | So nothing that died would stay dead. When you broke him, they could rest. Now he’s back. | 6.9 |
-|  | I know, because I was there. We were to be married in the spring. | 5.3 |
-|  | He still calls it mercy. | 2.6 |
-| At the town's edge, after a scream from the far side of it | That came from the cathedral hill. There’s nothing you can do for them yet. | 6 |
-| You fall behind | This way! Keep up! | 2.2 |
-|  | Bellmourn’s down the hill. It won’t come up and fetch you. | 4.9 |
-|  | I’m not carrying you, {name}. | 2.9 |
-| You run on ahead | Slow down! Some of us just lost a cave. | 3.6 |
-|  | {name}! Wait for me! | 2.3 |
-| You ride your shield | Oh, we’re riding, are we? Fine. Don’t you dare laugh. | 4.5 |
-|  | Two hundred years, and nobody ever showed me this! | 4.3 |
-|  | …Again. Later. When nobody’s looking. | 3.5 |
-
-**The fight** (`fight` in `src/sim/opening.js`, `openingRaise` in `src/sim/undead.js`). In the pines, eight of the
-dead come up out of the ground, four at a time. When three or fewer are left, six more come up, four of their children
-among them. When four or fewer of those are left, a necromancer runs out of the trees on each side of the road; they
-raise what has fallen round them. All of them are easy: it is your first fight, and on the road you can't die (you're
-knocked flat and come to beside her). She stands with you and throws a weak fire bolt every couple of seconds at
-whichever of them is nearest her. The second wave's line and the necromancers' are called over whatever she's saying.
-When every one is down she tells you why the dead walk, and you go on to town. (It was fifty of the dead before the
-cut: the critics found it went on long past teaching anything.)
+## Performance and timing
+
+Lisandra begins the familiar summons. When the glamour breaks, she checks the player's face and
+steps back to light the cave. The candle gives the player a chance to answer her with fire.
+She bows, goes to the hearth, and looks at the ledger before she admits what she told the others.
+She returns to the circle and holds the player's gaze. On the ledge she checks for injuries before
+she notices what the daylight has done.
+
+The times below are local to each stage. A cast advances the cave clock to the spark.
+In the default simulation the player casts at 0:48, gives a name at about 1:48,
+takes control at 2:00 and reaches Bellmourn at 4:55. The text stays in a fixed position
+during directed shots. On the road, cues follow distance, combat and player input.
+
+## The cave
+
+| Time | Lisandra |
+| --- | --- |
+| 0.3 s | By the oath you swore here, I call you home. |
+| 6.9 s | Easy. Breathe. That’s it. |
+| 10.2 s | The crossing takes your memory. I can help. |
+| 14.4 s | You are Tessariel. I’ve waited two hundred years for you to— |
+| 20.9 s | Why did you flinch? |
+| 23.4 s | *Oh. You can see the wrinkles.* |
+| 28.5 s | Let me see you, then. |
+| 36.2 s | Forty-three came through before you. My glamour fooled them all. |
+| 41.7 s | There’s fire on your fingers. Try the candle. |
+| 51.1 s | Just a spark. |
+| 56.0 s | Real fire. Velscour took the last of ours. |
+| 61.3 s | Lisandra. I used to carry your lantern. |
+| 65.1 s | Two hundred years ago you broke Velscour on his throne. I held the light. |
+| 71.0 s | You left through that door. “If he rises, call me.” |
+| 75.3 s | He’s had his throne back forty years. I’ve called every night. |
+| 80.8 s | See that book? Forty-three names, in my hand. |
+| 84.8 s | I gave each a sword. Told each one they were you. |
+| 89.3 s | *By the third, I knew I was lying.* |
+| 93.1 s | They woke in ditches, miles apart. You woke here, in the circle. |
+| 98.9 s | And you saw me. |
+| 101.3 s | Tessariel. You kept your word. |
+| 104.8 s | Take the Long Road to Bellmourn. The dead are on it again. |
+| 110.8 s | Before I write a thing… what’s your name? |
+
+## While the name prompt waits
+
+| Time | Lisandra |
+| --- | --- |
+| 12.0 s | Whatever they called you back home. |
+| 32.0 s | Take your time. The ink’s frozen again. |
+
+## The name and the tunnel
+
+| Time | Lisandra |
+| --- | --- |
+| 0.2 s | {name}. |
+| 2.2 s | I’ll put that down exactly as you said it. |
+| 6.0 s | Through the tunnel. I’ll follow. |
+
+## The ledge
+
+| Time | Lisandra |
+| --- | --- |
+| 4.0 s | The hinges— |
+| 12.0 s | Look at me. Are you hurt? |
+| 15.2 s | I kept that door open for two hundred years. |
+| 19.1 s | *It only had to let you through.* |
+| 22.8 s | What is it? My face? |
+| 25.4 s | Daylight. It gives me back the years I spent at the door. |
+| 32.6 s | Well, {name}. I’ll walk you down to Bellmourn. |
+
+## The tunnel and the road
+
+| Cue | Line |
+| --- | --- |
+| back | That door won’t take you home. The tunnel’s behind you. |
+| back2 | Away from the door. Now. |
+| pass | I can go as far as the ledge. The door keeps me alive. |
+| tunnel | Hold, old friend. Just a moment longer. |
+| run | Run! Get clear of the mouth! |
+| oldLis | In town I’m Old Lis. Even in broad daylight, that’s who they see. |
+| door | I wonder how many years I’ve got left now. |
+| shelf | Ten winters cutting this path. You’d think I’d have made it wider. |
+| steps | Mind the steps. I only mended the ones I tripped on. |
+| speech | I used to count these steps on the way up. Anything to put off calling again. |
+| foot | The Long Road. Past those pines you’ll see Bellmourn. |
+| staff | Keep your staff up. Watch the spaces between the trunks. |
+| staff2 | If they get close, back away as you cast. |
+| hill2 | I left the kettle on. |
+| hill3 | Two hundred years in that cave and I’m thinking about the kettle. |
+| woods | Stay on the road. The dead move quietly on pine needles. |
+| risen | There! Burn them before they get up! |
+| wave2 | Oh, those are children. |
+| necro | Kill the necromancers first! They’re raising them again! |
+| after | Give me a moment. I knew some of them. |
+| spark | Velscour drank the world dry to save himself. Every spark costs him now. |
+| heal1 | Velscour was a healer. People walked for days to get to him. |
+| heal2 | Once, he sat nine nights by a little girl’s bed. She died at dawn. |
+| heal3 | He swore death would never take another soul. You saw what became of them. |
+| heal6 | He still calls it mercy. |
+| wed | I sat the ninth night with him. We were to marry that spring. |
+| scream | [a scream] |
+| walk | Cathedral Hill. Leave it for now. There’s still time to help the town. |
+| keep1 | Over here! |
+| keep2 | Follow my voice. The path turns here. |
+| keep3 | Still with me, {name}? |
+| slow | Easy! I know where the steps end. You don’t. |
+| wait | {name}, wait! |
+| board | On a shield? Oh, give me a moment. |
+| fast | All those years I walked this hill! |
+| off | We’re doing that again. |
 
 ## The town's edge — her quest
 
@@ -259,7 +158,11 @@ cut: the critics found it went on long past teaching anything.)
 
 *The quest: Known in Bellmourn. Find everyone in town with work to give, and take some of it from each.*
 
-## The cut, and the two critics
+## November production notes
+
+The following review describes the previous cut. Its timings and line counts are historical.
+
+### The cut, and the two critics
 
 The owner asked for the opening to be cut and its words and timing put right, judged by two critics briefed apart: a
 veteran of thirty years (3D art and game design), and a young designer with hit games behind them. Each read this

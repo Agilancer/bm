@@ -19,7 +19,7 @@ export class TownClient {
     this.worker = new Worker(new URL('./folk.worker.js', import.meta.url), { type: 'module' });
     this.worker.onmessage = (e) => this.message(e.data);
     this.worker.onerror = (e) => console.error('town worker', e.message);
-    this.worker.postMessage({ type: 'boot', buffer: this.buffer, base, lean, crowd });
+    this.worker.postMessage({ type: 'boot', buffer: this.buffer, base, lean, crowd, recycle: !isolated });
   }
 
   on(fn) { this.listeners.push(fn); }
@@ -42,6 +42,7 @@ export class TownClient {
       // (No shared memory: the worker posts each slot whole, and it's kept as slot 0.)
       this.map.slots[0].set(m.slot);
       this.map.bodies.set(m.bodies);
+      if (m.recycle) this.worker.postMessage({ type: 'recycleSlot', slot: m.slot, bodies: m.bodies }, [m.slot.buffer, m.bodies.buffer]);
       Atomics.store(this.map.ctrl, FCTRL.LATEST, 0);
       Atomics.add(this.map.ctrl, FCTRL.TICK, 1);
     }

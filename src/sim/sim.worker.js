@@ -6,6 +6,7 @@ import { FieldCreature } from './field-creature.js';
 import { setOpeningTerrain } from '../core/terrain.js';
 import { CAVE_LINE, CAVE_MOUTH, CAVE_OUT, OPENING, OPENING_REVISION, OPENING_YAW, clutterBoxes, wayColliders } from '../core/opening.js';
 import { Opening } from './opening.js';
+import { CUE_IDS, mouthAt } from '../core/opening-script.js';
 import { PlayerBody } from './playerbody.js';
 import { THIRD, thirdAllowed } from '../core/third.js';
 import { STOW, armedGround } from '../core/stow.js';
@@ -13,7 +14,7 @@ import { STAFF_CORES } from '../items/staffcores.js';
 import { LISANDRA_FORMS } from '../core/lisandra.js';
 import { VillageWalker } from './village-walker.js';
 import { parseGLB } from '../core/glb.js';
-import { dropFile, getFile, watchFiles } from '../core/files.js';
+import { buildRigs, dropFile, getFile, watchFiles } from '../core/files.js';
 import { CHARS_START, CTRL, C, C_SIZE, EV, EV_CAPACITY, EV_FLOATS, H, INPUT, MAX_CHARS, PLAN_OBS, PLAN_SLICE, PLAN_SLICES, PLAN_TACTICS, SNAP_FLOATS, TOTAL_BYTES, WEAPONS, mapShared } from '../core/layout.js';
 import { ArmsRig, ClipBank, Rig } from './anim.js';
 import { Casting } from './casting.js';
@@ -436,7 +437,10 @@ class Sim {
     this.knights.forEach((k, i) => k.write(snap, this.charOffset(i), this));
     const nk = this.knights.length, nh = this.heroes.length;
     this.heroes.forEach((h, i) => h.write(snap, this.charOffset(nk + i), this));
-    this.villagers.forEach((v, i) => { v.mouth = input[INPUT.MOUTH]; v.write(snap, this.charOffset(nk + nh + i)); });
+    const scene = this.opening;
+    const mouth = scene && scene.stage < OPENING.ARRIVED
+      ? mouthAt(scene.stage, scene.time, CUE_IDS[scene.cue - 1], scene.cueT) : input[INPUT.MOUTH];
+    this.villagers.forEach((v, i) => { v.mouth = mouth; v.write(snap, this.charOffset(nk + nh + i)); });
     this.writeAfter(snap, nk);
     this.writeAff(snap);
     if (this.heroPlay) this.heroPlay.write(snap); else snap[H.PLAY] = 0;
@@ -639,10 +643,15 @@ class Sim {
       Atomics.store(ctrl, CTRL.LATEST, slot);
       Atomics.add(ctrl, CTRL.TICK, 1);
     } else {
-      const copy = this.scratch.slice();
+      // Without shared memory, one transferable circulates between the two
+      // threads. A stalled page skips intermediate poses, never the events.
+      if (this.recycle && !this.spare) return;
+      const copy = this.recycle ? this.spare : new Float32Array(SNAP_FLOATS);
+      this.spare = null;
+      copy.set(this.scratch);
       const ev = this.pendingEvents.length ? new Float32Array(this.pendingEvents) : null;
       this.pendingEvents.length = 0;
-      self.postMessage({ type: 'snap', snap: copy, events: ev }, ev ? [copy.buffer, ev.buffer] : [copy.buffer]);
+      self.postMessage({ type: 'snap', snap: copy, recycle: this.recycle, events: ev }, ev ? [copy.buffer, ev.buffer] : [copy.buffer]);
     }
   }
 }
@@ -681,24 +690,26 @@ async function boot(msg) {
     sim.input = sim.shared.input;
   } else {
     sim.input = new Float32Array(INPUT.SIZE);
+    if (msg.recycle) { sim.recycle = true; sim.spare = new Float32Array(SNAP_FLOATS); }
     self.addEventListener('message', (e) => { if (e.data?.input) sim.input.set(e.data.input); });
   }
   sim.input[INPUT.YAW] = Math.PI;
-  const [clipsMeta, clipsBin, black, silver, arms2h, arms1h, village, crabBuf, heartBuf, hydraBuf, spellAttack, spellRaise, armsStaff] = await Promise.all([
-    fetchJSON(`${base}assets/game/clips.json`),
-    fetchBuf(`${base}assets/game/clips.bin`),
-    fetchBuf(`${base}assets/game/velscour_knight.glb`),
-    fetchBuf(`${base}assets/game/silver_knight.glb`),
-    fetchBuf(`${base}assets/fp/arms_2h.glb`),
-    fetchBuf(`${base}assets/fp/arms_1h.glb`),
-    fetchJSON(`${base}assets/game/village.json`),
-    fetchBuf(`${base}assets/monsters/crab_monster/crab_monster.glb`),
-    fetchBuf(`${base}assets/monsters/gravehart/gravehart.glb`),
-    fetchBuf(`${base}assets/monsters/bone_hydra/bone_hydra.glb`),
-    fetchBuf(`${base}assets/fp/spell_attack.glb`),
-    fetchBuf(`${base}assets/fp/spell_raise.glb`),
-    fetchBuf(`${base}assets/fp/arms_staff.glb`),
+  const [clipsMeta, clipsBin, village] = await Promise.all([
+    fetchJSON(base + 'assets/game/clips.json'),
+    fetchBuf(base + 'assets/game/clips.bin'),
+    fetchJSON(base + 'assets/game/village.json'),
   ]);
+  const bank = new ClipBank(clipsMeta, clipsBin);
+  const knight = (file) => new Rig(parseGLB(file), bank);
+  const arms = (file) => new ArmsRig(file);
+  const [black, silver, arms2h, arms1h, crabRig, heart, hydra, spellAttack, spellRaise, armsStaff] = await buildRigs([
+    ['game/velscour_knight', knight], ['game/silver_knight', knight],
+    ['fp/arms_2h', arms], ['fp/arms_1h', arms],
+    ['monsters/crab_monster/crab_monster', (file) => new ArmsRig(file, CRAB_SCALE)],
+    ['monsters/gravehart/gravehart', (file) => new ArmsRig(file, GRAVEHART_SCALE)],
+    ['monsters/bone_hydra/bone_hydra', (file) => new ArmsRig(file, HYDRA_SCALE)],
+    ['fp/spell_attack', arms], ['fp/spell_raise', arms], ['fp/arms_staff', arms],
+  ], sim.lean, ([path]) => fetchBuf(base + 'assets/' + path + '.glb'), (file, [, make]) => make(file));
   if (msg.opening) {
     // Lisandra's cave (src/core/opening.js): her clutter, the rock either side of its mouth, and the rubble that fills the
     // mouth when it falls in (out of the way until then: src/sim/world.js setCaveSealed); and the benches, troughs and
@@ -709,20 +720,16 @@ async function boot(msg) {
     village.colliders.push(...clutterBoxes(), box(at(w + 1.4, 0), 1.2, 1.2, 6), box(at(-w - 1.4, 0), 1.2, 1.2, 6),
       box(at(0, -0.5), w + 0.8, 1.4, 3.5, { rubble: true }), ...wayColliders());
   }
-  const bank = new ClipBank(clipsMeta, clipsBin);
   sim.world = new World(village, await fetchJSON(`${base}assets/game/interior/interior.json`));
   phWorld = sim.world; phWorld.setPhobosDoors(PH_OPEN);
-  sim.player = new Player({ 1: new ArmsRig(arms1h), 2: new ArmsRig(arms2h), 3: new ArmsRig(armsStaff) });
+  sim.player = new Player({ 1: arms1h, 2: arms2h, 3: armsStaff });
   sim.player.y = sim.world.height(sim.player.x, sim.player.z);
-  sim.casting = new Casting({ attack: new ArmsRig(spellAttack), raise: new ArmsRig(spellRaise) });
-  sim.knights.push(new Knight(0, 0, new Rig(parseGLB(black), bank), bank, BLACK));
-  sim.knights.push(new Knight(1, 1, new Rig(parseGLB(silver), bank), bank, SILVER));
-  const crabRig = new ArmsRig(crabBuf, CRAB_SCALE);
+  sim.casting = new Casting({ attack: spellAttack, raise: spellRaise });
+  sim.knights.push(new Knight(0, 0, black, bank, BLACK));
+  sim.knights.push(new Knight(1, 1, silver, bank, SILVER));
   CRABS.forEach((c, i) => sim.knights.push(new Crab(2 + i, 2, crabRig, c)));
-  sim.knights.push(new Gravehart(5, 3, new ArmsRig(heartBuf, GRAVEHART_SCALE), GRAVEHART));
-  sim.knights.push(new Hydra(6, 4, new ArmsRig(hydraBuf, HYDRA_SCALE), HYDRA));
-  // (Each rig has copied what it keeps: the files, their pictures and all, are let go now. src/core/files.js dropFile.)
-  for (const file of [black, silver, arms2h, arms1h, crabBuf, heartBuf, hydraBuf, spellAttack, spellRaise, armsStaff]) dropFile(file);
+  sim.knights.push(new Gravehart(5, 3, heart, GRAVEHART));
+  sim.knights.push(new Hydra(6, 4, hydra, HYDRA));
   await addUndead(sim, base);
   for (const creature of FIELD_CREATURES) {
     const buffer = await fetchBuf(base + 'assets/monsters/new_creatures/' + creature.model + '.glb');
@@ -745,9 +752,8 @@ async function boot(msg) {
     dropFile(buffer);
   }
   // The knights in the other suits: Tessariel's walking the village, Velscour's man on the west road.
-  const townBufs = await Promise.all(TOWN_KNIGHTS.map((t) => fetchBuf(base + t.asset)));
-  TOWN_KNIGHTS.forEach((t, i) => sim.knights.push(new Knight(sim.knights.length, t.kind, new Rig(parseGLB(townBufs[i]), bank), bank, t)));
-  townBufs.splice(0).forEach(dropFile);
+  const suits = await buildRigs(TOWN_KNIGHTS, sim.lean, (t) => fetchBuf(base + t.asset), (buf) => new Rig(parseGLB(buf), bank));
+  TOWN_KNIGHTS.forEach((t, i) => sim.knights.push(new Knight(sim.knights.length, t.kind, suits[i], bank, t)));
   // The Tripo monsters' slots, empty until you come near a lair (src/sim/tripo.js).
   const [tripoRoster, tripoPalettes] = await Promise.all(['roster.json', 'palettes.json'].map((f) => fetchJSON(base + TRIPO_BASE + f)));
   const firstTripo = sim.knights.length;
@@ -765,9 +771,8 @@ async function boot(msg) {
       fetchJSON(`${base}assets/game/heroes/kit.json`),
     ]);
     const heroBank = new ClipBank(hMeta, hBin);
-    const bufs = await Promise.all(msg.heroes.map((p) => fetchBuf(`${base}assets/game/heroes/${p.body}.glb`)));
-    msg.heroes.forEach((person, i) => sim.heroes.push(new Hero(i, new Rig(parseGLB(bufs[i]), heroBank), heroBank, person, kit.props)));
-    bufs.splice(0).forEach(dropFile);
+    const rigs = await buildRigs(msg.heroes, sim.lean, (p) => fetchBuf(`${base}assets/game/heroes/${p.body}.glb`), (buf) => new Rig(parseGLB(buf), heroBank));
+    msg.heroes.forEach((person, i) => sim.heroes.push(new Hero(i, rigs[i], heroBank, person, kit.props)));
     sim.heroWorld = new HeroWorld(sim, sim.heroes);
     sim.heroPlay = new HeroPlay(sim);
     if (msg.hour !== undefined) sim.heroWorld.setHour(msg.hour);
@@ -801,6 +806,7 @@ async function boot(msg) {
     try { onMessage(m); } catch (err) { console.error(err); if (m.type === 'place') self.postMessage({ type: 'placed', id: m.id, error: err.message }); }
   });
   function onMessage(m) {
+    if (m.type === 'recycleSnap' && sim.recycle && m.snap?.length === SNAP_FLOATS) { sim.spare = m.snap; return; }
     if (m.type === 'openingName') sim.opening?.named();
     if (m.type === 'openingSkip') sim.opening?.skip();
     if (m.type === 'openingPose' && sim.opening) sim.opening.pose = m.b;

@@ -7,7 +7,7 @@ import { churchAt, churchSite, inChurch, toChurch } from '../core/church.js';
 import { floorAt } from '../core/interior.js';
 import { inTown } from '../core/town.js';
 import { clamp, damp, quatYaw, wrapAngle, quatRotate } from '../core/math.js';
-import { dropFile, getFile } from '../core/files.js';
+import { buildRigs, getFile } from '../core/files.js';
 import { ArmsRig } from './anim.js';
 import { Beast } from './beast.js';
 import { CHILDREN, PART, partOfJoint } from './limbs.js';
@@ -1486,15 +1486,19 @@ export function openingCaster(sim, x, z) {
 
 export async function addUndead(sim, base) {
   const fetchBuf = (m) => getFile(`${base}assets/monsters/zombie/${m}.glb`);
-  const [zMeta, cMeta, buffers] = await Promise.all([
+  // Build both sizes of a shared body before releasing its file. Keep BODIES
+  // order below so the renderer and the simulation still agree on every slot.
+  const models = [...new Set(BODIES.map((b) => b.model))], rigs = [];
+  const [zMeta, cMeta] = await Promise.all([
     getFile(`${base}assets/monsters/zombie/clips.json`, 'json'),
     getFile(`${base}assets/monsters/zombie/caster_clips.json`, 'json'),
-    // (A model with two entries, the children's, is fetched the once.)
-    (() => { const got = new Map(); return Promise.all(BODIES.map((b) => got.get(b.model) || got.set(b.model, fetchBuf(b.model)).get(b.model))); })(),
+    buildRigs(models, sim.lean, fetchBuf, (buf, model) => {
+      BODIES.forEach((b, n) => { if (b.model === model) rigs[n] = new ArmsRig(buf, b.scale); });
+    }),
   ]);
   let id = sim.knights.length, spot = 0;
   BODIES.forEach((b, n) => {
-    const rig = new ArmsRig(buffers[n], b.scale);
+    const rig = rigs[n];
     const caster = !b.model.startsWith('zombie_') || b.model === 'zombie_necromancer';
     const meta = caster ? cMeta : zMeta;
     for (const [name, c] of Object.entries(rig.clips)) {
@@ -1529,6 +1533,4 @@ export async function addUndead(sim, base) {
       }
     }
   });
-  // (The rigs have copied what they keep: the files, pictures and all, let go now. A file read for two rigs is let go once.)
-  buffers.splice(0).forEach(dropFile);
 }

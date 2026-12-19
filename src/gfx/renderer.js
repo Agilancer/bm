@@ -220,6 +220,9 @@ export class Renderer {
     this.gpu = gpu;
     this.device = gpu.device;
     this.tier = gpu.tier;
+    // Share one lane across startup, equipment swaps and streamed creatures. Queue
+    // BEFORE pictureOf copies the embedded image, through bitmap.close and upload.
+    this.modelPicture = gpu.mobile ? lanes(1) : null;
     this.canvas = canvas;
     this.pool = pool;
     this.context = canvas.getContext('webgpu');
@@ -283,9 +286,9 @@ export class Renderer {
     this.leanPics = new LeanPictures(base, tier.texScale < 1 && new URLSearchParams(location.search).get('lean') !== '0', getFile, fits);
     fetchAhead((url) => this.leanPics.ahead(url));
     const lean = !!tier.lean;
-    const pictures = lanes(lean ? 2 : 6);     // pictures decoding or going up to the GPU at once, over all the arrays
-    const ahead = lanes(lean ? 2 : 6);        // models fetched, waiting to be built or being built
-    const building = lanes(lean ? 1 : 4);     // models being built at once (each decodes its three pictures together)
+    const pictures = lanes(this.gpu.ios ? 1 : lean ? 2 : 6);     // pictures decoding or going up to the GPU at once, over all the arrays
+    const ahead = lanes(this.gpu.ios ? 1 : lean ? 2 : 6);        // models fetched, waiting to be built or being built
+    const building = lanes(lean ? 1 : 4);     // models being built at once (mobile decodes their pictures one by one)
     // Every step that ticks is counted before it's begun: each picture, each model, each piece of the land, and the few
     // steps below that tick on their own. The bar can't run past its end (main.js holds it short of 100% until the game is
     // up), but a miscount here shows as a stall or a jump.
@@ -1084,7 +1087,8 @@ export class Renderer {
   }
 
   async imageTexture(glb, imageIndex, format, scale = 1, full = false, near = false, pack = true) {
-    return this.bitmapTexture(pictureOf(glb, imageIndex), format, scale, full, near, pack);
+    const make = () => this.bitmapTexture(pictureOf(glb, imageIndex), format, scale, full, near, pack);
+    return this.modelPicture ? this.modelPicture(make) : make();
   }
 
   // A picture decoded and shrunk (src/gfx/gpu.js decodeScaledBitmap): from its phone copy where there's one at least as big
@@ -2531,7 +2535,7 @@ export class Renderer {
     if (tier.maxPixels) {
       // The canvas itself is only as big as the picture, and the browser stretches it to the screen for nothing. Scale
       // over 1 is for the GPUs that have room to spare, as far as the screen's own pixels.
-      const k = Math.min(1, Math.sqrt(tier.maxPixels / (cw * ch)) * this.scale);
+      const k = Math.min(1, Math.sqrt(tier.maxPixels / (cw * ch)) * (gpu.ios ? Math.min(1, this.scale) : this.scale));
       W = cw = Math.max(2, Math.floor(cw * k)); H_ = ch = Math.max(2, Math.floor(ch * k));
     } else {
       const k = Math.min(1, this.scale) * tier.scaleMax;

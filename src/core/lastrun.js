@@ -51,7 +51,9 @@ export function beginRun(params = new URLSearchParams(), { pc = false } = {}) {
   if (typeof setInterval === 'function') setInterval(() => { if (note?.ended === false) { note.at = Date.now(); write(KEY, note); } }, 8000)?.unref?.();
   if (typeof addEventListener === 'function') {
     // Left or put away in the ordinary way; and back again.
-    addEventListener('pagehide', () => noteRun({ ended: 'left' }));
+    // Both a manual return to title and location.reload fire pagehide. Keep
+    // a reported GPU loss so the next launch can actually step down.
+    addEventListener('pagehide', () => { if (note.ended !== 'gpu') noteRun({ ended: 'left' }); });
     addEventListener('pageshow', () => { if (note.ended === 'left') noteRun({ ended: false }); });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { if (note.ended === false) noteRun({ ended: 'hidden' }); } else if (note.ended === 'hidden') noteRun({ ended: false });

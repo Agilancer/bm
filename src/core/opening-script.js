@@ -5,89 +5,68 @@ import { CAVE_LINES, FALL_LINES, HERD_LINES, readSecs } from './opening-cave.js'
 // stays up (never under 1.5 s, never more than about 15 characters a second). vo: heard before she's seen. off: from out of
 // sight. mutter: under her breath. big: shouted. words: revealed a word at a time from `from`, the last word landing at `land`.
 // emote: the feeling over her head as she says it (src/ui/emotes.js), held for `feel` seconds (else the line's length).
-// say: what she says aloud where it isn't the line itself. Her voice is recorded ahead of time (docs/VOICES.md), and nobody
+// say: what she says aloud where it isn't the line itself. For the recording tools (docs/VOICES.md), and nobody
 // can record the name you'll type, so a line with {name} in it says the rest, and '' says nothing. parts: a line too long
 // for one subtitle, shown in parts as her voice gets to each ([text, seconds in]). named: said once she's told you her
 // name (the subtitles call her by it from then on).
 export const SCRIPT = {
   [OPENING.WAKE]: [
-    { at: 0.2, dur: 6.0, text: 'By the light that does not set, I call you back. Cross over. Come home.', vo: true },
-    // Your eyes open on her, lovely, and she comes to you across the cave, taking her time over you: the glamour, before
-    // it breaks. She's giving you the story she gave the forty-three when the flash cuts her off.
-    { at: 7.4, dur: 4.0, text: 'Shh. There you are, little star. Don’t be afraid.' },
-    { at: 11.8, dur: 4.6, text: 'Look at me. Only at me. I’m going to tell you who you are.' },
-    { at: SWAP_AT - 5.2, dur: 6.4, text: 'You are Tessariel. And I have waited two hundred years for you to—', words: true, from: SWAP_AT - 4.9, land: SWAP_AT },
-    // From the flash to the name prompt: the long story, timed in src/core/opening-cave.js.
+    { at: 0.3, dur: 4.6, text: 'By the oath you swore here, I call you home.', vo: true },
+    { at: 6.9, dur: 3.0, text: 'Easy. Breathe. That’s it.' },
+    { at: 10.2, dur: 3.8, text: 'The crossing takes your memory. I can help.' },
+    { at: SWAP_AT - 5, dur: 5.1, text: 'You are Tessariel. I’ve waited two hundred years for you to—', words: true, from: SWAP_AT - 5, land: SWAP_AT - 0.45 },
     ...CAVE_LINES,
   ],
-  // While the prompt waits: times since it came up.
   [OPENING.NAME]: [
-    { at: 10, dur: 4.2, text: 'It’s your own name. The one you had on the far side.' },
-    { at: 20, dur: 4.2, text: 'You’ve had it all your life. It will come back to you.' },
-    { at: 32, dur: 5.6, text: 'Take your time. I’ve waited this long. I can wait a minute more.' },
+    { at: 12, dur: 3.8, text: 'Whatever they called you back home.' },
+    { at: 32, dur: 4.6, text: 'Take your time. The ink’s frozen again.' },
   ],
-  // She takes the name where she stands, and sends you out ahead of her.
   [OPENING.HERD]: HERD_LINES,
   [OPENING.COLLAPSE]: [
-    { at: 4.0, dur: 1.8, text: 'No. No, no, no.', emote: 'panic', feel: 2.8 },
-    { at: 12.0, dur: 2.0, text: 'WHAT HAVE YOU DONE?!', say: 'What have you done?!', big: true, emote: 'anger', feel: 2.6 },
-    // From there, laid end to end by how long she takes to say it (src/core/opening-cave.js).
+    { at: 4, dur: 2, text: 'The hinges—' },
+    { at: 12, dur: 2.6, text: 'Look at me. Are you hurt?' },
     ...FALL_LINES,
   ],
 };
 
-// Said when something happens rather than at a time: walking out, and on the way down. witch: said walking out, while you'd
-// still see the witch (the rest are on the way down, where she's lovely to you). She leads you down and talks the whole
-// way: her lines wait their turn and never overlap (src/sim/opening.js talk), and each waits until you're near enough to
-// hear it, but for a call: shouted back to you, from wherever she is. A line stays up as long as it takes her to say.
+// Keep the cue IDs in sync with the sim. The road can be walked, ridden or interrupted by a fight.
 export const CUES = {
-  // (Orders said late in a whole sentence: a lone "Out!" never came out in her voice, by the voice critics' review.)
-  back: { text: 'Not that way. You’ve only just come through it. The way out is down the tunnel.', emote: 'anger', witch: true },
-  back2: { text: 'I said out. That door doesn’t open for the asking. Down the tunnel with you.', emote: 'anger', witch: true },
-  // You pass her at the lectern, writing your name in the ledger.
-  pass: { text: 'I’ll see you as far as the ledge. That door keeps me alive, and I can’t leave it long.', witch: true },
-  tunnel: { text: 'Hold, door. Please. One more morning…', off: true, witch: true },
-  run: { text: 'It’s letting go! Run for the light, and don’t you stop!', off: true, witch: true, call: true, big: true, emote: 'panic', feel: 2.0 },
-  // Off the ledge, along the shelf, down the steps and the path to the road.
-  // Off the ledge: what she'll be in town (the first thing said on the way down).
-  oldLis: { text: 'Down there I’m Old Lis, who trades herbs for salt. Nobody but you sees this face.' },
-  door: { text: 'No door to keep me alive now. One day I’ll die, like everyone else. I’d quite forgotten.' },
-  shelf: { text: 'I cut this shelf out of the hill myself. It took ten years. I had the time.' },
-  steps: { text: 'Mind the steps. I only ever mended the ones I tripped on.' },
-  speech: { text: 'You don’t say much, do you? Good. The others all made speeches.' },
-  foot: { text: 'This is the Long Road. Bellmourn is at the bottom, on the far side of those pines.' },
-  staff: { text: 'That staff is not a walking stick. When something comes at you, point it and let fly.' },
-  staff2: { text: 'And keep your distance. The others had armour. You have a robe.' },
-  // Said in turn while there's nothing else to say, above the pines.
-  hill2: { text: 'Everything I own is under that rock. I had a very good kettle.' },
-  hill3: { text: 'Don’t look at me like that. It’s the dust. I am not crying.', emote: 'sweat', feel: 2.2 },
-  woods: { text: 'Stay on the road through the pines. The dead are in there, and they don’t read prophecies.' },
-  // The dead, coming up out of the ground in the pines: she fights beside you, with what fire she has left.
-  risen: { text: 'The dead, in the trees! Point the staff and burn them!', emote: 'panic', feel: 2.2, call: true },
-  wave2: { text: 'More, and children with them. He lets no one go.', emote: 'gloom', feel: 2.4, call: true },
-  necro: { text: 'Necromancers! Burn them first, or the dead won’t stay down!', emote: 'panic', feel: 2.2, call: true },
-  after: { text: 'Well. You’ll do. You’ll do very nicely.', mutter: true },
-  // What you are to him now: every spark, felt. Said straight after the pines' warning, before the fight.
-  spark: { text: 'Every spark you throw, the Dark Lord feels. Let him wonder which of the forty-three it is.' },
-  // After the fight: who Velscour was, and what he did. She keeps to her own pace for it, and so do you.
-  heal1: { text: 'Velscour was a healer once. He held the hands of the dying until they went cold.' },
-  heal2: { text: 'Then he lost a little girl he’d sat with nine nights, and swore nobody he loved would die again.' },
-  heal3: { text: 'So nothing that died would stay dead. When you broke him, they could rest. Now he’s back.' },
+  back: { text: 'That door won’t take you home. The tunnel’s behind you.', witch: true },
+  back2: { text: 'Away from the door. Now.', witch: true, big: true },
+  pass: { text: 'I can go as far as the ledge. The door keeps me alive.', witch: true },
+  tunnel: { text: 'Hold, old friend. Just a moment longer.', off: true, witch: true },
+  run: { text: 'Run! Get clear of the mouth!', off: true, witch: true, call: true, big: true },
+  oldLis: { text: 'In town I’m Old Lis. Even in broad daylight, that’s who they see.' },
+  door: { text: 'I wonder how many years I’ve got left now.' },
+  shelf: { text: 'Ten winters cutting this path. You’d think I’d have made it wider.' },
+  steps: { text: 'Mind the steps. I only mended the ones I tripped on.' },
+  speech: { text: 'I used to count these steps on the way up. Anything to put off calling again.' },
+  foot: { text: 'The Long Road. Past those pines you’ll see Bellmourn.' },
+  staff: { text: 'Keep your staff up. Watch the spaces between the trunks.' },
+  staff2: { text: 'If they get close, back away as you cast.' },
+  hill2: { text: 'I left the kettle on.', mutter: true },
+  hill3: { text: 'Two hundred years in that cave and I’m thinking about the kettle.' },
+  woods: { text: 'Stay on the road. The dead move quietly on pine needles.' },
+  risen: { text: 'There! Burn them before they get up!', call: true },
+  wave2: { text: 'Oh, those are children.', mutter: true, call: true },
+  necro: { text: 'Kill the necromancers first! They’re raising them again!', call: true },
+  after: { text: 'Give me a moment. I knew some of them.', mutter: true },
+  spark: { text: 'Velscour drank the world dry to save himself. Every spark costs him now.' },
+  heal1: { text: 'Velscour was a healer. People walked for days to get to him.' },
+  heal2: { text: 'Once, he sat nine nights by a little girl’s bed. She died at dawn.' },
+  heal3: { text: 'He swore death would never take another soul. You saw what became of them.' },
   heal6: { text: 'He still calls it mercy.', mutter: true },
-  wed: { text: 'I know, because I was there. We were to be married in the spring.', emote: 'gloom', feel: 2.6 },
-  // The last stretch, and the town.
+  wed: { text: 'I sat the ninth night with him. We were to marry that spring.', mutter: true },
   scream: { dur: 1.8, text: '[a scream]', caption: true },
-  walk: { text: 'That came from the cathedral hill. There’s nothing you can do for them yet.', emote: 'sweat' },
-  // You've fallen behind, and she's waiting for you; or you've run on past her.
-  keep1: { text: 'This way! Keep up!', call: true },
-  keep2: { text: 'Bellmourn’s down the hill. It won’t come up and fetch you.', call: true },
-  keep3: { text: 'I’m not carrying you, {name}.', say: 'I’m not carrying you.', emote: 'anger', feel: 1.6, call: true },
-  slow: { text: 'Slow down! Some of us just lost a cave.', emote: 'anger', feel: 2.0, call: true },
-  wait: { text: '{name}! Wait for me!', say: 'Wait for me!', emote: 'startle', call: true },
-  // You ride your shield, and so does she, to stay ahead of you.
-  board: { text: 'Oh, we’re riding, are we? Fine. Don’t you dare laugh.', emote: 'sweat', feel: 2.0, call: true },
-  fast: { text: 'Two hundred years, and nobody ever showed me this!', call: true },
-  off: { text: '…Again. Later. When nobody’s looking.', mutter: true },
+  walk: { text: 'Cathedral Hill. Leave it for now. There’s still time to help the town.' },
+  keep1: { text: 'Over here!', call: true },
+  keep2: { text: 'Follow my voice. The path turns here.', call: true },
+  keep3: { text: 'Still with me, {name}?', say: 'Still with me?', call: true },
+  slow: { text: 'Easy! I know where the steps end. You don’t.', call: true },
+  wait: { text: '{name}, wait!', say: 'Wait!', call: true },
+  board: { text: 'On a shield? Oh, give me a moment.', call: true },
+  fast: { text: 'All those years I walked this hill!', call: true },
+  off: { text: 'We’re doing that again.', mutter: true },
 };
 export const CUE_IDS = Object.keys(CUES);
 
@@ -126,6 +105,39 @@ export function lineAt(stage, t) {
     if (t >= l.at) return t < l.at + l.dur ? l : null;
   }
   return null;
+}
+
+// A quiet performance for the text-only opening. One short opening per vowel
+// group, with rests for punctuation, rather than a loop or a decoded voice.
+// Cache the beats per line. This runs on the simulation clock, including skips.
+const articulation = new WeakMap();
+function beats(line) {
+  let score = articulation.get(line);
+  if (score) return score;
+  const text = line.text.replace('{name}', 'name');
+  const duration = Math.min(line.dur - 0.25, line.secs ?? readSecs(text));
+  const unit = (duration - 0.12) / Math.max(1, text.length);
+  score = [];
+  for (const match of text.matchAll(/[aeiouy]+/gi)) {
+    const at = 0.12 + (match.index + match[0].length * 0.5) * unit;
+    const strength = /[ao]/i.test(match[0]) ? 0.62 : 0.4;
+    score.push({ at, strength, radius: Math.min(0.17, 0.075 + unit * match[0].length * 0.6) });
+  }
+  articulation.set(line, score);
+  return score;
+}
+
+export function mouthAt(stage, time, cue, cueTime) {
+  const timed = lineAt(stage, time), line = timed || CUES[cue];
+  if (!line || line.vo || line.off || line.caption) return 0;
+  const age = timed ? time - line.at : cueTime;
+  if (!(age > 0 && age < line.dur)) return 0;
+  let amount = 0;
+  for (const beat of beats(line)) {
+    const u = Math.abs(age - beat.at) / beat.radius;
+    if (u < 1) amount = Math.max(amount, beat.strength * (1 - u * u * (3 - 2 * u)));
+  }
+  return amount * (line.mutter ? 0.55 : line.big ? 1.25 : 1);
 }
 
 // Of a line shown in parts, the part up this far into it.

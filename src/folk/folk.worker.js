@@ -43,11 +43,16 @@ const events = [];
 const emit = (e) => events.push(e);
 const carry = new Float32Array(8), headAt = new Float32Array(3);
 
-async function boot({ buffer, base, lean, crowd = 0 }) {
+// No shared memory: at most one 512-body palette may be in transit. If the
+// page is busy the simulation goes on, and the next packet is the latest pose.
+let recycleSlots = false, spare = null;
+async function boot({ buffer, base, lean, crowd = 0, recycle = false }) {
   shared = !!buffer;
   if (lean) gaps = POSE_GAP_LEAN;
   map = mapFolk(buffer || new ArrayBuffer(FOLK_BYTES));
   if (!shared) map.inbox[FIN.HOUR] = -1;
+  recycleSlots = !shared && recycle;
+  if (recycleSlots) spare = { slot: new Float32Array(map.slots[0].length), bodies: new Float32Array(map.bodies.length) };
   const get = async (p) => { const r = await fetch(base + p); if (!r.ok) throw new Error(`${p}: ${r.status}`); return r; };
   const json = (p) => get(p).then((r) => r.json());
   const [village, interior, spots, folk, meta, bin] = await Promise.all([
@@ -287,12 +292,18 @@ function write(cx, cy, cz) {
   }
   for (let i = life.folk.length; i < FOLK_MAX; i++) slot[SLOT_HEAD + i * FOLK_STRIDE + F.ACTIVE] = 0;
   if (shared) publish(map, si);
-  else { const s = slot.slice(), b = bodies.slice(); self.postMessage({ type: 'slot', slot: s, bodies: b }, [s.buffer, b.buffer]); }
+  else if (!recycleSlots || spare) {
+    const packet = spare || { slot: new Float32Array(slot.length), bodies: new Float32Array(bodies.length) };
+    spare = null;
+    packet.slot.set(slot); packet.bodies.set(bodies);
+    self.postMessage({ type: 'slot', slot: packet.slot, bodies: packet.bodies, recycle: recycleSlots }, [packet.slot.buffer, packet.bodies.buffer]);
+  }
 }
 
 self.addEventListener('message', (e) => {
   const m = e.data;
   if (m.type === 'boot') { boot(m).catch((err) => self.postMessage({ type: 'error', message: `${err.message}\n${err.stack}` })); return; }
+  if (m.type === 'recycleSlot' && recycleSlots) { spare = m; return; }
   if (m.type === 'inbox' && map) { map.inbox.set(m.inbox); return; }
   // (For a review: the town run on by so many seconds at once, a thirtieth at a time, with nothing of it said or sounded.)
   if (m.type === 'runOn' && life) { for (let t = 0; t < m.seconds; t += 1 / 30) { tickTown(1 / 30); events.length = 0; } return; }

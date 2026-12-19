@@ -15,7 +15,7 @@ import { velscourGround } from './core/velscour-ground.js';
 import { C, C_BLEEDS, C_SIZE, CHARS_START, CTRL, CUE, EV, EV_CAPACITY, EV_FLOATS, H, INPUT, MAX_CHARS, MAX_SLIMES, SLIME_FLOATS, SLIMES_START, SNAP_FLOATS, STATE_NAMES, TACTICS, TOTAL_BYTES, WEAPONS, mapShared } from './core/layout.js';
 import { clamp, damp, lerp, smoothstep, wrapAngle } from './core/math.js';
 import { FileWatch, getFile, watchFiles } from './core/files.js';
-import { initGPU, isMobileDevice, lighten } from './gfx/gpu.js';
+import { initGPU, isIOS, isMobileDevice, lighten } from './gfx/gpu.js';
 import { Governor, PHONE_ONLY_STEPS } from './gfx/governor.js';
 import { STEPS as DESK_STEPS, deskStep } from './gfx/deskscale.js';
 import { RenderDiagnostics } from './gfx/render-diagnostics.js';
@@ -208,7 +208,8 @@ function threadPlan(mobile) {
   // (A phone: two, and no more. Every thread is a copy of the land's code and data and a heap of its own, 25 to 95 MB
   // apiece measured, and four of them working through the land at once was 400 MB of a load that a phone's browser ends
   // the page for. README.md, "When the browser closes the game".)
-  const pool = Math.max(1, Math.min(usable - 2, mobile ? 2 : 30));
+  // On iOS the single land worker also handles the load to avoid a second peak heap.
+  const pool = isIOS() ? 1 : Math.max(1, Math.min(usable - 2, mobile ? 2 : 30));
   return { cores, usable: pool + 2, pool };
 }
 
@@ -385,16 +386,36 @@ async function boot(plan, poolSize) {
   try { gpu = await initGPU(settings.gfx, { light: RUN.light }); } catch (e) { failOnTitle(''); showFail(e.message); return; }
   console.info(`graphics: ${gpu.tier.name} (${settings.gfx === 'auto' ? 'auto' : 'set'}) on ${gpu.name || gpu.info?.vendor || 'an unnamed GPU'}${gpu.shared ? ', which shares the computer\'s memory' : gpu.laptop ? ', a laptop\'s card' : ''}${gpu.mem ? `; ${gpu.mem} GB of RAM` : ''}${gpu.lightened ? '; lighter for the last run' : ''}`);
   // (A phone whose browser closed the game last time loads lighter: src/core/lastrun.js.)
-  if (gpu.mobile && RUN.light) gpu.tier = lighten(gpu.tier, RUN.light);
+  if (gpu.mobile && !gpu.ios && RUN.light) gpu.tier = lighten(gpu.tier, RUN.light);
   noteRun({ stage: 'loading' });
-  // A lost GPU: a phone or tablet takes its graphics back (its memory, a GPU that hung, the app put away), and Safari calls
-  // that 'destroyed' too, so it's any loss (the game never destroys its own). Where you are is kept, and the page comes back
-  // to the menu with Continue offered (gpuLostOffer, below). Not if it went the same way within the last minute: then it
-  // says so, rather than reload over and over.
+  // On iOS wait for an explicit return to title after a device loss. Other
+  // platforms still reload once and guard against repeated resets.
+  let pauseForReset;
   gpu.device.lost.then(async (info) => {
     if (leaving) return;
     console.error('device lost', info.reason, info.message);
     renderDiagnostics.fail(new Error(info.message || 'no message'), `device lost (${info.reason})`);
+    // An invalid device cannot draw again. Stop submitting before saving.
+    // On iOS never reload the game behind the player's back, even on the
+    // first loss. This can handle device loss, not a browser process kill.
+    if (gpu.ios) {
+      gpu.stopped = true;
+      pauseForReset?.();
+      const note = gpuNote?.() || '';
+      noteRun({ ended: document.hidden ? 'hidden' : 'gpu', gpu: note });
+      try {
+        sessionStorage.setItem(GPU_LOST_OFFER, '1');
+        sessionStorage.setItem('velscour.skipSplash', '1');
+        sessionStorage.setItem(GPU_LOST_NOTE, note);
+      } catch { /* recovery is still available without session storage */ }
+      failOnTitle('Graphics interrupted. Checking your save…');
+      $('gate').style.zIndex = '10000';
+      await Promise.race([Promise.resolve().then(() => keepForReset?.()), new Promise((r) => setTimeout(r, 3000))]).catch(() => {});
+      failOnTitle('Graphics interrupted. Return to the title screen to reload the game.');
+      $('buttons').innerHTML = '<button class="big" id="gpuReload">RETURN TO TITLE</button>';
+      $('gpuReload').onclick = () => { leaving = true; location.reload(); };
+      return;
+    }
     let last = 0, noStore = false;
     try { last = +sessionStorage.getItem(GPU_LOST_AT) || 0; } catch { noStore = true; }
     // (Nor a third time in ten minutes, however far apart: a device that keeps taking its GPU back isn't going to stop.)
@@ -463,6 +484,10 @@ async function boot(plan, poolSize) {
   renderer.openingEnabled = OPENING_ENABLED;
   setOpeningTerrain(OPENING_ENABLED);
   const simWorker = new Worker(new URL('./sim/sim.worker.js', import.meta.url), { type: 'module' });
+  pauseForReset = () => {
+    shared.input[INPUT.PAUSE] = 1;
+    if (!buffer) simWorker.postMessage({ input: shared.input.slice() });
+  };
   // The townsfolk, on a thread of their own (src/folk/). The sim has where they stand, to bump you off them.
   const town = new TownClient(BASE, isolated, !!gpu.mobile, gpu.tier.folkCrowd || 0);
   renderer.folk = new FolkBodies(renderer, town.map);
@@ -486,7 +511,16 @@ async function boot(plan, poolSize) {
       if (m.type === 'ready') resolve();
       else if (m.type === 'error') { console.error(m.message); reject(new Error(m.message)); }
       else if (m.type === 'file') fileNoted(m);
-      else if (m.type === 'snap') { latestSnap = m.snap; if (m.events) pendingEvents.push(m.events); }
+      else if (m.type === 'snap') {
+        // The worker keeps stepping if the page stalls. Give its one transfer
+        // buffer back immediately, keeping the page's snapshot readable.
+        if (m.recycle) {
+          latestSnap ??= new Float32Array(m.snap.length);
+          latestSnap.set(m.snap);
+          simWorker.postMessage({ type: 'recycleSnap', snap: m.snap }, [m.snap.buffer]);
+        } else latestSnap = m.snap;
+        if (m.events) pendingEvents.push(m.events);
+      }
       else if (m.type === 'look') { input.yaw = m.yaw; input.pitch = m.pitch; }
       else if (m.type === 'heroPlay') game?.heroPlay?.onMessage(m);
       else if (m.type === 'heroState') { const c = calls.get(m.id); calls.delete(m.id); c?.resolve(m.heroes); }
@@ -527,7 +561,7 @@ async function boot(plan, poolSize) {
     } catch (e) { console.warn('heroes', e); cast = []; }
   }
   renderer.heroCast = cast;
-  simWorker.postMessage({ type: 'boot', buffer, hz, base: BASE, opening: OPENING_ENABLED, heroes: cast, hour: renderer.hour, lean: !!gpu.mobile, rigs: gpu.tier.tripoRigs || 0 });
+  simWorker.postMessage({ type: 'boot', buffer, hz, recycle: !buffer, base: BASE, opening: OPENING_ENABLED, heroes: cast, hour: renderer.hour, lean: !!gpu.mobile, rigs: gpu.tier.tripoRigs || 0 });
 
   const hud = new Hud(gpu, plan, poolSize, isolated, input);
   const start = performance.now();
@@ -540,10 +574,12 @@ async function boot(plan, poolSize) {
       audio.load().catch((e) => console.warn('audio', e)),
     ]);
   } catch (e) {
+    if (gpu.stopped) return;
     failOnTitle(`Failed to load: ${e.message}`);
     console.error(e);
     return;
   }
+  if (gpu.stopped) return;
   const loadMs = performance.now() - start;
   if (renderer.astc.on) {
     const a = renderer.astc.stats;
@@ -1144,7 +1180,7 @@ async function boot(plan, poolSize) {
     try { ask = sessionStorage.getItem(GPU_LOST_OFFER) === '1'; note = sessionStorage.getItem(GPU_LOST_NOTE) || ''; sessionStorage.removeItem(GPU_LOST_OFFER); } catch { /* no storage */ }
     if (!ask || AUTO || !saves.newest()) return;
     await new Promise((r) => setTimeout(r, 700));
-    const text = `The game was kept as it was a moment before. Continue picks up from there.${lighterWords()}${note ? ` (${note})` : ''}`;
+    const text = `Continue loads your latest save.${lighterWords()}${note ? ` (${note})` : ''}`;
     if (await title.confirm({ title: 'The graphics reset', text, yes: 'Continue', no: 'Main Menu' })) {
       const d = saves.newest();
       if (d) startFrom(d);
@@ -1724,7 +1760,7 @@ class GameView {
     this.takeShown = null;
     this.hudStats = { gpuMs: 0, busyMs: 0, W: 0, H: 0, scale: 1, msaa: 1, demoted: 0, vsync: 0 };
     // Frames queued beyond this are only input lag. A phone's governor, and what it goes by.
-    this.maxInFlight = gpu.tier.lean ? 2 : 3;
+    this.maxInFlight = gpu.ios ? 1 : gpu.tier.lean ? 2 : 3;
     this.vsyncMs = 1000 / 60; this.rafLast = 0; this.rafGaps = new Float32Array(45); this.rafN = 0; this.rafSkip = 0;
     // The sim's ticks go by the screen's frames (pace), except on a phone, which keeps the sim's own clock (it takes every other
     // frame of a fast screen, and its ticks cost more). ?unpaced, or view.unpaced = true, for the old way, to compare.
@@ -2076,6 +2112,7 @@ class GameView {
     // away: a beat while the page is hidden (src/core/beat.js). All of it but the picture, which is drawn once a second (so
     // what the renderer keeps is let go of) and otherwise only has its day turned.
     const draw = (now, away = false) => {
+      if (this.gpu.stopped) return;
       renderDiagnostics.stage = 'input';
       if (away) this.rafLast = 0; else this.watchRefresh(now);
       this.input.update();
