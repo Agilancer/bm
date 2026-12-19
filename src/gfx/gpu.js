@@ -1,5 +1,6 @@
 // Getting the most out of whatever GPU is there: the high-performance adapter, every limit and useful
 // feature it offers, and a quality tier picked from what it is.
+import { PhoneMemory } from './phone-memory.js';
 import { lanes } from '../core/files.js';
 import { FreshViews, bypassFresh, wantFreshViews } from './freshviews.js';
 
@@ -167,6 +168,7 @@ export async function initGPU(tierOverride = 'auto', { light = 0 } = {}) {
   const tierName = ios ? 'mobile' : TIERS[tierOverride] ? tierOverride : autoTier({ mobile, shared, discrete, laptop, mem, light: mobile ? 0 : light });
   return {
     adapter, device, info, mobile, ios, tierName, name, shared, laptop, mem, fresh,
+    memory: ios ? new PhoneMemory(device, light) : null,
     // (Lighter than Auto would have picked, for the browser's closing the game last time: said on the title, src/main.js.)
     lightened: tierName !== picked && !TIERS[tierOverride],
     tier: ios ? iosTier(light) : { ...TIERS[tierName] },
@@ -230,6 +232,26 @@ export class MipGen {
 }
 
 export const mipCountFor = (w, h) => Math.floor(Math.log2(Math.max(w, h))) + 1;
+
+// Both ordinary maps and dyed skins transfer ownership of the bitmap here.
+// Failures can be retried, so release a partially uploaded texture too.
+export async function uploadModelBitmap({ device, mip, astc }, bmp, format, pack = true) {
+  const mips = mipCountFor(bmp.width, bmp.height);
+  let tex;
+  try {
+    try {
+      tex = device.createTexture({ size: [bmp.width, bmp.height], format, mipLevelCount: mips,
+        usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
+      device.queue.copyExternalImageToTexture({ source: bmp }, { texture: tex, premultipliedAlpha: false }, [bmp.width, bmp.height]);
+    } finally { bmp.close(); }
+    const enc = device.createCommandEncoder();
+    mip.generate(tex, format, 1, mips, enc);
+    device.queue.submit([enc.finish()]);
+    if (pack && astc.on) return await astc.pack(tex);
+    await device.queue.onSubmittedWorkDone?.();
+    return tex;
+  } catch (e) { tex?.destroy(); throw e; }
+}
 
 // Decode, upload and release each layer before its lane takes the next. Worker count does not bound asynchronous image
 // decodes; queuing the whole manifest exhausts iOS memory. So `run` (src/core/files.js lanes) says how many layers are in

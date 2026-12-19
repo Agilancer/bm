@@ -393,6 +393,27 @@ async function boot(plan, poolSize) {
   // On iOS wait for an explicit return to title after a device loss. Other
   // platforms still reload once and guard against repeated resets.
   let pauseForReset;
+  // A reported OOM can leave invalid textures before device.lost fires.
+  // Stop submissions and save once, even if both signals arrive.
+  const recoverIOS = async (oom = false) => {
+    if (leaving || gpu.stopped) return;
+    gpu.stopped = true;
+    pauseForReset?.();
+    const note = (oom ? 'The GPU ran out of memory. ' : '') + (gpuNote?.() || '');
+    noteRun({ ended: document.hidden ? 'hidden' : 'gpu', gpu: note });
+    try {
+      sessionStorage.setItem(GPU_LOST_OFFER, '1');
+      sessionStorage.setItem('velscour.skipSplash', '1');
+      sessionStorage.setItem(GPU_LOST_NOTE, note);
+    } catch { /* recovery is still available without session storage */ }
+    failOnTitle('Graphics interrupted. Checking your save…');
+    $('gate').style.zIndex = '10000';
+    await Promise.race([Promise.resolve().then(() => keepForReset?.()), new Promise((r) => setTimeout(r, 3000))]).catch(() => {});
+    failOnTitle(oom ? 'Graphics memory ran out. Return to the title screen to reload the game.'
+      : 'Graphics interrupted. Return to the title screen to reload the game.');
+    $('buttons').innerHTML = '<button class="big" id="gpuReload">RETURN TO TITLE</button>';
+    $('gpuReload').onclick = () => { leaving = true; location.reload(); };
+  };
   gpu.device.lost.then(async (info) => {
     if (leaving) return;
     console.error('device lost', info.reason, info.message);
@@ -400,24 +421,7 @@ async function boot(plan, poolSize) {
     // An invalid device cannot draw again. Stop submitting before saving.
     // On iOS never reload the game behind the player's back, even on the
     // first loss. This can handle device loss, not a browser process kill.
-    if (gpu.ios) {
-      gpu.stopped = true;
-      pauseForReset?.();
-      const note = gpuNote?.() || '';
-      noteRun({ ended: document.hidden ? 'hidden' : 'gpu', gpu: note });
-      try {
-        sessionStorage.setItem(GPU_LOST_OFFER, '1');
-        sessionStorage.setItem('velscour.skipSplash', '1');
-        sessionStorage.setItem(GPU_LOST_NOTE, note);
-      } catch { /* recovery is still available without session storage */ }
-      failOnTitle('Graphics interrupted. Checking your save…');
-      $('gate').style.zIndex = '10000';
-      await Promise.race([Promise.resolve().then(() => keepForReset?.()), new Promise((r) => setTimeout(r, 3000))]).catch(() => {});
-      failOnTitle('Graphics interrupted. Return to the title screen to reload the game.');
-      $('buttons').innerHTML = '<button class="big" id="gpuReload">RETURN TO TITLE</button>';
-      $('gpuReload').onclick = () => { leaving = true; location.reload(); };
-      return;
-    }
+    if (gpu.ios) return recoverIOS();
     let last = 0, noStore = false;
     try { last = +sessionStorage.getItem(GPU_LOST_AT) || 0; } catch { noStore = true; }
     // (Nor a third time in ten minutes, however far apart: a device that keeps taking its GPU back isn't going to stop.)
@@ -458,8 +462,10 @@ async function boot(plan, poolSize) {
     // game kept now, while it can be.
     if (!outOfMemory && typeof GPUOutOfMemoryError !== 'undefined' && e.error instanceof GPUOutOfMemoryError) {
       outOfMemory = true;
-      noteRun({ oom: true });
+      if (gpu.memory) gpu.memory.oom = true;
+      noteRun({ oom: true, memory: gpu.memory?.snapshot() });
       console.warn('memory: the GPU is out of memory; the next start loads lighter');
+      if (gpu.ios) return recoverIOS(true);
       keepForReset?.().catch(() => {});
     }
   });
@@ -1142,7 +1148,7 @@ async function boot(plan, poolSize) {
     if (noteT > 8) {
       noteT = 0;
       const s = game.currentSnap();
-      noteRun({ stage: 'playing', mins: runT / 60, where: s ? `at (${Math.round(s[H.PX])}, ${Math.round(s[H.PZ])})` : '', gpu: gpuNote?.() || '' });
+      noteRun({ stage: 'playing', memory: gpu.memory?.snapshot(), mins: runT / 60, where: s ? `at (${Math.round(s[H.PX])}, ${Math.round(s[H.PZ])})` : '', gpu: gpuNote?.() || '' });
     }
   };
   const loadInto = async (data) => {
@@ -1167,11 +1173,14 @@ async function boot(plan, poolSize) {
     console.warn('the last run was ended by the browser', RUN.died);
     await new Promise((r) => setTimeout(r, 700));
     const kept = !!saves.newest();
-    const text = `The browser closed the game last time, ${deathWords(RUN.died)}. It does that when a page wants more memory than the device has to give.`
-      + `${RUN.died.trail?.length ? ` ${trailSentence(RUN.died)}` : ''}`
-      + `${gpu.mobile && RUN.light ? ' This time the game is using less memory: smaller pictures on the models.' : ''}`
-      + `${lighterWords()}`
-      + `${kept ? ' Continue picks up from where the game was last kept.' : ''}`;
+    const { memory, streaming, oom } = RUN.died;
+    const text = `The game stopped unexpectedly ${deathWords(RUN.died)}.`
+      + (oom ? ' The GPU reported running out of memory.' : '')
+      + (memory ? ` Estimated graphics memory was ${memory.gpuMiB} MiB${streaming ? ' while loading ' + streaming.replaceAll('_', ' ') : ''}.` : '')
+      + (RUN.died.trail?.length ? ` ${trailSentence(RUN.died)}` : '')
+      + (gpu.mobile && RUN.light ? ' Smaller textures are enabled.' : '')
+      + lighterWords()
+      + (kept ? ' Continue loads your latest save.' : '');
     if (await title.confirm({ title: 'The game was closed', text, yes: kept ? 'Continue' : 'Back', no: kept ? 'Main Menu' : false }) && kept) {
       const d = saves.newest();
       if (d) startFrom(d);
@@ -1769,7 +1778,7 @@ class GameView {
     this.unpaced = gpu.mobile || params.has('unpaced');
     this.paceAt = -1; this.snapSlot = 0; this.snapUs = 0; this.pacedSnap = false;
     this.simT = 0; this.simStats = { ms: 0, worst: 0, rate: 0, paced: false };
-    if (gpu.mobile || gpu.tier.lean) this.governor = new Governor({ apply: (s) => { if (renderer.scale !== s && gpu.mobile) noteEvent(`picture x${s}`); renderer.scale = s; }, demote: () => renderer.demote(), ...(gpu.mobile ? { steps: PHONE_ONLY_STEPS, start: 0 } : {}) });
+    if (gpu.mobile || gpu.tier.lean) this.governor = new Governor({ apply: (s) => { renderer.scale = s; }, demote: () => renderer.demote(), ...(gpu.mobile ? { steps: PHONE_ONLY_STEPS, start: 0 } : {}) });
     this.busySum = 0; this.busyN = 0; this.timed = []; this.benched = false;
     renderer.onBusy = (ms) => {
       this.busySum += ms; this.busyN++;

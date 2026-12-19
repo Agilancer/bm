@@ -174,3 +174,16 @@ test('the last few things before a death are kept and said: the same again count
   heard.win.pagehide();
   beginRun(new URLSearchParams('light=0'));
 });
+
+test('a saved memory estimate identifies the pending model without implying an allocation failure', () => {
+  beginRun(new URLSearchParams('light=0'));
+  const memory = { gpuMiB: 311, peakMiB: 330, sourceMiB: 2, reservedMiB: 22, limitMiB: 352 };
+  noteRun({ stage: 'playing', where: 'at (9133, 212)', memory, streaming: 'velscour_knight_2' });
+  const { died } = beginRun();
+  assert.deepEqual(died.memory, memory);
+  assert.equal(died.streaming, 'velscour_knight_2');
+  assert.equal(died.oom, undefined);
+  noteRun({ stage: 'playing', oom: true });
+  assert.equal(beginRun().died.oom, true);
+  heard.win.pagehide();
+});

@@ -3,13 +3,17 @@
 // Until its body is ready a slot is a placeholder that draws nothing. A model's mesh is made once and shared by every slot that
 // wears it; its colour map is baked once per palette (palettes.json, the bestiary's own sums). What no slot is wearing is let go.
 import { accessor, parseGLB } from '../core/glb.js';
-import { C, C_HERO, C_SIZE, CHARS_START } from '../core/layout.js';
+import { C, C_HERO, C_SIZE, CHARS_START, H } from '../core/layout.js';
 import { ARMS, MODEL_STATS, TRIPO_BASE, armIds } from '../core/tripo-monsters.js';
-import { deferDestroy, makeBuffer, mipCountFor } from './gpu.js';
+import { deferDestroy, makeBuffer, uploadModelBitmap } from './gpu.js';
 import { pictureOf } from './lean-pictures.js';
-import { noteEvent } from '../core/lastrun.js';
+import { MiB } from './phone-memory.js';
+import { noteEvent, noteRun } from '../core/lastrun.js';
 import { dropFile } from '../core/files.js';
 
+// Allow time for a body to arrive before even a dragon can see the player
+// (48 m). Engaged enemies and bosses always have priority, at any distance.
+const NEAR = 64, PREFETCH = 100, RELEASE = 128;
 const KEEP_MODELS = 10;
 const KEEP_SKINS = 12;
 // (And what they hold, which was kept for good: a new pair of monster and weapon each, about 18 MB in 40 minutes' questing.)
@@ -70,15 +74,31 @@ function bakerRest() {
   bakerIdle = setTimeout(() => { if (!bakes.size && baker) { try { baker.terminate?.(); } catch { /* gone */ } baker = null; } }, BAKER_IDLE);
   bakerIdle.unref?.();   // (under Node, the tests: no timer keeps them from ending)
 }
-function bakeOff(blob, scale, pal) {
+function bakeOff(blob, scale, pal, cap, step) {
   clearTimeout(bakerIdle);
   if (!baker) {
     const w = baker = new Worker(new URL('./bake.worker.js', import.meta.url), { type: 'module' });
-    w.onmessage = (e) => { const b = bakes.get(e.data.id); bakes.delete(e.data.id); if (e.data.error) b?.no(new Error(e.data.error)); else b?.ok(e.data.bmp); bakerRest(); };
-    // (A thread that's fallen over fails what it had, and the next bake starts another.)
-    w.onerror = (e) => { if (baker === w) baker = null; try { w.terminate?.(); } catch { /* gone */ } for (const [id, b] of bakes) { bakes.delete(id); b.no(new Error(e.message || 'the bake thread failed')); } };
+    w.onmessage = (e) => {
+      const b = bakes.get(e.data.id);
+      if (!b) { e.data.bmp?.close(); return; }
+      bakes.delete(e.data.id);
+      if (e.data.error) b.no(new Error(e.data.error)); else b.ok(e.data.bmp);
+    };
+    w.onerror = (e) => {
+      if (baker !== w) return;
+      baker = null;
+      w.terminate();
+      for (const b of bakes.values()) b.no(new Error(e.message || 'the bake thread failed'));
+      bakes.clear();
+    };
   }
-  return new Promise((ok, no) => { const id = ++bakeId; bakes.set(id, { ok, no }); baker.postMessage({ id, blob, scale, pal }); });
+  const id = ++bakeId, worker = baker;
+  let timer;
+  return new Promise((ok, no) => {
+    bakes.set(id, { ok, no });
+    if (cap) timer = setTimeout(() => worker.onerror({ message: 'palette timeout' }), 20000);
+    worker.postMessage({ id, blob, scale, pal, cap, step });
+  }).finally(() => { clearTimeout(timer); bakes.delete(id); bakerRest(); });
 }
 
 export class TripoSlots {
@@ -102,29 +122,32 @@ export class TripoSlots {
     this.gens = new Array(count).fill(0);
     this.arms = armIds(roster);
     this.props = new Map();    // 'model:weapon:side' -> Promise of a prop, its grip baked in
-    this.weapons = fetch(`${base}assets/game/weapons/weapons.json`).then((res) => res.json());
     const t = r.tier || {};
     this.keep = { models: t.tripoModels || KEEP_MODELS, skins: t.tripoSkins || KEEP_SKINS, props: t.tripoProps || KEEP_PROPS };
-    // (On a phone the monsters come in one at a time: a model's file, its skin's bake and its packing, and its weapons, before
-    // the next is begun. Each is 3 to 8 MB of file and as much again of pictures being made, and a dozen at once was what
-    // closed the game. this.line is the last one begun.)
-    this.oneAtATime = !!t.lean; this.line = Promise.resolve();
+    this.memory = r.gpu?.memory;
+    this.oneAtATime = !!t.lean;
+    this.weapons = fetch(`${base}assets/game/weapons/weapons.json`).then(res => res.json());
+    this.busy = false;
+    this.line = Promise.resolve();
+    this.retry = new Array(count);
     for (let i = 0; i < count; i++) r.chars.push(placeholder());
   }
 
-  // instance(), one at a time on a phone.
-  load(id, pal, armR, armL, gen, i) {
-    if (!this.oneAtATime) return this.instance(id, pal, armR, armL);
-    const go = () => {
-      // (A slot that's moved on to another monster while this one waited its turn: nothing's loaded for it.)
-      if (this.gens[i] !== gen) return Promise.reject(Object.assign(new Error('superseded'), { superseded: true }));
-      noteEvent('tripo load');
-      return this.instance(id, pal, armR, armL);
-    };
-    const p = this.line.then(go, go);
-    // (And the line goes on after twenty seconds whatever: one that never comes back doesn't hold up every monster after it.)
-    this.line = Promise.race([p.catch(() => {}), new Promise((res) => { const t = setTimeout(res, 20000); t.unref?.(); })]);
-    return p;
+  // The file, mesh staging and upload, then one decoded map and equipment.
+  // This is a working estimate, not just the compressed download length.
+  estimate(id, pal, armR, armL) {
+    const file = this.models.has(id) ? 0 : (this.roster[id]?.bytes || 9 * MiB);
+    const picture = this.skins.has(`${id}:${pal}`) ? 0 : 8 * MiB;
+    return 3 * file + picture + (armR || armL ? 6 : 2) * MiB;
+  }
+
+  // Only idle caches are retired. A new job waits for the previous one's
+  // real completion, including its error path. A timeout must never unlock
+  // an entire backlog of downloads while the first is still allocating.
+  purge() {
+    this.trimModels(0);
+    this.trimSkins(0);
+    this.trimProps(0);
   }
 
   // Two props a slot, after everyone else's (Renderer.load, before the prop instance buffer is made): the right hand's, the left's.
@@ -134,32 +157,104 @@ export class TripoSlots {
     for (let i = 0; i < this.count; i++) r.props.push({ empty: true, owner: this.first + i }, { empty: true, owner: this.first + i });
   }
 
-  // Each frame, before the bodies are culled: any slot whose monster has changed starts on its new one.
+  clear(i) {
+    const r = this.r, slot = this.first + i, pb = this.propBase + i * 2;
+    this.want[i] = 0;
+    this.gens[i]++;
+    this.free(r.chars[slot]);
+    r.chars[slot] = placeholder();
+    r.props[pb] = { empty: true, owner: slot };
+    r.props[pb + 1] = { empty: true, owner: slot };
+  }
+
+  // Reconsider waiting bodies from the current snapshot. Never queue the
+  // snapshot itself or keep fetching a pack after the player has moved on.
   sync(snap) {
-    const r = this.r;
+    const r = this.r, memory = this.memory;
+    let next = null, changed = false, waiting = 0;
     for (let i = 0; i < this.count; i++) {
       const co = CHARS_START + (this.first + i) * C_SIZE;
-      if (snap[co + C.ACTIVE] < 0.5) continue;
-      const model = snap[co + C.MODEL] | 0, pal = snap[co + C.PAL] | 0;
-      if (!model) continue;
+      const model = snap[co + C.ACTIVE] >= 0.5 ? snap[co + C.MODEL] | 0 : 0;
+      const id = this.ids[model - 1];
+      const d = memory ? Math.hypot(snap[co + C.X] - snap[H.PX], snap[co + C.Z] - snap[H.PZ]) : 0;
+      const urgent = snap[co + C_HERO + ARMS.URGENT] > 0;
+      if (!id || (memory && !urgent && d > (memory.tight ? PREFETCH : RELEASE))) {
+        if (this.want[i]) { this.clear(i); changed = true; }
+        continue;
+      }
+      const pal = snap[co + C.PAL] | 0;
       const armR = snap[co + C_HERO + ARMS.RIGHT] | 0, armL = snap[co + C_HERO + ARMS.LEFT] | 0;
       const key = `${model}:${pal}:${armR}:${armL}`;
       if (this.want[i] === key) continue;
-      this.want[i] = key;
-      const gen = ++this.gens[i];
-      this.free(r.chars[this.first + i]);
-      r.chars[this.first + i] = placeholder();
-      const pb = this.propBase + i * 2;
-      r.props[pb] = { empty: true, owner: this.first + i }; r.props[pb + 1] = { empty: true, owner: this.first + i };
-      this.load(this.ids[model - 1], pal, armR, armL, gen, i).then(([ch, right, left]) => {
-        if (this.gens[i] !== gen) { this.free(ch); return; }
-        ch.propBase = pb; ch.propCount = 2;
-        r.props[pb] = right ? { ...right, owner: this.first + i } : { empty: true, owner: this.first + i };
-        r.props[pb + 1] = left ? { ...left, owner: this.first + i } : { empty: true, owner: this.first + i };
-        r.chars[this.first + i] = ch;
-        r.gashVersions[this.first + i] = -1;
-      }).catch((e) => { if (!e?.superseded) console.error('tripo slot', this.ids[model - 1], e); });
+      if (this.want[i]) { this.clear(i); changed = true; }
+      const retry = this.retry?.[i];
+      if (retry && retry.key === key && retry.at > performance.now()) continue;
+      if (retry) this.retry[i] = null;
+      const job = { id, pal, armR, armL, key, i };
+      if (!this.oneAtATime) { this.start(job); continue; }
+      if (this.busy) continue;
+      const reserve = memory ? this.estimate(id, pal, armR, armL) : 0;
+      // Distant bodies are speculative. Do not let them displace a
+      // nearby pack or occupy the margin needed by the next encounter.
+      if (memory && !urgent && d > NEAR && (d > PREFETCH || !memory.canPrefetch(reserve)
+          || (!this.models.has(id) && this.models.size >= this.keep.models))) {
+        waiting++;
+        continue;
+      }
+      const priority = urgent ? -1 : d;
+      if (!next || priority < next.priority) next = { ...job, reserve, priority, optional: !urgent && d > NEAR };
     }
+    if (memory && !this.busy) this.waiting = waiting;
+    if (next && !memory?.oom && !r.gpu?.stopped && !globalThis.document?.hidden) this.start(next);
+    else if (memory && changed && !this.busy) this.purge();
+  }
+
+  start({ id, pal, armR, armL, key, i, reserve = 0, optional = false }) {
+    const r = this.r, slot = this.first + i, pb = this.propBase + i * 2;
+    this.want[i] = key;
+    const gen = ++this.gens[i], current = () => this.gens[i] === gen && !r.gpu?.stopped && !this.memory?.oom;
+    const run = async () => {
+      if (this.oneAtATime) {
+        this.busy = true;
+        if (this.memory) {
+          this.memory.reserved = reserve;
+          this.purge();
+          // Cache removals schedule their destroy fences in a microtask.
+          // Flush those callbacks before submitting our own fence.
+          await Promise.resolve();
+          await r.device.queue.onSubmittedWorkDone();
+          if (!current()) return;
+          if (optional && this.memory.tight) { this.clear(i); return; }
+          noteRun({ memory: this.memory.snapshot(), streaming: id });
+        }
+        noteEvent('tripo load');
+      }
+      const [ch, right, left] = await this.instance(id, pal, armR, armL, current);
+      if (!current()) { this.free(ch); return; }
+      ch.propBase = pb; ch.propCount = 2;
+      r.props[pb] = right ? { ...right, owner: slot } : { empty: true, owner: slot };
+      r.props[pb + 1] = left ? { ...left, owner: slot } : { empty: true, owner: slot };
+      r.chars[slot] = ch;
+      r.gashVersions[slot] = -1;
+    };
+    this.line = run().catch(e => {
+      if (!current()) return;
+      this.clear(i);
+      this.retry[i] = { key, at: performance.now() + 3000 };
+      console.error('tripo slot', id, e);
+    }).finally(() => {
+      if (this.gens[i] === gen && !current()) this.clear(i);
+      if (this.oneAtATime) this.busy = false;
+      if (this.memory) {
+        this.memory.reserved = 0;
+        this.purge();
+        noteRun({ memory: this.memory.snapshot(), streaming: '' });
+      }
+    });
+  }
+
+  fetch(url) {
+    return this.oneAtATime && globalThis.AbortSignal?.timeout ? fetch(url, { signal: AbortSignal.timeout(20000) }) : fetch(url);
   }
 
   model(id) {
@@ -167,7 +262,7 @@ export class TripoSlots {
     if (m) { this.models.delete(id); this.models.set(id, m); return m; }
     const r = this.r, url = `${this.base}${TRIPO_BASE}${this.roster[id]?.src || id}.glb`;
     r.leanPics?.ahead(url);   // (its phone pictures start coming down beside it)
-    m = fetch(url).then((res) => {
+    m = this.fetch(url).then((res) => {
       if (!res.ok) throw new Error(`${id}: ${res.status}`);
       return res.arrayBuffer();
     }).then(async (buf) => {
@@ -192,24 +287,32 @@ export class TripoSlots {
       deferDestroy(r.device, base.outBuf, base.palette, base.params);
       r.addLod(base, prim, 0.14);
       const ts = r.tier.texScale;
-      const got = await Promise.allSettled([r.imageTexture(glb, nrmSrc, 'rgba8unorm', ts), r.imageTexture(glb, mrSrc, 'rgba8unorm', ts)]);
-      // (Nothing more is read from the file: what's kept of it was copied out above, the colour picture a Blob of its own.)
+      // imageTexture copies the bytes synchronously. Release the GLB
+      // before waiting on the phone's shared decode/upload queue.
+      const maps = [r.imageTexture(glb, nrmSrc, 'rgba8unorm', ts), r.imageTexture(glb, mrSrc, 'rgba8unorm', ts)];
       dropFile(buf);
+      const got = await Promise.allSettled(maps);
       const bad = got.find((g) => g.status === 'rejected');
       if (bad) {
         // (What was made is given back: a model that failed is asked for again, model() below, and would leave it each time.)
         deferDestroy(r.device, got.map((g) => (g.status === 'fulfilled' ? g.value : null)), base.srcBuf, base.IB, base.sideVB, base.lodIB);
         throw bad.reason;
       }
+      if (this.memory) this.memory.sources += alb.size;
       return { id, base, nrm: got[0].value, mr: got[1].value, scale, hands, alb };
     });
     // (One that failed isn't kept: it would fail every monster of that kind until it aged out, an invisible slot each.)
     m.catch(() => { if (this.models.get(id) === m) this.models.delete(id); });
     this.models.set(id, m);
-    this.trim(this.models, this.keep?.models || KEEP_MODELS, (k) => this.inUse((key) => this.ids[key.split(':')[0] - 1] === k), (v) => {
+    this.trimModels(this.keep.models);
+    return m;
+  }
+
+  trimModels(keep) {
+    this.trim(this.models, keep, (k) => this.inUse((key) => this.ids[key.split(':')[0] - 1] === k), (v) => {
+      if (this.memory) this.memory.sources -= v.alb.size;
       deferDestroy(this.r.device, v.base.srcBuf, v.base.IB, v.base.sideVB, v.nrm, v.mr, v.base.lodIB);
     });
-    return m;
   }
 
   skin(m, id, pal) {
@@ -218,25 +321,25 @@ export class TripoSlots {
     if (s) { this.skins.delete(key); this.skins.set(key, s); return s; }
     const r = this.r, p = this.palettes[pal] || {};
     const plain = !p.hue && (p.sat ?? 1) === 1 && (p.val ?? 1) === 1 && !p.tamt;
-    s = plain ? r.bitmapTexture(m.alb, 'rgba8unorm-srgb', r.tier.texScale) : (async () => {
-      // (From the phone's copy of the picture where there's one, the same size made, src/gfx/lean-pictures.js; from the
-      // picture itself if the copy fails.)
+    const dye = async () => {
       const src = await r.leanPics.forScale(m.alb, r.tier.texScale);
-      const cv = await bakeOff(src.blob, src.scale, p).catch((e) => (src.blob === m.alb ? Promise.reject(e) : bakeOff(m.alb, r.tier.texScale, p)));
-      const fmt = 'rgba8unorm-srgb', mips = mipCountFor(cv.width, cv.height);
-      const tex = r.device.createTexture({ size: [cv.width, cv.height], format: fmt, mipLevelCount: mips, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
-      r.device.queue.copyExternalImageToTexture({ source: cv }, { texture: tex, premultipliedAlpha: false }, [cv.width, cv.height]);
-      cv.close();
-      const enc = r.device.createCommandEncoder();
-      r.mip.generate(tex, fmt, 1, mips, enc);
-      r.device.queue.submit([enc.finish()]);
-      return r.astc.pack(tex);   // (packed on a phone: src/gfx/astc.js)
-    })();
+      const cap = this.memory?.tight ? Math.min(128, r.tier.texCap) : r.tier.lean ? r.tier.texCap : 0;
+      const step = r.astc.on ? 4 : 1;
+      const cv = await bakeOff(src.blob, src.scale, p, cap, step).catch((e) =>
+        src.blob === m.alb ? Promise.reject(e) : bakeOff(m.alb, r.tier.texScale, p, cap, step));
+      return uploadModelBitmap(r, cv, 'rgba8unorm-srgb');
+    };
+    // Recolours used to bypass both the phone cap and the shared upload queue.
+    s = plain ? r.bitmapTexture(m.alb, 'rgba8unorm-srgb', r.tier.texScale) : r.modelPicture ? r.modelPicture(dye) : dye();
     // (Nor a skin that failed: its picture didn't decode, or its bake failed, before any texture was made.)
     s.catch(() => { if (this.skins.get(key) === s) this.skins.delete(key); });
     this.skins.set(key, s);
-    this.trim(this.skins, this.keep?.skins || KEEP_SKINS, (k) => this.inUse((wk) => { const [mo, pa] = wk.split(':'); return `${this.ids[mo - 1]}:${pa}` === k; }), (t) => deferDestroy(this.r.device, t));
+    this.trimSkins(this.keep.skins);
     return s;
+  }
+
+  trimSkins(keep) {
+    this.trim(this.skins, keep, (k) => this.inUse((wk) => { const [mo, pa] = wk.split(':'); return `${this.ids[mo - 1]}:${pa}` === k; }), (t) => deferDestroy(this.r.device, t));
   }
 
   // A body's own buffers (the mesh and maps are shared, and kept).
@@ -254,7 +357,7 @@ export class TripoSlots {
     if (!id || !fr) return Promise.resolve(null);
     p = this.weapons.then(async (W) => {
       const w = W[id];
-      const glb = parseGLB(await fetch(this.base + (w ? w.file : `assets/game/items/${id}.glb`)).then((res) => res.arrayBuffer()));
+      const glb = parseGLB(await this.fetch(this.base + (w ? w.file : `assets/game/items/${id}.glb`)).then((res) => res.arrayBuffer()));
       const pr = glb.json.meshes[0].primitives[0], a = pr.attributes;
       const pos = accessor(glb, a.POSITION), nrm = accessor(glb, a.NORMAL), uv = accessor(glb, a.TEXCOORD_0), idx = accessor(glb, pr.indices);
       // A staff that isn't in the weapons list is stood 1.7 m tall with its foot at the origin, as the bestiary does.
@@ -285,15 +388,20 @@ export class TripoSlots {
       }
       const indices = new Uint32Array(idx);
       const mat = glb.json.materials[pr.material ?? 0];
-      const tex = await r.imageTexture(glb, glb.json.textures[mat.pbrMetallicRoughness.baseColorTexture.index].source, 'rgba8unorm-srgb', r.tier.texScale);
+      const image = r.imageTexture(glb, glb.json.textures[mat.pbrMetallicRoughness.baseColorTexture.index].source, 'rgba8unorm-srgb', r.tier.texScale);
       dropFile(glb.buffer);   // (its mesh copied into v and indices, its picture made: the file's done with)
+      const tex = await image;
       const ubo = r.device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
       const bg = r.device.createBindGroup({ layout: r.bglProp, entries: [{ binding: 0, resource: tex.createView() }, { binding: 1, resource: { buffer: ubo } }] });
       return { VB: makeBuffer(r.device, v, GPUBufferUsage.VERTEX), IB: makeBuffer(r.device, indices, GPUBufferUsage.INDEX), count: indices.length, bg, ubo, tex };
     }).catch((e) => { console.error('tripo arm', id, e); return null; });
     this.props.set(key, p);
-    this.trim(this.props, this.keep?.props || KEEP_PROPS, (k) => this.propInUse(k), (v) => { if (v) deferDestroy(this.r.device, v.VB, v.IB, v.ubo, v.tex); });
+    this.trimProps(this.keep.props);
     return p;
+  }
+
+  trimProps(keep) {
+    this.trim(this.props, keep, (k) => this.propInUse(k), (v) => { if (v) deferDestroy(this.r.device, v.VB, v.IB, v.ubo, v.tex); });
   }
 
   inUse(match) { return this.want.some((k) => k && match(k)); }
@@ -315,10 +423,20 @@ export class TripoSlots {
     }
   }
 
-  async instance(id, pal, armR, armL) {
+  async instance(id, pal, armR, armL, current) {
     const r = this.r;
     const m = await this.model(id);
-    const [alb, right, left] = await Promise.all([this.skin(m, id, pal), armR ? this.prop(m, armR, false) : null, armL ? this.prop(m, armL, true) : null]);
+    let alb, right, left;
+    if (this.oneAtATime) {
+      // No weapon GLBs alongside the skin worker or each other.
+      if (!current()) return [];
+      alb = await this.skin(m, id, pal);
+      if (armR && current()) right = await this.prop(m, armR, false);
+      if (armL && current()) left = await this.prop(m, armL, true);
+      if (!current()) return [];
+    } else {
+      [alb, right, left] = await Promise.all([this.skin(m, id, pal), armR ? this.prop(m, armR, false) : null, armL ? this.prop(m, armL, true) : null]);
+    }
     const sk = r.cloneSkinned(m.base);
     const size = 24 * 64 + 256 + 16;
     const ubo = r.device.createBuffer({ size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });

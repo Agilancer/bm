@@ -696,6 +696,7 @@ export class TripoMonster extends FieldCreature {
     snap[cOff + C.CUT] = 0;
     // What's in its hands: which (ARMS in src/core/tripo-monsters.js), and each hand's frame. The render thread bakes the grip
     // into the weapon's own mesh (src/gfx/tripo-slots.js), so a hand's frame is all it needs from here.
+    snap[cOff + C_HERO + ARMS.URGENT] = !this.dead && (this.aggro || this.boss || this.lair?.isBoss || this.script) ? 1 : 0;
     snap[cOff + C_HERO + ARMS.RIGHT] = this.opts.armR;
     snap[cOff + C_HERO + ARMS.LEFT] = this.opts.armL;
     const { wq, wt } = this.rig;

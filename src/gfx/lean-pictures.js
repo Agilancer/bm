@@ -68,9 +68,11 @@ export class LeanPictures {
         if (this.early.has(e.file) || !this.fits(e)) continue;
         const p = this.get(`${this.base}assets/lean/${e.file}`, 'blob');
         p.catch(() => {});
-        this.early.set(e.file, p);
-        const t = setTimeout(() => { if (this.early.get(e.file) === p) { this.early.delete(e.file); this.unused++; } }, AHEAD_MS);
-        t.unref?.();
+        // Cancel the expiry as soon as the copy is used. A timer closing
+        // over the fulfilled promise pins its Blob for another three minutes.
+        const timer = setTimeout(() => { this.early.delete(e.file); this.unused++; }, AHEAD_MS);
+        timer.unref?.();
+        this.early.set(e.file, { p, timer });
       }
     });
   }
@@ -84,9 +86,9 @@ export class LeanPictures {
   /** The copy's Blob (null if it can't be had: the original is decoded instead). */
   async copy(entry) {
     const early = this.early.get(entry.file);
-    this.early.delete(entry.file);
+    if (early) { clearTimeout(early.timer); this.early.delete(entry.file); }
     try {
-      const b = await (early || this.get(`${this.base}assets/lean/${entry.file}`, 'blob'));
+      const b = await (early?.p || this.get(`${this.base}assets/lean/${entry.file}`, 'blob'));
       this.used++;
       return b;
     } catch (e) {
