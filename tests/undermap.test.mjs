@@ -14,13 +14,31 @@ test('restoring explored dungeons leaves their grids and canvases packed', () =>
   }
 });
 
-test('leaving a dungeon releases its chart and preserves exploration on return', t => {
+function fakeCanvas(t) {
   const original = globalThis.document;
   t.after(() => { if (original) globalThis.document = original; else delete globalThis.document; });
   globalThis.document = { createElement: () => ({ getContext: () => ({
     createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
     putImageData() {}, clearRect() {},
   }) }) };
+}
+
+test('the Cinderwell crown can be discovered without entering the vent', t => {
+  fakeCanvas(t);
+  const d = DELVES.find(d => d.key === 'elder');
+  const room = d.rooms.find(r => r.id === 'ed_cinderwell');
+  const chart = CHARTS.find(c => c.key === d.key);
+  chart.ready();
+  const crown = chart.landmarks.find(l => l.boss && l.text === 'The Cinderwell');
+  assert.ok(crown && !chart.isSeen(crown.x, crown.z));
+  chart.see(d.x + room.x - room.r * 0.65, d.z + room.z);
+  assert.ok(chart.isSeen(crown.x, crown.z));
+  assert.ok(!chart.isSeen(d.x + room.x, d.z + room.z));
+  chart.load(null);
+});
+
+test('leaving a dungeon releases its chart and preserves exploration on return', t => {
+  fakeCanvas(t);
   const chart = new Chart('test', 'Test', c => {
     c.lay(0, 0, 50, 50);
     c.kind.fill(1);
