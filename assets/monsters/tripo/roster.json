@@ -4044,5 +4044,65 @@
     "kite_cinderdrake"
    ]
   }
+ },
+ "drowned_abbot": {
+  "id": "drowned_abbot",
+  "family": "caster",
+  "height": 3.2,
+  "group": "Necromancers",
+  "kind": "humanoid",
+  "clips": {
+   "hit": 1.292,
+   "hit2": 1.833,
+   "death": 2.4,
+   "death2": 5.542,
+   "jump": 2.208,
+   "roar": 2.75,
+   "idle": 2.1,
+   "idle2": 6.0,
+   "idle3": 6.0,
+   "walk": 4.958,
+   "walk2": 1.333,
+   "run": 0.933,
+   "run2": 2.667,
+   "run3": 4.0,
+   "atk1": 2.792,
+   "atk2": 2.167,
+   "atk3": 1.333,
+   "atk4": 0.833,
+   "atk5": 2.5
+  },
+  "rigTop": 0.9292,
+  "bytes": 2103304
+ },
+ "lamplighter": {
+  "id": "lamplighter",
+  "family": "brute",
+  "height": 3.8,
+  "group": "Night Paralysis Demons",
+  "kind": "humanoid",
+  "clips": {
+   "hit": 1.292,
+   "hit2": 1.833,
+   "death": 2.4,
+   "death2": 5.542,
+   "jump": 2.208,
+   "roar": 3.958,
+   "idle": 3.571,
+   "idle2": 5.0,
+   "idle3": 5.972,
+   "walk": 2.051,
+   "walk2": 5.333,
+   "run": 2.958,
+   "run2": 3.333,
+   "run3": 1.436,
+   "atk1": 3.389,
+   "atk2": 1.933,
+   "atk3": 6.19,
+   "atk4": 1.833,
+   "atk5": 2.292
+  },
+  "rigTop": 1.0353,
+  "bytes": 2016460
  }
 }

@@ -309,7 +309,7 @@ const charnelPacks = [
   { key: 'pc_rise', room: 'pc_rise', pick: SINGERS.concat(UNQUIET), n: 4, pal: ['Amethyst'], at: [0, 0], r: 3 },
 ];
 const charnelBosses = [
-  { key: 'drownedabbot', room: 'pc_chapter', name: 'The Drowned Abbot', models: ['pc_abbot'], pal: ['Drowned'], hp: 38000, damage: 160, reach: 3, loot: 0 },
+  { key: 'drownedabbot', room: 'pc_chapter', name: 'The Drowned Abbot', models: ['pc_abbot'], pal: ['Base'], hp: 38000, damage: 160, reach: 3, loot: 0 },
 ];
 const charnelWarnings = {
   dab_open: 'The Drowned Abbot. He keeps his hours: when he calls his chapter up out of the water, put them down before they reach him and give him their breath.',
@@ -411,7 +411,7 @@ const highPacks = [
   { key: 'pa_approach', room: 'pa_approach', pick: KNIGHTS, n: 4, pal: ['Oxblood'], at: [0, 10], r: 2.5 },
 ];
 const highBosses = [
-  { key: 'lamplighter', room: 'pa_lamp', name: 'The Lamplighter', models: ['pa_lamplighter'], pal: ['Emberhide'], hp: 46000, damage: 190, reach: 3.2, loot: 0 },
+  { key: 'lamplighter', room: 'pa_lamp', name: 'The Lamplighter', models: ['pa_lamplighter'], pal: ['Furnace'], hp: 46000, damage: 190, reach: 3.2, loot: 0 },
 ];
 const highWarnings = {
   lmp_open: 'The Lamplighter. He lights the dark: every fire he sets keeps burning. Keep off them, and put his wicks out before they reach a lamp.',
@@ -420,7 +420,7 @@ const highWarnings = {
   lmp_wheel: 'A wheel of fire turns about him! Keep ahead of it.',
   lmp_wicks: 'His wick-men go for the lamps! Bring them down before they light one.',
   lmp_lit: 'A wick-man lights a lamp: it burns where it stands, and the Lamplighter burns hotter!',
-  lmp_cleave: 'The Lamplighter swings his pole! Out of the arc.',
+  lmp_cleave: 'The Lamplighter swings! Get clear of the burning arc.',
   lmp_turn: 'The Lamplighter turns on you! Out of his reach.',
   lmp_enrage: 'The Lamplighter is enraged: the whole hall is alight!',
 };

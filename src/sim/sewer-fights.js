@@ -203,7 +203,7 @@ export const SEWER_FIGHTS = {
     },
   },
 
-  // ---- the Lamplighter: oil that burns where it lands, fire fanned and turning, his pole, and his wick-men ------------------------
+  // ---- the Lamplighter: oil that burns where it lands, fire fanned and turning, a burning cleave and his wick-men ------------------------
   lamplighter: {
     open: 'lmp_open', pace: [4.0, 3.0, 0.4], turn: [22, 4], enrage: [260, 2, 'lmp_enrage'],
     deck: ['pots', 'fan', 'wheel', 'cleave'],
