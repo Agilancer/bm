@@ -173,7 +173,10 @@ function flight(W, m, o) {
       const dx = a.x - k.x, dz = a.z - k.z, d = Math.hypot(dx, dz), v = Math.min(a.speed, d * 1.4 + 2);
       k.vx = d > 0.4 ? dx / d * v : 0; k.vz = d > 0.4 ? dz / d * v : 0;
       turnTo(d > 3 ? Math.atan2(dx, dz) : faceYaw(k), 3);
-      pitch = clamp(v / 50, 0, 0.32);
+      // Pitch into forward travel, then flare to brake. A vertical climb
+      // has no forward velocity and should not lean like a dive.
+      const speed = Math.hypot(k.vx, k.vz);
+      pitch = clamp(speed / 50, 0, 0.32) - 0.18 * clamp(1 - d / 8, 0, 1) * clamp(speed / 3, 0, 1);
       a.each?.(k, dt, a);
       if (d < 0.8 && Math.abs((k.liftExtra || 0) - a.h) < 0.8) next('hold');
     } else if (a.stage === 'hold') {
@@ -192,7 +195,12 @@ function flight(W, m, o) {
       k.airDeck = false;
       const lc = clips[a.landClip] ? a.landClip : 'land', c = clips[lc], touch = (c.touch ?? c.dur * 0.12) / pace;
       set(lc, false);
-      lift(0, (a.h + 0.5) / Math.max(touch, 0.3));
+      // Carry the current altitude through the handoff, descend faster
+      // mid-stroke and settle on the exact frame the talons touch.
+      a.fromHeight ??= k.liftExtra || 0;
+      const u = clamp(a.t / Math.max(0.001, touch), 0, 1);
+      k.liftExtra = a.fromHeight * (1 - u * u * (3 - 2 * u));
+      pitch = 0.16 * Math.sin(u * Math.PI * 2);
       turnTo(faceYaw(k), 2);
       if (a.t >= touch) {
         k.flying = false; k.free = false; k.liftExtra = 0; k.script = null; k.rig.poseModifier = null; k.vx = k.vz = 0; k.state = 0; k.noTurn = false; k.aloft = false;

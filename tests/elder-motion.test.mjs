@@ -54,3 +54,30 @@ test('the gale keeps beating through the second half', () => {
   assert.equal(act.cycles, 2);
   assert.equal(act.secs, f.gale.until);
 });
+
+test('all four gods open both wings during breath and keep continuous wingtip motion', () => {
+  for (const god of ['thyrraxis', 'kaldurra', 'morvekh', 'nihvaroth']) {
+    const model = 'ed_' + god, meta = roster[model];
+    const b = readFileSync(new URL(meta.src + '.glb', files));
+    const base = prepareRig(model, meta, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+    const m = new TripoMonster(0, base, { model, spawn: [0, 0], yaw: 0, radius: 4, scale: 1, hp: 500, damage: 40 });
+    const r = m.rig, out = new Float32Array(r.count * 8);
+    r.rootQ.set([0, 0, 0, 1]);
+    const joint = (name) => r.index.get(name) * 3;
+    const tips = ['wf1c_L', 'wf1c_R'].map(joint);
+    for (const clip of [r.clips.breath, r.clips.fly, r.clips.roar, r.clips.idle]) {
+      let last;
+      for (let frame = 0; frame <= 240; frame++) {
+        const t = clip.dur * frame / 240;
+        r.elder.step(clip.dur / 240);
+        r.solve(clip, t, 1, out, 0);
+        assert.ok(out.every(Number.isFinite), god + ' ' + clip.name);
+        for (const j of tips) {
+          if (last) assert.ok(Math.hypot(r.wt[j] - last[j], r.wt[j + 1] - last[j + 1], r.wt[j + 2] - last[j + 2]) < meta.height * 0.15, god + ' ' + clip.name + ' ' + frame);
+          if (clip === r.clips.breath && frame === 120) assert.ok(Math.abs(r.wt[j]) > 0.65 * meta.height, god);
+        }
+        last = r.wt.slice();
+      }
+    }
+  }
+});
