@@ -189,12 +189,34 @@ export const SEWER_FIGHTS = {
   // ---- the Drowned Abbot: black water under you, bone, his eyes, a wall of drowned light, and his chapter --------------------------
   drownedabbot: {
     open: 'dab_open', pace: [4.2, 3.2, 0.4], turn: [24, 4], enrage: [260, 2, 'dab_enrage'],
-    deck: ['circle', 'bones', 'eyes', 'wall'],
+    deck: ['circle', 'bones', 'eyes', 'wall', 'bell'],
+    step(W, f, [m]) {
+      if (m && f.openUntil && f.t >= f.openUntil) {
+        m.shrug = 1;
+        f.openUntil = 0;
+      }
+    },
     adds: [
       { at: 0.75, warn: 'dab_chapter', n: 3, pick: DROWNED, from: 'edge', places: 3, hp: 740, damage: 40, name: 'DROWNED BROTHER', pal: ['Drowned'], setUp: brother },
       { at: 0.4, warn: 'dab_chapter', n: 4, pick: DROWNED, from: 'edge', places: 4, hp: 740, damage: 40, name: 'DROWNED BROTHER', pal: ['Drowned'], setUp: brother },
     ],
     moves: {
+      // Commit to a cast during the wind-up or dodge through its three echoes.
+      bell: { who: 'none', clip: 'atk5', secs: 3.2, warn: 'dab_bell', gap: 0, go(W, f, m, t, P) {
+        const start = m.hp;
+        P.later(2.8, () => {
+          if (W.fight !== f || m.dead || m.hp <= 0) return;
+          if (start - m.hp >= m.maxHp * 0.018) {
+            f.openUntil = f.t + 4;
+            m.shrug = 2;
+            m.cooldown = Math.max(m.cooldown, 2);
+            W.warn(WARN.dab_crack, 0);
+            W.sim.casting.burst(FX.SHOCK, BONE, m.x, m.y + 2, m.z, .4, 3, .45, { light: 5, lightR: 6 });
+          } else {
+            P.rings(m.x, m.z, [5, 10, 16], .95, { fuse: 1.15, dmg: K(m, .73), knock: 1, elem: DRAIN, from: m, tag: 'bell' });
+          }
+        });
+      } },
       // (Six seconds, not ten: so the floor can't fill.)
       circle: { clip: 'atk1', secs: 1.3, warn: 'dab_circle', go(W, f, m, t, P) { for (const b of new Set([t, W.farthest(m)])) P.mark({ x: b.x, z: b.z, r: 3.2, fuse: 1.6, dmg: K(m, 1.1), life: 6, dps: K(m, 0.9), elem: DRAIN, follow: b, lock: 0.5, from: m, tag: 'circle' }); } },
       bones: { clip: 'atk3', secs: 1.3, warn: 'dab_bones', go(W, f, m, t, P) { for (const turn of [-0.45, 0, 0.45]) P.march(m.x, m.z, yawTo(m, t) + turn, 10, 1.9, 0.14, { r: 1.25, fuse: 0.85, dmg: K(m, 1.4), knock: 2, elem: BONE, from: m, tag: 'bones' }); } },
