@@ -107,7 +107,7 @@ test('a lancer sitting down puts the lance on his back and lets go of it: his ha
 });
 
 test('a paladin with a mace and a board keeps the board up before him between blows, short of a block', () => {
-  const { hero, foes, step } = stage('paladin:sword_board', 30, 1);
+  const { hero, foes, step } = stage('paladin_m2', 30, 1);
   assert.equal(hero.style, 'sword_board');
   foes[0].x = 2.2; hero.foe = foes[0]; hero.gcd = 1e9; hero.shotCd = 1e9; for (const q of hero.skills) q.t = 1e9;
   step(2);
