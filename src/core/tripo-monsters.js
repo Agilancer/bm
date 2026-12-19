@@ -131,8 +131,8 @@ export const VARIANTS = {
   pw_queen: { src: 'spider_black', height: 4.8, name: 'THE SPIDER QUEEN' },
   ps_worm: { src: 'worm_2', height: 7, name: 'THE GREAT WORM' },
   ps_mainworm: { src: 'worm_1', height: 1.9, name: 'MAIN-WORM' },
-  pc_abbot: { src: 'necromancer_lord', height: 3.2, name: 'THE DROWNED ABBOT' },
-  pa_lamplighter: { src: 'night_demon_red', height: 3.8, name: 'THE LAMPLIGHTER' },
+  pc_abbot: { src: 'drowned_abbot', alt: 'necromancer_lord', height: 3.2, name: 'THE DROWNED ABBOT' },
+  pa_lamplighter: { src: 'lamplighter', alt: 'night_demon_red', height: 3.8, name: 'THE LAMPLIGHTER' },
   // Castle Velscour's (src/core/delve-castle.js): the Gate Captain in his yard.
   cl_captain: { src: 'velscour_knight_6', alt: 'velscour_knight_1', height: 3.4, name: 'THE GATE CAPTAIN' },
   // And the Middle Ward's: the Feast That Walks at his high table.

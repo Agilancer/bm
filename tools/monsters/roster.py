@@ -118,6 +118,9 @@ add('plague_giant_2', 'GIANT PLAGUE ZOMBIE 2', 'brute', 3.2, group='Plague Giant
 add('plague_giant_armored', 'GIANT PLAGUE ZOMBIE + ARMOR', 'brute', 3.4, group='Plague Giants')
 add('bone_golem', 'BONE GOLEM', 'brute', 3.6, group='Bone Giants')
 add('skeleton_knight_giant', 'GIANT SKELETON KNIGHT', 'knight', 3.6, group='Bone Giants', weapon='greatsword', rate=0.75)
+# The two solo sewer bosses. Use decoded, dequantized Mixamo GLBs in SRC.
+add('drowned_abbot', 'DROWNED ABBOT', 'caster', 3.2, group='Necromancers')
+add('lamplighter', 'LAMPLIGHTER', 'brute', 3.8, group='Night Paralysis Demons')
 add('necromancer_2', 'NECROMANCER 2', 'caster', 1.9, group='Necromancers')
 add('necromancer_3', 'NECROMANCER 3', 'caster', 1.9, group='Necromancers')
 add('necromancer_lord', 'NECROMANCER LORD', 'caster', 2.2, group='Necromancers')

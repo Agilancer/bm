@@ -397,6 +397,15 @@ def build(entry, lis, lis_anims):
         turned = 0
         if game.startswith(('idle', 'walk', 'run')):   # moves and falls may swing any way round
             rots, hips, turned = face_front(rots, hips, new.at[hn], new.base, new.restR, rest_t, chest)
+        # The sewer rigs face off-axis at rest. Keep the cast and strike twists,
+        # but align the locomotion loops to the direction of travel.
+        bias = {'drowned_abbot': -21, 'lamplighter': -31}.get(entry['id'])
+        if bias and game.startswith(('idle', 'walk', 'run')):
+            yaw = _qa([0, 1, 0], bias)
+            fix = qmul(qmul(qinv(new.base), yaw), new.base)
+            rots[:, new.at[hn]] = qmul(fix, rots[:, new.at[hn]])
+            if hips is not None:
+                hips = rest_t + qrot(fix, hips - rest_t)
         # overlays after facing: a chest bent far forward would read as turned round
         hk = next((v for k, v in roster.HUNCH.items() if entry['id'].startswith(k)), 0)
         if hk and game.startswith(('walk', 'run')):
