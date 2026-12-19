@@ -72,7 +72,19 @@ export function wayOut(marks, x, z, pad = 0.8, open = null) {
   if (!any) return null;
   // (Two marks pulling opposite ways cancel: then sideways from the first.)
   if (Math.hypot(px, pz) < 0.3) { const t = px; px = -pz + 0.6; pz = t + 0.6; }
-  const clear = (qx, qz) => { for (const h of marks) if (edge(h, qx, qz) < pad * 0.5) return false; return !open || open(qx, qz); };
+  // A safe endpoint across a pillar is no help during a wind-up.
+  // Check the expensive path only for otherwise viable destinations.
+  const walkable = (qx, qz) => {
+    if (!open) return true;
+    if (!open(qx, qz)) return false;
+    const steps = Math.ceil(Math.hypot(qx - x, qz - z) / 0.25);
+    for (let i = 1; i < steps; ++i) if (!open(x + (qx - x) * i / steps, z + (qz - z) * i / steps)) return false;
+    return true;
+  };
+  const clear = (qx, qz) => {
+    for (const h of marks) if (edge(h, qx, qz) < pad * 0.5) return false;
+    return walkable(qx, qz);
+  };
   const tx = x + px, tz = z + pz;
   if (clear(tx, tz)) return [tx, tz];
   // Downhill only goes into another mark, or another arm of the same one, or the rock: then the nearest clear ground, looked
@@ -82,13 +94,20 @@ export function wayOut(marks, x, z, pad = 0.8, open = null) {
     let best = null, bs = -2;
     for (let i = 0; i < 24; i++) {
       const a = i * Math.PI / 12, qx = x + Math.sin(a) * d, qz = z + Math.cos(a) * d;
-      if (!clear(qx, qz)) continue;
       const score = (Math.sin(a) * px + Math.cos(a) * pz) / L;
-      if (score > bs) { bs = score; best = [qx, qz]; }
+      if (score > bs && clear(qx, qz)) { bs = score; best = [qx, qz]; }
     }
     if (best) return best;
   }
-  return [tx, tz];
+  if (walkable(tx, tz)) return [tx, tz];
+  // A floor-wide attack may have no safe spot in the search radius.
+  // Take a reachable step along an edge instead of running into a wall.
+  for (let i = 0; i <= 12; i++) for (const side of [-1, 1]) {
+    const angle = Math.atan2(pz, px) + side * i * Math.PI / 12;
+    const qx = x + Math.cos(angle), qz = z + Math.sin(angle);
+    if (walkable(qx, qz)) return [qx, qz];
+  }
+  return null;
 }
 
 /**

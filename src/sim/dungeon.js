@@ -525,13 +525,27 @@ export class Warrens {
   // The next of a boss's moves when its time comes round and its body is its own. Each is a method here: it says false if
   // it couldn't be made just now, and is tried again.
   deck(f, m, secs, list) {
+    if (!list.length) return;
     const d = (f.decks ||= {})[m.id] ||= { t: secs * rnd(0.5, 0.8), bag: [], last: null };
     d.t -= this.dt;
     // (A god hanging in the air by its fight's flight goes on with what it can do from there: src/sim/elder-fights.js.)
     if (d.t > 0 || (m.script && !m.airDeck) || m.breathing || m.state !== 0 || f.turn?.m === m) return;
     // (What's left in the bag from a phase whose list was another: not drawn now.)
     if (d.bag.some((n) => !list.includes(n))) d.bag = d.bag.filter((n) => list.includes(n));
-    if (!d.bag.length) { d.bag = list.filter((n) => n !== d.last).sort(() => Math.random() - 0.5); }
+    if (!d.bag.length) {
+      // Repeated entries are deliberate weights. Keep them all, including
+      // when a phase leaves just one move available.
+      d.bag = list.slice();
+      for (let i = d.bag.length - 1; i > 0; --i) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [d.bag[i], d.bag[j]] = [d.bag[j], d.bag[i]];
+      }
+    }
+    const top = d.bag.length - 1;
+    if (d.bag[top] === d.last) {
+      const alt = d.bag.findIndex(n => n !== d.last);
+      if (alt >= 0) [d.bag[top], d.bag[alt]] = [d.bag[alt], d.bag[top]];
+    }
     const name = d.bag.pop(), mv = f.spec?.moves[name];
     if ((mv ? this.play(f, m, mv) : this[name](f, m)) === false) return;
     d.last = name; d.t = secs * rnd(0.85, 1.15);
