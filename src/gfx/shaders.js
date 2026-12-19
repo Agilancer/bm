@@ -404,7 +404,7 @@ export const SKIN = /* wgsl */ `
 // (head: a townsperson wearing another's head, src/folk/headswap.js: the bind-pose Head joint, and w 1 to fold their own
 // head's vertices, those marked HEAD_SRC in piece, down onto it, inside the head they wear.)
 struct Params { count: u32, flexAmp: f32, time: f32, cut: u32, wind: vec4f, head: vec4f };
-struct In { pos: vec3f, flex: f32, normal: vec3f, piece: u32, joints: u32, weights: u32, u: f32, v: f32 };
+struct In { pos: vec3f, flex: f32, normal: vec3f, piece: u32, joints: u32, weights: u32, u: f32, v: f32, bindPos: vec3f, materialPiece: u32 };
 @group(0) @binding(0) var<uniform> P: Params;
 @group(0) @binding(1) var<storage, read> palette: array<vec4f>;
 @group(0) @binding(2) var<storage, read> verts: array<In>;
