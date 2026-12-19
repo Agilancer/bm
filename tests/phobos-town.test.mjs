@@ -67,7 +67,9 @@ test('nothing of it moves a door or adds to what stops a body, and the corners a
   const H = phobosHouses();
   assert.equal(cityDoors().length, H.filter((h) => h.roof && !h.spire).length + cityTowers().filter((t) => t.kind !== 'wall').length);
   H.forEach((h, i) => { if (h.roof && !h.spire) assert.equal(h.door, i); });
-  const count = (lean) => { const K = new Kit(true); K.lean = lean; phobosCity(K); K.finish(); let v = 0; for (const p of K.parts.values()) v += p.pos.length / 3; return [v, K.colliders.length, K.floors.length]; };
+  const count = (lean) => { const K = new Kit(true); K.lean = lean; phobosCity(K); K.finish();
+    for (const light of K.lamps || []) assert.ok(Number.isFinite(light.flicker), 'invalid city light at ' + light.p);
+    let v = 0; for (const p of K.parts.values()) v += p.pos.length / 3; return [v, K.colliders.length, K.floors.length]; };
   const pc = count(false), phone = count(true);
   assert.ok(pc[0] <= CITY_PC + MORE, `a PC's city: ${pc[0]} corners, ${pc[0] - CITY_PC} more than it was (at most ${MORE})`);
   assert.ok(phone[0] <= CITY_PHONE, `a phone's city: ${phone[0]} corners, ${phone[0] - CITY_PHONE} more than it was (none)`);

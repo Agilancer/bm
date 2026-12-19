@@ -1069,7 +1069,7 @@ function wall(K) {
         for (const s of [-1, 1]) {
           K.beam('gold', [gx - 10.55, gy + 16.55, gz + s * 8.7], [gx - 10.55, gy + 29, gz + s * 8.7], .23);
           K.beam('gold', [gx - 10.55, gy + 16.55, gz + s * 8.7], [gx - 10.55, gy + 16.55, gz], .23);
-          (K.lamps ||= []).push({ p: [gx, gy + 7, gz + s * 6], c: [1, .43, .18], r: 23, i: 105, prio: 30 });
+          (K.lamps ||= []).push({ p: [gx, gy + 7, gz + s * 6], c: [1, .43, .18], r: 23, i: 105, flicker: .2, prio: 30 });
         }
       }
       // (The portcullis, wound up into the head all but its teeth, on the outer face; iron.)
