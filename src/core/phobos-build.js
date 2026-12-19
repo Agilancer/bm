@@ -11,6 +11,7 @@
 import { terrainHeight } from './terrain.js';
 import { hash2 } from './terrain-noise.js';
 import { APPROACH_WALL, CITY, CITY_WALL, CRAG, HAUNTS, KEEP, PLAIN, SLOUGH, WARDS, cityIn } from './east.js';
+import { rose, lancet as leadedLight } from './phobos-glass.js';
 import { PHOBOS } from './phobos-data.js';
 import { HUBS, hubHouses, hubFar, hubNear, inHub } from './phobos-hubs.js';
 import { MOUTH_SQUARE, PHOBOS_SEALS, SEAL_SQUARE, SEWER_MOUTHS, inSealSquare } from './phobos-seals.js';
@@ -1061,6 +1062,16 @@ function wall(K) {
         }
         walk(K, [[gx, gz, 12, WAY + 0.1, yw, top]]); }
       hangBanner(K, gx - uz * 10.3, gy + 74, gz + ux * 10.3, [-uz, ux], 9, 50, 6); hangBanner(K, gx + uz * 10.3, gy + 74, gz - ux * 10.3, [uz, -ux], 9, 50, 6);
+      // A smaller version of the castle glass over the road from Phobos.
+      if (gx > APPROACH_WALL) {
+        rose(K, gx - 10.5, gy + 35, gz, -1, 0, 6.8);
+        for (let i = -3; i <= 3; i++) lancet(K, gx - 10.55, gz + i * 2.26, -1, 0, .68, gy + 17.6, gy + 22 + Math.abs(i) * 1.22, true, 'gold');
+        for (const s of [-1, 1]) {
+          K.beam('gold', [gx - 10.55, gy + 16.55, gz + s * 8.7], [gx - 10.55, gy + 29, gz + s * 8.7], .23);
+          K.beam('gold', [gx - 10.55, gy + 16.55, gz + s * 8.7], [gx - 10.55, gy + 16.55, gz], .23);
+          (K.lamps ||= []).push({ p: [gx, gy + 7, gz + s * 6], c: [1, .43, .18], r: 23, i: 105, prio: 30 });
+        }
+      }
       // (The portcullis, wound up into the head all but its teeth, on the outer face; iron.)
       { const o = (uz * (gx - CITY.x) - ux * (gz - CITY.z)) > 0 ? 1 : -1, nx = uz * o, nz = -ux * o, px = gx + nx * 9.4, pz = gz + nz * 9.4, yw = Math.atan2(-uz, ux);
         for (let b = -7.6; b <= 7.61; b += 0.95) K.box('iron', px + ux * b, gy + 12.6, pz + uz * b, 0.09, 3.6, 0.09, yw, { collide: false });
@@ -1564,6 +1575,33 @@ export function phobosCell(K, cell) {
 }
 
 // What tells each district from the next from far off: one big thing in each.
+function marketSilks(K, x, z) {
+  const y = Y(x, z), bays = 12;
+  const p = (i, r, up) => [x + Math.cos(i * TAU / bays) * r, y + up, z + Math.sin(i * TAU / bays) * r];
+  const cloth = (mat, a, b, c, d) => { K.quad(mat, a, b, c, d); K.quad(mat, d, c, b, a); };
+  for (let i = 0; i < bays; i++) {
+    const corner = p(i, 14.8, 5.6), fabric = i % 2 ? 'cloth_red' : 'cloth_oat';
+    K.beam('iron', p(i, 7.4, 13), corner, .11);
+    K.beam('dark:wood', p(i, 7.4, 8.4), corner, .18);
+    for (let j = 0; j < 4; j++) {
+      const a = i + j / 4, b = a + .25, sag = k => .63 * Math.sin(Math.PI * (k - i));
+      const fold = k => p(k, 10.7, 6.25 - sag(k)), edge = k => p(k, 14.8, 5.6 - sag(k));
+      cloth(fabric, p(a, 7.15, 8.4), p(b, 7.15, 8.4), fold(b), fold(a));
+      cloth(fabric, fold(a), fold(b), edge(b), edge(a));
+      const drop = k => p(k, 14.8, 5.13 - sag(k));
+      cloth(fabric, edge(a), edge(b), drop(b), drop(a));
+      cloth('gold', drop(a), drop(b), p(b, 14.8, 5 - sag(b)), p(a, 14.8, 5 - sag(a)));
+    }
+    const [cx, cy, cz] = p(i, 14.8, 4);
+    K.beam('iron', corner, [cx, cy + .55, cz], .07);
+    const band = (mat, h, r, r2, height) => K.drum(mat, cx, cy + h, cz, r, height, 6, { r2, collide: false });
+    band('iron', -.24, .08, .36, .27);
+    band('umber:flame', .03, .34, .29, .59);
+    band('iron', .62, .42, .095, .29);
+    if (!(i % 3)) (K.lamps ||= []).push({ p: [cx, cy, cz], c: [1, .54, .21], r: 18, i: 54, flicker: .21, prio: 10 });
+  }
+}
+
 function landmarks(K) {
   const D = Object.fromEntries(PHOBOS.districts.map((d) => [d.key, d]));
   const dun = (k) => PHOBOS.dungeons.find((q) => q.district === k);
@@ -1571,6 +1609,9 @@ function landmarks(K) {
   // (Each one's towers are gone into, a room on every floor and somebody's things in it: src/core/phobos-towers.js
   // landmarkTowers, which stands them where they were, or clear of what they were built against.)
   { const d = { x: D.bones.x + 14, z: D.bones.z - 62 }, y = Y(d.x, d.z); hall(K, 'dark:ashlar', 'soot:roof_2', d.x, y - 2, d.z, 64, 56, 21, 0.2, { pitch: 1.1 }); }
+  // The tower carries the canopy on chains, so even without the stalls on
+  // phones the market is visible. No supports in the crowd's path.
+  marketSilks(K, D.market.x + 4, D.market.z - 34);
   // Chainmarket: the gibbet tower in the square's middle, its head ringed with gibbet arms: a braced iron arm out from the
   // wall, a chain down from its end, and a cage on it, swung out over the square for the whole market to see.
   { const d = { x: D.market.x + 4, z: D.market.z - 34 }, top = Y(d.x, d.z) + 72;
@@ -1695,7 +1736,21 @@ const YARD = { x0: CRAG.x - CRAG.a * 0.86 + 10, x1: 10924, hz: 64 };
 const YARD_FIRES = [...[10810, 10832, 10878].flatMap((x) => [[x, -13.4, 0], [x, 13.4, 0]]), [10812.5, 15.4, 1], [10812.5, 30.6, 1]];
 // The Lower Ward's halls, as phobosCastle stands them: [x, z, half along, half through, yaw, which long side faces the yard].
 // The outer curtain's stretches near the yard (the ring phobosCastle walls the crag with), for castleNear's plinths.
-const RING_NEAR = () => { const out = []; for (let i = 0; i < 44; i++) { const a = i / 44 * TAU, b = (i + 1) / 44 * TAU, p = [CRAG.x + Math.cos(a) * CRAG.a * 0.86, CRAG.z + Math.sin(a) * CRAG.b * 0.86], q = [CRAG.x + Math.cos(b) * CRAG.a * 0.86, CRAG.z + Math.sin(b) * CRAG.b * 0.86]; if (p[0] < 10900 && !(Math.abs(p[1]) < 22)) out.push([...p, ...q]); } return out; };
+// Clip both stretches meeting the western gate to their respective guard
+// towers. Skipping only the outgoing stretch left a wall across half the road.
+function gateEnd(p, q) {
+  if (p[0] >= CRAG.x || Math.abs(p[1]) >= 22) return p;
+  const t = 22 / Math.abs(q[1]);
+  return [p[0] + (q[0] - p[0]) * t, q[1] * t];
+}
+const RING_NEAR = () => {
+  const out = [], point = a => [CRAG.x + Math.cos(a) * CRAG.a * .86, CRAG.z + Math.sin(a) * CRAG.b * .86];
+  for (let i = 0; i < 44; i++) {
+    const p = point(i / 44 * TAU), q = point((i + 1) / 44 * TAU);
+    if (p[0] < 10900) out.push([...gateEnd(p, q), ...gateEnd(q, p)]);
+  }
+  return out;
+};
 const YARD_HALLS = [[10850, 150, 44, 12, 0.25, -1], [10880, 215, 30, 10, 0.25, -1], [10850, -150, 40, 13, -0.25, 1], [10890, -215, 26, 9, -0.25, 1]];
 function yardThings() {
   const out = [], add = (kind, x, z, o = {}) => out.push({ kind, x, z, cell: cellOf(x, z), ...o });
@@ -1823,9 +1878,9 @@ export function phobosCastle(K) {
   // The outer curtain round the crag's edge, a tower every third stretch; the ward walls across it at each step up.
   const ring = [];
   for (let i = 0; i < 44; i++) { const a = i / 44 * TAU; ring.push([CRAG.x + Math.cos(a) * CRAG.a * 0.86, CRAG.z + Math.sin(a) * CRAG.b * 0.86]); }
-  ring.forEach((p, i) => {
-    const q = ring[(i + 1) % ring.length];
-    if (Math.abs(p[1]) < 22 && p[0] < CRAG.x) return;   // (the gate, at the west end)
+  ring.forEach((start, i) => {
+    const end = ring[(i + 1) % ring.length];
+    const p = gateEnd(start, end), q = gateEnd(end, start);
     // (The Sally Gate, east, behind the Keep: the stretch split round its passage, sallyGate below.)
     if (i === SALLY) { const mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, L = Math.hypot(q[0] - p[0], q[1] - p[1]), ux = (q[0] - p[0]) / L, uz = (q[1] - p[1]) / L;
       curtain(K, B, p[0], p[1], mx - ux * 8.5, mz - uz * 8.5, 5, 24, BL); curtain(K, B, mx + ux * 8.5, mz + uz * 8.5, q[0], q[1], 5, 24, BL); return; }
@@ -1848,6 +1903,14 @@ export function phobosCastle(K) {
   const gx = CRAG.x - CRAG.a * 0.86, gy = Y(gx, 0);
   for (const s of [-1, 1]) tower(K, C, gx, s * 22, 13, 74, RT, { steep: 2.2, lit: 0.65 });
   K.box(S, gx, gy + 13, 0, 9, 40, 10, 0, { collide: false });
+  rose(K, gx - 9.2, gy + 30, 0, -1, 0, 8.7);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) leadedLight(K, gx - 9.23, gy + 14 - i * 1.25, s * (1.4 + 2.9 * i), -1, 0, 1.27, 7.1 + i * 1.9);
+    // Two nested archivolts tracing the mouth of the gate.
+    for (const [mat, dx, lift, width] of [['p2_curtain_granite', 9.4, .9, 1.3], ['gold', 10.09, .72, .17]]) {
+      K.beam(mat, [gx - dx, gy + 7.5 + lift, s * 9.45], [gx - dx, gy + 13.25 + lift, 0], width);
+    }
+  }
   { // (The passage under its head: dark walls and a dark vault, its mouths pointed both ends: the spandrels filled in.)
     for (const s of [-1, 1]) K.box('dark:stone', gx, gy - 0.5, s * 9.3, 9, 13.5, 0.3, 0, { collide: false, top: false });
     K.quad('dark:stone', [gx - 9, gy + 13, -9], [gx + 9, gy + 13, -9], [gx + 9, gy + 13, 9], [gx - 9, gy + 13, 9], [0, -1, 0]);

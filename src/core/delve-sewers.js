@@ -290,6 +290,7 @@ const charnelProps = [];
   add('pool', 59, -225, { r: 1.8, layer: 'spore:flame' }); add('crates', 68, -225); add('heap', 71, -229, { r: 1 });
   // The Drowned Chapter: the Abbot's: his chapter's benches, his lectern, the black water round them. (Velscour's: no sign
   // of Tessariel's on any of it.)
+  add('daylight', 130, -215, { r: 4, window: true });
   add('pool', 130, -206, { r: 16, up: 0.03 });
   for (const z of [-196, -202, -210, -216]) { add('pew', 122, z, { hx: 3, hz: 0.6 }); add('pew', 138, z, { hx: 3, hz: 0.6 }); }
   add('lectern', 130, -225); add('candles', 125, -224); add('candles', 135, -224);
