@@ -319,6 +319,61 @@ export const QUESTS = {
     ],
   },
 
+  empty_crossing: {
+    title: 'The Empty Crossing',
+    giver: 'ph_watch',
+    needs: 'asking_around',
+    offer: [
+      'Our ferryman came in alone last night. He left six passengers on the far bank, including his own little girl.',
+      'He wouldn’t tell me why. The woman who sells eels was there when he tied up. She might talk to you.',
+    ],
+    accept: 'I’ll find out what happened.',
+    acceptLine: 'Ask about his boat. If you start with his daughter, she’ll think I sent you.',
+    decline: 'You should go yourself.',
+    declineLine: 'I tried. She shut my fingers in the shutter.',
+    others: { ph_eel: [
+      'He backed off when he saw the soldiers. They’ve got a list of names and a good view of the landing.',
+      'Look down from the lower toll-house after dark. See the lantern signals? Three men at the Barracks are calling out the boats. Get rid of them and I’ll bring the family over myself.',
+    ] },
+    dayHint: 'Wait until dark. The patrol signals the landing with lanterns.',
+    journal: [
+      'Ask the eel seller why the last ferry came back empty.',
+      'Watch the landing from the lower toll-house after dark.',
+      'Defeat three members of the patrol at the Barracks so the family can cross.',
+      'Tell Captain Treller at the dye works that the crossing is safe.',
+    ],
+    progress: ['The ferryman’s still out there on the dock. He hasn’t even taken off his coat.'],
+    done: [
+      'They made it. His girl ran all the way up the steps to show me the eel she caught.',
+      'Her father wants you to have his spare oilskin. He says the right pocket leaks, so keep your matches on the left.',
+    ],
+    after: ['I had to find a bucket for that eel. Apparently we’re keeping it.'],
+  },
+
+  quiet_yard: {
+    title: 'Before the Gate Falls',
+    giver: 'apricot',
+    needs: 'up_the_aqueduct',
+    offer: [
+      'Last time anyone rushed the Captain, the gate came down between the first man and the rest. We had to listen to him fight alone.',
+      'I want to know how the yard works. Find the winch in the Oubliettes. Check the Armoury and the Bunk Rooms too. You can take the servants’ passages around the yard.',
+    ],
+    accept: 'I’ll scout all three rooms.',
+    acceptLine: 'You can just look. If you do clear a room, that’s one less thing the Captain can use against you.',
+    decline: 'I’ll take my chances.',
+    declineLine: 'Then watch the grooves in the paving. That’s where the gates land.',
+    journal: [
+      'Scout the Oubliettes, Armoury and Bunk Rooms in the Lower Ward in any order. Clearing their guards disables gate drops, stops volleys or reduces reinforcements for this run.',
+      'Report to Princess Apricot in the Sunk Garden.',
+    ],
+    progress: ['The servants have a way around every locked door in that place. How else do you think dinner gets through?'],
+    done: [
+      'Show me on the map. Oh, that little stair goes all the way down to the winch? I used to hide there when I was supposed to be at lessons.',
+      'I’ll mark those passages for the next group. Take this for finding them.',
+    ],
+    after: ['We’re sending people through in pairs now. Nobody gets left on the wrong side of that gate.'],
+  },
+
   the_wharf_web: {
     title: 'The Wharf Web',
     giver: 'ph_watch',

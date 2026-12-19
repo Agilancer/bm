@@ -432,11 +432,11 @@ export const QUESTS = {
       "But you've been in by the back now. You know the servants' ways. When you're ready, and not before, go and see him from the inside.",
     ],
     accept: "I'll see to the Gate Captain.",
-    acceptLine: "Up the Aqueduct, through the Kitchens, along the West Range to his yard. Bring his garrison down first: while one of them stands, he hardly feels you. And when he drops the gate's teeth, don't be under them.",
+    acceptLine: "Take the Aqueduct to the Kitchens, then follow the West Range. If the guards raise their shields, lead them under the gate. Wait for the chains to move, then get out of the way.",
     decline: 'Not yet. He can keep his gate.',
     declineLine: "He will. He's kept it a long time. Come and tell me when you're bigger. Stronger, I mean. You're quite tall enough.",
     journal: [
-      "The Gate Captain holds the yard behind the castle's gate, and his garrison's shields cover him while any of them stand. Kill him.",
+      "Defeat the Gate Captain in the yard. Clear the Armoury first to stop crossbow volleys. The falling gates can crush his guards and pin him.",
       "Go back to Princess Apricot in the Sunk Garden.",
     ],
     progress: [

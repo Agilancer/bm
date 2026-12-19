@@ -79,6 +79,18 @@ export const CASTLE_FIGHTS = {
         const r = roomOf(f.boss.room), [rx, , rz] = roomSpot(r.id);
         // (In his red, and faint, so the yard still shows under them.)
         for (const z of GATE_SLOTS) P.mark({ shape: 'line', x: rx - r.hx, z: rz + (z - r.z), yaw: Math.PI / 2, r: r.hx * 2, w: 1.2, fuse: 1.8, dmg: K(m, 1.5), knock: 3, elem: DRAIN, dim: 0.55, from: m, tag: 'gate' });
+        // Resolve against current positions at impact, not when the warning appeared.
+        P.later(1.8, () => {
+          if (W.fight !== f || m.dead) return;
+          const under = b => !b.dead && Math.abs(b.x - rx) <= r.hx &&
+            GATE_SLOTS.some(z => Math.abs(b.z - (rz + z - r.z)) <= 1.2);
+          for (const guard of W.adds()) if (guard.garrison && under(guard)) guard.hp = 0;
+          if (under(m)) {
+            f.pinnedUntil = f.t + 3.5;
+            m.cooldown = Math.max(m.cooldown, 3.5);
+            W.warn(WARN.gcp_crush, 0);
+          }
+        });
       } },
       // The crossbows on the yard's walls: on you, and wherever else.
       volley: { who: 'none', clip: 'atk4', secs: 1.4, warn: 'gcp_volley', go(W, f, m, t, P) {
@@ -101,6 +113,12 @@ export const CASTLE_FIGHTS = {
         if (!gate) W.warn(WARN.gcp_less_gate, 30);
       }
       const cover = W.adds().some((a) => a.garrison && !a.dead && a.hp > 0);
+      if (f.pinnedUntil > f.t) {
+        m.shrug = 1.75;
+        if (m.state === 0) m.perform({ clip: 'hit', secs: f.pinnedUntil - f.t });
+        return;
+      }
+      if (f.pinnedUntil) { f.pinnedUntil = 0; m.shrug = 1; }
       if (cover) { m.shrug = 0.33; f.covered = true; }
       else if (f.covered) { f.covered = false; m.shrug = 1; W.warn(WARN.gcp_bare, 4); }
     },

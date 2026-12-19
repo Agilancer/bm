@@ -20,6 +20,16 @@ export const PHOBOS_RULES = {
   the_pennyless_word: { steps: [{ talk: 'ph_watch', say: 'Fennick Lowe says the Pennyless pay their debts. What do you need?', end: true }], gold: 200, xp: 1800 },
   // ---- the Quiet Watch, behind the dye works on the Tanners' Steps ----
   asking_around: { steps: [{ visit: ['ph:wharf', 'ph:market', 'ph:rookeries'] }, { back: true, say: "I've walked the Wharf, the Chainmarket and the Rookeries." }], gold: 400, xp: 3200 },
+  empty_crossing: { needs: 'asking_around', steps: [
+    { talk: 'ph_eel', say: 'Did you see who took the last ferry?' },
+    { enter: 'vista:toll_lower', night: true },
+    { kill: 'lair:phobos_barracks', n: 3 },
+    { back: true, say: 'The patrol’s gone. The ferryman is getting his family out.' },
+  ], gold: 640, xp: 5100, item: 'robe', named: 'Ferryman’s Oilskin', seed: 0xfee71 },
+  quiet_yard: { needs: 'up_the_aqueduct', steps: [
+    { visit: ['room:cl_oub', 'room:cl_armoury', 'room:cl_bunks'] },
+    { back: true, say: 'I found the winch, the crossbows and the relief guard.' },
+  ], gold: 2500, xp: 42000, item: 'gem', seed: 0x5ee71 },
   the_wharf_web: { needs: 'asking_around', steps: [{ kill: 'lair:phobos_wharf', n: 3 }, { back: true, say: 'The thing under the Drowned Wharf is dead, and the two with it.' }], gold: 460, xp: 3800 },
   the_approach_by_night: { needs: 'the_wharf_web', steps: [{ enter: 'ph:approach', night: true }, { back: true, say: "I've been up the Castle Approach after dark, and come down again." }], gold: 560, xp: 4600 },
   the_watchs_word: { steps: [{ talk: 'ph_ash', say: 'Captain Treller of the dye works asks what the Ashwardens need.', end: true }], gold: 220, xp: 2000 },
@@ -90,7 +100,7 @@ export const PHOBOS_RULES = {
 // The level each wants (src/ui/autobrain.js PLAN): you come to Phobos at about twenty.
 export const PHOBOS_LEVELS = [
   ['loaves_for_the_rookeries', 20], ['the_pennyless_word', 21], ['asking_around', 22], ['cinder_floors', 22],
-  ['the_watchs_word', 23], ['still_the_rows', 24], ['bone_tithe', 25], ['the_wharf_web', 25], ['red_purses', 26],
+  ['the_watchs_word', 23], ['still_the_rows', 24], ['bone_tithe', 25], ['the_wharf_web', 25], ['empty_crossing', 26], ['red_purses', 26],
   ['lamps_on_the_rise', 27], ['the_approach_by_night', 28],
   // (The streets', from the people of the districts.)
   ['shoes_for_the_gate', 21], ['the_cheese_round', 21], ['pawned', 22], ['rivets_from_the_dead', 22], ['the_old_furnace', 23], ['ink_and_gall', 25],
@@ -101,7 +111,7 @@ export const PHOBOS_LEVELS = [
   ['down_the_drains', 28], ['caps_for_the_keepers', 29], ['the_main_runs_clear', 30], ['the_queens_larder', 33], ['caps_of_the_slough', 36],
   ['the_great_worm', 40], ['letters_for_the_princess', 43], ['the_drowned_abbot', 47], ['lamps_out_in_the_conduits', 54],
   // (Castle Velscour's Lower Ward, 58-75: up the Aqueduct at 58, the Gate Captain at 66.)
-  ['up_the_aqueduct', 58], ['the_gate_captain', 66], ['the_iron_muster', 68],
+  ['up_the_aqueduct', 58], ['quiet_yard', 60], ['the_gate_captain', 66], ['the_iron_muster', 68],
   // (The Middle Ward, 75-95: up through its gate at 75, the household's work 76 to 82, the Feast That Walks at 88.)
   ['the_librarians_letters', 75], ['the_household', 75], ['his_servants', 76], ['dust_in_the_stacks', 76], ['wynns_map', 78], ['the_quiet_watchs_steel', 80], ['the_hornwings', 82], ['the_feast_that_walks', 88],
   ...LEVELS_TOWN, ...LEVELS_CASTLE, ...LEVELS_A, ...LEVELS_B,

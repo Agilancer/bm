@@ -312,7 +312,9 @@ const charnelBosses = [
   { key: 'drownedabbot', room: 'pc_chapter', name: 'The Drowned Abbot', models: ['pc_abbot'], pal: ['Base'], hp: 14900, damage: 108, reach: 3, loot: 0 },
 ];
 const charnelWarnings = {
-  dab_open: 'The Drowned Abbot. He keeps his hours: when he calls his chapter up out of the water, put them down before they reach him and give him their breath.',
+  dab_open: 'Intercept the drowned brothers before they reach the Abbot and heal him.',
+  dab_bell: 'The Abbot is ringing the bell! Hit him hard to stop it, or step inside each passing ring.',
+  dab_crack: 'You silenced the bell! The Abbot takes double damage for four seconds.',
   dab_circle: 'Black water rises under you! Out of the circles.',
   dab_bones: 'Bone comes up through the floor! Out of the lines.',
   dab_eyes: 'His eyes come after you! Keep moving.',
