@@ -247,10 +247,10 @@ export class QuestBook {
   }
 
   begin(id) {
-    // (Taken on, it's the one followed; but not over a round of the town still under way, which this is part of.)
+    // A side job must not steal an active trail or turn a disabled trail back on.
     const was = this.followed();
     this.q[id] = { stage: 'active', step: 0, n: 0 };
-    if (!(was && this.step(was)?.start)) this.follow = id;
+    if (this.follow !== 'off' && (!was || was === 'start' || was === 'door' && id === 'the_door_east')) this.follow = id;
     if (!this.watching(id) && this.watch.length < WATCH_MAX) this.watch.push(id);
     this.flags.add(`quest:${id}`);
     this.on.toast(`New quest: ${QUESTS[id].title}`, 'quest');
