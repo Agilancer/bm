@@ -138,7 +138,14 @@ function play(target) {
   // (Never off an edge of its own accord, but where the fight sends it: in the Elder Gods' void nothing's under it. Looked
   // ahead no further than where it's going: a step out of a breath along a narrow ramp is a step, not a stride.)
   const ahead = Math.min(2.2, L + 0.3);
-  if (L > 0.05 && !still && !W.order(p)?.urgent && sim.world.inside(p.x + wx / L * ahead, p.z + wz / L * ahead, 0.5)) { wx = 0; wz = 0; L = 0; }
+  if (L > 0.05 && !still && !W.order(p)?.urgent && sim.world.inside(p.x + wx / L * ahead, p.z + wz / L * ahead, 0.5)) {
+    // A sideways retreat can wedge the test player in a narrow doorway, staring at
+    // the Gallery's dolls through the wall. Follow the dungeon's field back inside.
+    if (!run && !W.fight && home) {
+      [wx, wz] = sim.world.flow([0, 0], p.x, p.z, home[0], home[1]);
+      L = Math.hypot(wx, wz);
+    } else { wx = 0; wz = 0; L = 0; }
+  }
   if (L > 0.05) { wx /= L; wz /= L; inp[INPUT.MOVE_Z] = wx * s + wz * c; inp[INPUT.MOVE_X] = -wx * c + wz * s; } else { inp[INPUT.MOVE_X] = 0; inp[INPUT.MOVE_Z] = 0; }
   inp[INPUT.SPRINT] = run ? 1 : 0;
   if (target) {
