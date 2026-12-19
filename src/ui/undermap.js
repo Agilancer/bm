@@ -7,7 +7,7 @@
 // A chart lies the way the land's paper does (src/ui/map.js): +z up, -x to the right.
 
 import { churchAt, inChurch } from '../core/church.js';
-import { DELVES, caveFloorY, caveRoom, delveOf, toWorld as caveAt } from '../core/dungeon.js';
+import { BOSSES, DELVES, caveFloorY, caveRoom, delveOf, toWorld as caveAt } from '../core/dungeon.js';
 import { ARENA, HALL, HALL_BOX, LOBBY, hallAt, hallRoom, inDoorway, inHall } from '../core/testhall.js';
 
 export const CELL = 0.5;              // metres to a cell, and to a pixel of the chart
@@ -28,7 +28,7 @@ export class Chart {
   constructor(key, name, shape) {
     this.key = key; this.name = name; this.shape = shape;
     this.kind = null; this.pending = null;
-    this.labels = []; this.doors = [];
+    this.labels = []; this.doors = []; this.landmarks = [];
     this.last = -1;
   }
 
@@ -89,7 +89,7 @@ export class Chart {
   // A cell of floor comes out of the dark, and the faces of the walls round it.
   mark(k) {
     if (this.seen[k] === 1) return;
-    this.seen[k] = 1;
+    this.seen[k] = 1; this.saved = null;
     this.paint(k, this.colour(k));
     const i = k % this.cols, j = (k / this.cols) | 0;
     this.dirty(i, j);
@@ -168,7 +168,7 @@ export class Chart {
   }
 
   reset() {
-    this.pending = null; this.last = -1;
+    this.pending = null; this.last = -1; this.saved = '';
     if (!this.kind) return;
     this.seen.fill(0); this.img.data.fill(0);
     this.ctx.clearRect(0, 0, this.cols, this.rows);
@@ -177,19 +177,33 @@ export class Chart {
   // As saved: the floor you've seen, eight cells to a byte, in base64. Nothing, for a place you've never been in.
   save() {
     if (!this.kind) return this.pending || '';
+    if (this.saved != null) return this.saved;
     const n = this.kind.length, bytes = new Uint8Array(Math.ceil(n / 8));
     let any = false;
     for (let k = 0; k < n; k++) if (this.seen[k] === 1) { bytes[k >> 3] |= 1 << (k & 7); any = true; }
     if (!any) return '';
     let s = '';
     for (const b of bytes) s += String.fromCharCode(b);
-    return btoa(s);
+    this.saved = btoa(s);
+    return this.saved;
+  }
+
+  // Keep the same save format, but only unpack on visiting the place.
+  // A complete save has over six million cells of dungeon maps alone.
+  unload() {
+    if (!this.kind) return;
+    this.pending = this.save();
+    this.canvas.width = this.canvas.height = 0;
+    this.ctx = this.canvas = this.img = null;
+    this.kind = this.hgt = this.seen = this.stamp = this.queue = null;
+    this.labels.length = this.doors.length = this.landmarks.length = 0;
+    this.last = -1; this.d = null; this.saved = null;
   }
 
   load(s) {
     this.reset();
-    if (typeof s !== 'string' || !s) return;
-    if (this.kind) this.unpack(s); else { this.pending = s; this.ready(); }
+    this.unload();
+    if (typeof s === 'string' && s) this.pending = s;
   }
 
   unpack(s) {
@@ -258,7 +272,16 @@ const DELVE_CHARTS = new Map(DELVES.map((d) => [d, new Chart(d.key, d.name, (c) 
     const x = c.cellX(k % c.cols), z = c.cellZ((k / c.cols) | 0);
     if (caveRoom(x, z) > 0.25) { c.kind[k] = FLOOR; c.hgt[k] = caveFloorY(x, z); }
   }
-  for (const r of d.rooms) { const [x, z] = caveAt(r.x, r.z, d); c.labels.push({ x, z, text: r.name[0].toUpperCase() + r.name.slice(1) }); }
+  for (const [p, text] of [[d.exitIn, 'Entrance'], [d.exitOut, 'Exit']]) {
+    const [x, z] = caveAt(p.x, p.z, d);
+    c.landmarks.push({ x, z, text });
+  }
+  for (const r of d.rooms) {
+    const [x, z] = caveAt(r.x, r.z, d);
+    const text = r.name[0].toUpperCase() + r.name.slice(1);
+    if (BOSSES.some(b => b.delve === d.key && b.room === r.id)) c.landmarks.push({ x, z, text, boss: true });
+    else c.labels.push({ x, z, text });
+  }
   return true;
 })]));
 
