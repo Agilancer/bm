@@ -150,6 +150,15 @@ function segDist(px, pz, ax, az, bx, bz) {
 
 // Every way cut into nodes no more than 20 m apart; where two come within 7 m of each other they join, and each one's ends are
 // joined over open ground to the nearest node of each other way within 80 m. Built the first time it's asked for.
+// Auto-joins and the walk onto a road must also go round the village well.
+// Its 2.3 m square collider plus a half-metre on each side fits this radius.
+function cutsWell(ax, az, bx, bz) {
+  if (Math.min(ax, bx) > 1 || Math.max(ax, bx) < -4 || Math.min(az, bz) > 3.5 || Math.max(az, bz) < -1.5) return false;
+  // Someone already against the rim can still walk out from it.
+  const d = segDist(-1.5, 1, ax, az, bx, bz);
+  return d < 2.35 && d + 1e-6 < Math.min(Math.hypot(ax + 1.5, az - 1), Math.hypot(bx + 1.5, bz - 1));
+}
+
 const STEP = 20, JOIN = 7, END_JOIN = 80, GCELL = 40;
 const gkey = (i, j) => i * 100003 + j;
 // Each node near (x, z), within r or a little more, to fn. (Made out here, so all it keeps hold of is the grid: made in
@@ -191,14 +200,14 @@ export function roadGraph() {
   for (let a = 0; a < N; a++) around(X[a], Z[a], JOIN, (b) => {
     if (b <= a || L[b] === L[a]) return;
     const d = Math.hypot(X[a] - X[b], Z[a] - Z[b]);
-    if (d < JOIN) link(a, b, d);
+    if (d < JOIN && !cutsWell(X[a], Z[a], X[b], Z[b])) link(a, b, d);
   });
   for (const a of ends) {
     const best = new Map();
     around(X[a], Z[a], END_JOIN, (b) => {
       if (L[b] === L[a]) return;
       const d = Math.hypot(X[a] - X[b], Z[a] - Z[b]);
-      if (d < END_JOIN && d < (best.get(L[b])?.[1] ?? Infinity)) best.set(L[b], [b, d]);
+      if (d < END_JOIN && d < (best.get(L[b])?.[1] ?? Infinity) && !cutsWell(X[a], Z[a], X[b], Z[b])) best.set(L[b], [b, d]);
     });
     for (const [b, d] of best.values()) if (d >= JOIN) link(a, b, d * 1.6);
   }
@@ -232,10 +241,10 @@ export function overLand(ax, az, bx, bz, off = 2, onto = 260) {
   const seen = (n) => stamp[n] === round;
   const set = (n, d, f) => { dist[n] = d; from[n] = f; stamp[n] = round; };
   set(S, 0, -1);
-  set(T, Math.hypot(bx - ax, bz - az) * off, S);
+  set(T, cutsWell(ax, az, bx, bz) ? Infinity : Math.hypot(bx - ax, bz - az) * off, S);
   const ends = (x, z) => {
     const out = [];
-    around(x, z, onto, (i) => { const d = Math.hypot(X[i] - x, Z[i] - z); if (d < onto) out.push(i, d); });
+    around(x, z, onto, (i) => { const d = Math.hypot(X[i] - x, Z[i] - z); if (d < onto && !cutsWell(x, z, X[i], Z[i])) out.push(i, d); });
     if (!out.length) { const q = nearestRoad(x, z, 1500); if (q.i >= 0) out.push(q.i, q.d); }
     return out;
   };

@@ -4315,7 +4315,7 @@ export class HeroWorld {
     const told = W?.inside ? W.order(h) : sim.wilds?.boss?.order?.(h) || sim.wilds?.sets?.order(h) || null;
     if (told?.still) { h.goal = null; h.hold = Math.max(h.hold, 0.25); h.dodgeT = 0; if (h.role === 'heal') this.mend(h, true); return; }
     // (urgent: it matters more than what's under them: the rock above the tide is through the tide.)
-    const out = told?.to && told.urgent ? null : sim.perils.danger(h.x, h.z);
+    const out = told?.to && told.urgent ? null : sim.perils.danger(h.x, h.z, 0.8, h);
     if (out || told?.to) this.endBit(h);
     if (out) { h.goal = { x: out[0], z: out[1], speed: 7.5, stop: 0.2 }; h.dodgeT = 0.35; if (h.role === 'heal') this.mend(h, true); return; }
     if (told?.to) {

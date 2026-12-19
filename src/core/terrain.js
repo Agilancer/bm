@@ -186,12 +186,13 @@ export const LAND_EAST = WORLD_EAST;
 export const CAVE_PATH = { pts: [LEDGE, ...WAY.map((p) => [p[0], p[1]])], w: 1.5 };
 export const PATHS = [
   CAVE_PATH,
-  { pts: [[-1, -14.5], [-1.2, -8], [-1.5, -2], [-1.5, 1]], w: 2.0 },
-  { pts: [[-14.5, 0.5], [-9, 1.2], [-4, 1.0], [-1.5, 1]], w: 1.8 },
-  { pts: [[14.2, 3], [9, 2.2], [3, 1.4], [-1.5, 1]], w: 1.8 },
-  { pts: [[10.75, 16.8], [6, 11], [2, 5.5], [-1.5, 1]], w: 1.7 },
-  { pts: [[-1.5, 1], [-4, 9], [-2, 18], [0, 30], [6, 48], [8, 80], [0, 130], [-20, 190]], w: 2.2 },
-  { pts: [[-1.5, 1], [10, -6], [24, -18], [50, -32], [95, -50], [160, -60]], w: 1.8 },
+  // Join the lanes around the rim of the market square. The stone well at (-1.5, 1) is solid.
+  { pts: [[-1, -14.5], [-1.2, -8], [-4.1, -1.6], [1.1, -1.6]], w: 2.0 },
+  { pts: [[-14.5, 0.5], [-9, 1.2], [-4.1, -1.6], [-4.1, 3.6]], w: 1.8 },
+  { pts: [[14.2, 3], [8, 1.8], [1.1, -1.6], [1.1, 3.6]], w: 1.8 },
+  { pts: [[10.75, 16.8], [6, 11], [1.1, 3.6], [-4.1, 3.6]], w: 1.7 },
+  { pts: [[-4.1, 3.6], [-4, 9], [-2, 18], [0, 30], [6, 48], [8, 80], [0, 130], [-20, 190]], w: 2.2 },
+  { pts: [[1.1, -1.6], [5, -2.95], [10, -6], [24, -18], [50, -32], [95, -50], [160, -60]], w: 1.8 },
   // The church road: off the north-east track, round the east house's yard, and out over the church's old ground to the foot of its steps.
   { pts: [[24, -18], [28.5, -20.4], [31.8, -15.5], [33.2, -10.8], [35.6, -5.6], [41, -1.6], [60, 0], [95, 0.6], [CHURCH_GUARD[0] - 26, CHURCH_GUARD[1] - 0.4], [CHURCH_GUARD[0] + 1, CHURCH_GUARD[1]]], w: 1.8 },
   // The east end's doors: the manor's through its forecourt, the bakehouse's and the herbalist's across the road.

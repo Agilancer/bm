@@ -57,7 +57,7 @@ export const reachOf = (h) => h.r + (h.shape === 'line' || h.shape === 'cross' ?
  * open(x, z) says whether there's floor to stand on there: with it, a step into the rock is turned along it.
  */
 export function wayOut(marks, x, z, pad = 0.8, open = null) {
-  let px = 0, pz = 0, any = false;
+  let px = 0, pz = 0, longest = 0;
   const e = 0.25;
   for (const h of marks) {
     if (Math.hypot(x - h.x, z - h.z) > reachOf(h) + pad + 1) continue;
@@ -67,18 +67,34 @@ export function wayOut(marks, x, z, pad = 0.8, open = null) {
     let gx = edge(h, x + e, z) - edge(h, x - e, z), gz = edge(h, x, z + e) - edge(h, x, z - e), L = Math.hypot(gx, gz);
     if (L < 1e-3) { const a = (h.seed || 0.37) * 6.283; gx = Math.sin(a); gz = Math.cos(a); L = 1; }
     const out = pad + 0.6 - d;
-    px += gx / L * out; pz += gz / L * out; any = true;
+    px += gx / L * out; pz += gz / L * out; longest = Math.max(longest, out);
   }
-  if (!any) return null;
+  if (!longest) return null;
+  // Stacked circles agree on a direction, but their escape distances don't add up.
+  const length = Math.hypot(px, pz);
+  if (length > longest) { px *= longest / length; pz *= longest / length; }
+  // The sim sends raw marks, auto-play receives their live/burn flags.
+  const burning = [];
+  for (const h of marks) {
+    if (!(h.live ?? h.t >= h.fuse) || !(h.burn || h.dps > 0 || h.touch > 0)) continue;
+    if (Math.hypot(x - h.x, z - h.z) > Math.max(13, longest) + reachOf(h) + 0.125) continue;
+    // Allow a body already on the edge to move away. Otherwise keep half a sample's clearance.
+    const d = edge(h, x, z);
+    if (d >= 0) burning.push({ h, clearance: Math.min(d, 0.125) });
+  }
   // (Two marks pulling opposite ways cancel: then sideways from the first.)
-  if (Math.hypot(px, pz) < 0.3) { const t = px; px = -pz + 0.6; pz = t + 0.6; }
+  if (length < 0.3) { const t = px; px = -pz + 0.6; pz = t + 0.6; }
   // A safe endpoint across a pillar is no help during a wind-up.
   // Check the expensive path only for otherwise viable destinations.
   const walkable = (qx, qz) => {
-    if (!open) return true;
-    if (!open(qx, qz)) return false;
+    if (!open && !burning.length) return true;
+    if (open && !open(qx, qz)) return false;
     const steps = Math.ceil(Math.hypot(qx - x, qz - z) / 0.25);
-    for (let i = 1; i < steps; ++i) if (!open(x + (qx - x) * i / steps, z + (qz - z) * i / steps)) return false;
+    for (let i = 1; i < steps; ++i) {
+      const sx = x + (qx - x) * i / steps, sz = z + (qz - z) * i / steps;
+      if (open && !open(sx, sz)) return false;
+      for (const { h, clearance } of burning) if (covers(h, sx, sz, clearance)) return false;
+    }
     return true;
   };
   const clear = (qx, qz) => {
