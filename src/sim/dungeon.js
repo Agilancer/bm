@@ -567,7 +567,7 @@ export class Warrens {
     if (mv.who !== 'none' && (!t || t.dead)) return false;
     if (mv.when && !mv.when(this, f, m)) return false;
     const go = () => mv.go(this, f, m, t, this.sim.perils);
-    if (mv.clip !== null && !m.perform({ clip: mv.clip, face: mv.face === false ? null : t, at: mv.at ?? 0.45, secs: mv.secs ?? 1.3, fn: mv.at !== undefined ? () => { if (!m.dead) go(); } : null })) return false;
+    if (mv.clip !== null && !m.perform({ clip: mv.clip, contact: mv.contact, strike: mv.strike, face: mv.face === false ? null : t, at: mv.at ?? 0.45, secs: mv.secs ?? 1.3, fn: mv.at !== undefined ? () => { if (!m.dead) go(); } : null })) return false;
     if (mv.at === undefined) go();
     if (mv.warn) this.warn(WARN[mv.warn], mv.gap ?? 25);
     return true;
