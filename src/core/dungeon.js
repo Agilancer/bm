@@ -660,7 +660,7 @@ export function braziers(d = WARRENS) {
 
 // ---- the dungeon's flow field, for whatever chases or follows inside it ---------------------------------------------------
 // A metre grid over a delve's box, the cells too near the rock for a body shut. Fields are made to a goal, shared by everyone
-// going to the same place (a goal is rounded to two metres), a few kept at a time. One for each delve (the Warrens', unless
+// going to the same one-metre cell, a few kept at a time. One for each delve (the Warrens', unless
 // another is named): src/sim/world.js keeps the one for wherever it's asked about.
 
 export class CaveNav {
@@ -681,12 +681,21 @@ export class CaveNav {
   }
 
   field(tx, tz, now) {
-    const key = Math.round(tx / 2) * 100003 + Math.round(tz / 2);
-    let f = this.fields.get(key);
-    if (f && now - f.t < 3) { this.fields.delete(key); this.fields.set(key, f); return f.d; }
-    const d = f?.d || new Float32Array(this.W * this.H);
+    // The walls in this grid are static. Cache by actual goal cell. Two
+    // sides of a thin partition can share a rounded two-metre position.
+    const key = this.cellOf(tx, tz);
+    const hit = this.fields.get(key);
+    if (hit) { this.fields.delete(key); this.fields.set(key, hit); return hit.d; }
+    // A field is hundreds of KB in the longer delves. Reuse the oldest
+    // distance buffer instead of throwing one away for every new target.
+    let d;
+    if (this.fields.size >= 10) {
+      const oldest = this.fields.keys().next().value;
+      d = this.fields.get(oldest).d;
+      this.fields.delete(oldest);
+    } else d = new Float32Array(this.W * this.H);
     d.fill(1e9);
-    let start = this.cellOf(tx, tz);
+    let start = key;
     // (A goal against the rock: the nearest open cell to it.)
     if (this.block[start]) {
       let best = -1, bd = 1e9;
@@ -717,9 +726,7 @@ export class CaveNav {
         if (nd < d[nk] - 1e-3) { d[nk] = nd; q[tail] = nk; tail = (tail + 1) % N; }
       }
     }
-    if (f) this.fields.delete(key);
-    this.fields.set(key, { d, t: now });
-    while (this.fields.size > 10) this.fields.delete(this.fields.keys().next().value);
+    this.fields.set(key, { d });
     return d;
   }
 
@@ -734,8 +741,15 @@ export class CaveNav {
       if (!di && !dj) continue;
       const ni = i + di, nj = j + dj;
       if (ni < 0 || nj < 0 || ni >= W || nj >= this.H) continue;
+      // Follow the same diagonal rule used to build the field. Aim through
+      // the centre of the next opening, even when entering from one side.
+      if (di && dj && (this.block[j * W + ni] || this.block[nj * W + i])) continue;
       const v = d[nj * W + ni] + (di && dj ? 0.414 : 0);
-      if (v < best - 0.01) { best = v; bx = di; bz = dj; }
+      if (v < best - 0.01) {
+        best = v;
+        bx = this.x0 + (ni + 0.5) * this.cell - x;
+        bz = this.z0 + (nj + 0.5) * this.cell - z;
+      }
     }
     // (Out of the grid's reach, or on a shut cell: back out from the rock first.)
     if (best >= 1e8 || this.block[k]) {
