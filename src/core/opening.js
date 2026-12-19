@@ -10,7 +10,7 @@ export const OPENING_REVISION = 4;
 // The beats every part of the game keys off, in seconds into WAKE: the scene is laid out in src/core/opening-cave.js, by how
 // long her lines take to say. Your eyes come open (if hazy) at GLAMOUR_AT, and the flash is at SWAP_AT.
 export { CAST_AT, CAVE, CANDLES_AT, FALL, FALL_FROM, GLAMOUR_AT, HERD, NAME_AT, REVEAL_AT, SNAP_AT, SPARK_AT, SWAP_AT } from './opening-cave.js';
-import { CANDLES_AT, CAVE, FALL, HERD, SWAP_AT } from './opening-cave.js';
+import { CANDLES_AT, CAVE, FALL, HERD, SPARK_AT, SWAP_AT } from './opening-cave.js';
 export const DAZZLE = 3.2;             // s after the flash: your eyes swim, and clear
 // In WAKE, your eyes: how high (lying in the circle, scrambling back at the flash, sitting up as she comes to you again,
 // on your feet from the candles), and how far back from where you lie (the scramble). Her looks find them there.
@@ -288,15 +288,12 @@ export const CANDLES = (() => {
   }
   // The first to flare is the one over the ledger.
   out.push({ x: LECTERN[0], y: chamberShape(1.9)[2] + 1.85, z: LECTERN[1], tall: 0.16, phase: 1, at: CANDLES_AT });
+  // One short of the wave. At her shoulder, in reach and off the path.
+  const [x, z] = at(WAKE_S - 1.16, -0.53);
+  out.push({ x, y: CIRCLE_Y + 1.27, z, tall: 0.22, phase: 0, at: SPARK_AT + 0.25, unlit: true });
   return out.sort((a, b) => a.at - b.at);
 })();
-// The candle nearest, of those hung in the room: your spark bursts it.
-const nearestCandle = ([x, z], y) => {
-  let best = -1, bd = 1e9;
-  CANDLES.forEach((c, i) => { const d = Math.hypot(c.x - x, c.z - z, (c.y - y) * 0.5); if (!c.ledge && d < bd) { bd = d; best = i; } });
-  return best;
-};
-export const BURST_CANDLE = nearestCandle([lerp(OPENING_SPAWN[0], FOLD_SPOT[0], 1.6), lerp(OPENING_SPAWN[1], FOLD_SPOT[1], 1.6)], CIRCLE_Y + 2.0);
+export const BURST_CANDLE = CANDLES.findIndex((c) => c.unlit);
 
 // ---- the way down from the ledge ---------------------------------------------------------------------------------------
 // Off the ledge along a shelf cut across the hillside; down four broad flights of stone steps that double back on each other,

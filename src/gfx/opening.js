@@ -570,6 +570,7 @@ function clutter() {
   for (const c of CANDLES) {
     const r = c.ledge ? 0.03 : 0.022 + c.tall * 0.04;
     const F = frame(c.x, c.y, c.z, c.phase);
+    if (c.unlit) lathe(iron, F, [[0.005, c.tall], [0.004, c.tall + 0.034]], 6, 0.2);
     lathe(wax, F, [[0, 0], [r, 0], [r * 1.04, c.tall * 0.4], [r, c.tall], [r * 0.7, c.tall + 0.008], [0, c.tall + 0.004]], 8, 0.2,
       (a, yy) => (yy < c.tall * 0.9 ? 0.15 * Math.max(0, Math.sin(a * 3 + c.phase)) * (1 - yy / c.tall) : 0));
   }
@@ -784,11 +785,13 @@ class OpeningStage {
     const L = (c, r, i, flicker) => ({ p: [...PARKED], r, c, i, flicker });
     this.lights = {
       portal: L([0.5, 0.13, 1], 8, 0, 0.65), book: L([0.55, 0.22, 1], 3.2, 0, 0.4),
-      key: L([1, 0.78, 0.46], 4.5, 0, 0.1), rim: L([1, 0.86, 0.62], 4, 0, 0.1),
+      key: L([1, 0.78, 0.46], 4.5, 0, 0.1), rim: L([0.8, 0.72, 1], 4, 0, 0.1),
       fill: L([0.6, 0.45, 1], 5.5, 0, 0.2),
       // Her hearth: embers till her snap, and a fire from then on, the warmest light in the room.
       hearth: L([1, 0.5, 0.18], 10, 0, 0.7),
     };
+    this.flameColour = [1, 0.49, 0.15];
+    this.portalColour = this.lights.fill.c;
     this.hearthAt = [HEARTH[0], chamberShape(7.8)[2], HEARTH[1]];
     this.groups = candleGroups().map((list) => {
       const n = list.length, c = [0, 0, 0];
@@ -803,15 +806,15 @@ class OpeningStage {
     this.glowVB = makeBuffer(r.device, this.glow, GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST);
     this.glowN = 0;
     seed = 77;
-    this.motes = Array.from({ length: 40 }, (_, i) => ({ r: rnd(0.3, 1.5), y: rnd(0.2, 2.2), a: rnd(0, 6.3), w: rnd(0.5, 1.5), s: rnd(0.04, 0.11), gold: i % 4 === 0 }));
+    this.motes = Array.from({ length: 40 }, (_, i) => ({ r: rnd(0.3, 1.5), y: rnd(0.2, 2.2), a: rnd(0, 6.3), w: rnd(0.5, 1.5), s: rnd(0.012, 0.048), gold: i % 4 === 0 }));
   }
 
   // The story's moment, as the pieces need it: how far the portal has died, how many candles burn, the cave's own light.
   moment(stage, t) {
     const m = { portal: 1, swirl: 0, kick: 0, candles: -1, out: 1e9, glamour: 0, circle: 0, rubble: false, inside: stage < OPENING.ESCORT };
     if (stage === OPENING.WAKE) {
-      m.swirl = t < SNAP_AT ? smoothstep(0, 1.5, t) : 1 - smoothstep(SNAP_AT, SNAP_AT + 0.45, t);
-      m.kick = smoothstep(SNAP_AT, SNAP_AT + 0.45, t);
+      m.swirl = smoothstep(0, 1.5, t) * (1 - smoothstep(SWAP_AT, SWAP_AT + 1.25, t));
+      m.kick = smoothstep(SWAP_AT, SWAP_AT + 1.25, t);
       // (A first gold blur of her even on the first try.)
       m.glamour = t < SWAP_AT ? 0.35 * smoothstep(2.6, 3.6, t) + 0.65 * smoothstep(4, 6.5, t) : 0;
       m.flash = Math.max(0, 1 - Math.abs(t - SWAP_AT) / 0.25);
@@ -901,12 +904,13 @@ class OpeningStage {
     // (Out of the cave its glow fades with the cave's lights rather than going out in a frame.)
     const bookFade = stage === OPENING.COLLAPSE ? 1 - smoothstep(DUST_AT - 0.1, DUST_AT + 0.6, t) : 1;
     this.light(this.lights.book, this.position[0], this.position[1], this.position[2], (1.6 + 2.6 * m.swirl) * (stage === OPENING.WAKE ? 1 : 0.35) * bookFade);
-    this.light(this.lights.key, wx + Math.sin(toYou) * 1.3, wy + 1.9, wz + Math.cos(toYou) * 1.3, 5.5 * m.glamour + 34 * (m.flash || 0) * (stage === OPENING.WAKE ? 1 : 0));
-    this.light(this.lights.rim, wx - Math.sin(toYou) * 0.9, wy + 2.1, wz - Math.cos(toYou) * 0.9, 6.5 * m.glamour);
+    this.light(this.lights.key, wx + Math.sin(toYou) * 1.3, wy + 1.9, wz + Math.cos(toYou) * 1.3, 7.5 * m.glamour + 14 * (m.flash || 0) * (stage === OPENING.WAKE ? 1 : 0));
+    this.light(this.lights.rim, wx - Math.sin(toYou) * 0.9, wy + 2.1, wz - Math.cos(toYou) * 0.9, 5.5 * m.glamour);
     // After the flash, before the candles: the portal's violet behind you on her front, so she isn't only a shape.
     const fill = stage === OPENING.WAKE && t > SWAP_AT ? 9 * (1 - smoothstep(CANDLES_AT, CANDLES_AT + 1.5, t)) : 0;
     // (Later the same light is the candle your spark bursts.)
     const burst = CANDLES[BURST_CANDLE];
+    this.lights.fill.c = m.burst > 0.01 ? this.flameColour : this.portalColour;
     if (m.burst > 0.01) this.light(this.lights.fill, burst.x, burst.y + 0.25, burst.z, 34 * m.burst * m.burst);
     else this.light(this.lights.fill, wx + Math.sin(toYou) * 1.8, wy + 1.7, wz + Math.cos(toYou) * 1.8, fill);
     // Her hearth: a bed of embers in the dark, and it catches with the candles.
@@ -928,10 +932,16 @@ class OpeningStage {
     const px = snap[H.PX], pz = snap[H.PZ];
     CANDLES.forEach((c, i) => {
       const k = this.candleLit(c, m);
-      if (k <= 0) return;
+      if (k <= 0) {
+        if (i === BURST_CANDLE && t > CANDLES_AT + 2 && stage === OPENING.WAKE) {
+          const glint = 0.75 + 0.25 * Math.sin(time * 4);
+          this.blob([c.x, c.y + c.tall + 0.03, c.z], R, U, 0.1, 0.1, [0.13 * glint, 0.27 * glint, 0.5 * glint]);
+        }
+        return;
+      }
       const age = m.candles - c.at;
       let flare = 1 + 2.2 * Math.max(0, 1 - age / 0.3);
-      if (i === BURST_CANDLE && m.burst > 0) flare += 7 * m.burst * m.burst;
+      if (i === BURST_CANDLE && m.burst > 0) flare += 2.5 * m.burst * m.burst;
       let fl = 0.85 + 0.15 * Math.sin(time * 13 + c.phase * 7) + 0.08 * Math.sin(time * 29 + c.phase);
       // (Leaning toward you: the flame's tip pulled your way, and drawn out.)
       const lean = m.lean || 0, dx = px - c.x, dz = pz - c.z, dl = Math.hypot(dx, dz) || 1;
@@ -955,11 +965,14 @@ class OpeningStage {
       for (const mo of this.motes) {
         const a = mo.a + time * mo.w * (mo.gold ? -0.8 : 1), out = 1 + 5 * m.kick;
         const p = [wx + Math.cos(a) * mo.r * out, oy + mo.y + 0.12 * Math.sin(time * 1.3 + mo.a * 3) + m.kick * 0.8, wz + Math.sin(a) * mo.r * out];
-        const tint = mo.gold && m.glamour > 0 ? [1.0, 0.7, 0.3].map((v) => v * 0.55 * m.glamour * m.swirl) : [0.42, 0.12, 0.95].map((v) => v * 0.6 * m.swirl);
+        // Keep drifting lights off her eyes and out of the near plane.
+        const depth = (p[0] - cam.x) * cam.fx + (p[1] - cam.y) * cam.fy + (p[2] - cam.z) * cam.fz;
+        const k = m.swirl * smoothstep(0.65, 1.8, depth);
+        const tint = mo.gold ? [1.25 * k, 0.7 * k, 0.24 * k] : [0.29 * k, 0.44 * k, 1.1 * k];
         this.blob(p, R, U, mo.s, mo.s, tint);
       }
       this.blob([ox, this.position[1], oz], R, U, 0.55, 0.55, [0.22 * m.swirl, 0.06 * m.swirl, 0.45 * m.swirl]);
-      this.blob([wx, wy + 1.2, wz], R, U, 2.2, 2.2, [0.07 * m.swirl, 0.02 * m.swirl, 0.15 * m.swirl]);
+      this.blob([wx, wy + 1.2, wz], R, U, 2.2, 2.2, [0.023 * m.swirl, 0.04 * m.swirl, 0.09 * m.swirl]);
     }
     if (m.glamour > 0.01) this.blob([wx, wy + 1.4, wz], R, U, 1.5, 1.8, [0.1 * m.glamour, 0.07 * m.glamour, 0.03 * m.glamour]);
     // The circle you woke in, on the floor.

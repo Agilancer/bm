@@ -2,7 +2,7 @@
 // the walk down to town. The camera, the words and the sound follow the same clock (src/ui/opening.js).
 import { CUES, CUE_IDS } from '../core/opening-script.js';
 import {
-  CAST_AT, CAVE, CAVE_LINE, CAVE_MOUTH, CHAMBER_AXIS, COLLAPSE_END, DUST_AT, FALL, FALL_FROM, FOLD_SPOT, HEARTH, HEARTH_SPOT, HERD, KNEEL_UP,
+  BURST_CANDLE, CANDLES, CAST_AT, CAVE, CAVE_LINE, CAVE_MOUTH, CHAMBER_AXIS, COLLAPSE_END, DUST_AT, FALL, FALL_FROM, FOLD_SPOT, HEARTH, HEARTH_SPOT, HERD, KNEEL_UP,
   LEAN_SPOT, LECTERN, OFFER_SPOT, PORTAL, SEEN_SPOT, SNAP_AT, SNAP_SPOT, SPARK_AT, WAY, WAY_FOOT, WAY_HALF, WAY_HEAD, WRITE_SPOT, collapseEye, wakeEyeBack, wakeEyeH,
   HERD_END, NAME_AT, OPENING, OPENING_SPAWN, OPENING_YAW, SWAP_AT, TUNNEL_LEN, WEAVE, WITCH_MARK, WITCH_STOP,
   caveNearest, chamberPoint, storyHolds,
@@ -286,8 +286,8 @@ export class Opening {
     if (t < SWAP_AT - 2.4) return this.weave(w, you, eye);
     // The spell slips. Let the reaching hand recoil first, then put weight
     // through two backward steps. A held fright clip slid across the floor.
-    if (t < SWAP_AT + 0.32) return { clip: 'Interact', hold: 1.05, rate: 0.8, face, look: eye, blend: 3 };
-    if (t < C.oh && off(here, SEEN_SPOT) > 0.04)
+    if (t < SWAP_AT + 0.32) return { clip: 'idle', face, look: eye, reach: t < SWAP_AT ? HEART : GUARD, lean: t < SWAP_AT ? 0.045 : -0.09, blend: 3 };
+    if (t < C.oh + 0.65 && off(here, SEEN_SPOT) > 0.04)
       return { to: SEEN_SPOT, speed: 1.05, keepFace: true, face, clip: 'walk', look: eye, lean: -0.08, reach: GUARD, blend: 6 };
     if (t < C.drop) return { clip: 'idle', face, look: eye, tremble: t < C.oh + 0.4, reach: GUARD, blend: 3 };
     if (t < C.backOff) {
@@ -302,11 +302,16 @@ export class Opening {
     if (t < C.comeBack) return { clip: 'idle', face, look: [w.x + Math.sin(face) * 3, w.y + 3.5, w.z + Math.cos(face) * 3] };
     // She comes back through her things, watching your eyes the whole way; stops close, and leans in to tell you what it was.
     if (t < C.lean && off(here, LEAN_SPOT) > 0.04) return { to: LEAN_SPOT, speed: this.paceTo(LEAN_SPOT, C.lean - 0.5 - t), look: eye, face };
-    if (t < C.steps) return { clip: 'idle', face, look: eye, lean: 0.085, blend: 3 };
-    // Her eyes find the fire before she points to your hand.
-    const yours = [you[0] + (w.x - you[0]) * 0.12, this.sim.player.y + 1.0, you[1] + (w.z - you[1]) * 0.12];
-    if (t < SPARK_AT + 0.25) return { clip: 'idle', face, look: t < C.steps + 0.6 ? eye : yours, lean: 0.1, point: t > C.steps + 1.0 && t < C.hands ? yours : null, blend: 3 };
-    if (t < SPARK_AT + 1.05) return { clip: 'idle', face, look: yours, lean: -0.09, reach: GUARD, whip: true };
+    // Reach towards the wick. Check the player's face, follow
+    // the spark, then pull her hand clear before stepping away.
+    if (t < SPARK_AT + 1.05) {
+      const c = CANDLES[BURST_CANDLE], wick = [c.x, c.y + c.tall, c.z];
+      if (t >= SPARK_AT + 0.25) return { clip: 'idle', face, look: wick, lean: -0.09, reach: GUARD, whip: true };
+      const offer = t > C.lean + 0.45 && t < C.cast + 0.25;
+      const ask = t > C.steps && t < C.hands + 0.3;
+      return { clip: 'idle', face, look: ask || t < C.lean + 0.2 ? eye : wick,
+        lean: ask ? 0.08 : 0.02, reach: offer ? [['R', [-0.47, 1.16, 0.25], null]] : null, blend: 3 };
+    }
     // Step back from the spark, eyes still on the player.
     if (t < C.bow) {
       if (off(here, FOLD_SPOT) > 0.06) return { to: FOLD_SPOT, speed: 0.7, keepFace: true, face, clip: 'walk', look: eye };
