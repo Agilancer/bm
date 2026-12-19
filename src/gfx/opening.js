@@ -154,6 +154,10 @@ function facePoint(k, t) {
   let y = m[5] + Y;
   y = lerp(y, Math.max(y, ground + 0.22 + 0.25 * lump), smoothstep(0.05, 0.35, t));
   y = lerp(y, ground - 0.6, smoothstep(0.72, 1, t));
+  // (Over the tunnel the hill is lower than its roof: sunk into the ground there, the face hung down through the tunnel
+  // and across the top of the mouth. Where it passes over the bore it stays on the roof.)
+  const n = caveNearest(px, pz);
+  if (n.s > -0.25 && Math.abs(n.d) < n.w + 0.45) y = Math.max(y, n.floor + n.h + 0.35);
   return [px, y, pz, CAVE_MOUTH[0] + inX * D, CAVE_MOUTH[1] + inZ * D];
 }
 
