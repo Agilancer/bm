@@ -85,10 +85,10 @@ export class OpeningHUD {
       const name = this.field.value.trim();
       if (!name) return;
       this.name = name;
-      this.namePanel.hidden = true;
       // (The field let go, so the keyboard goes and nothing takes a word as still being typed; and the page put back at its
       // top, where an iPhone's app from the home screen can leave it scrolled once the keyboard has gone.)
       this.field.blur();
+      this.namePanel.hidden = true;
       scrollTo(0, 0);
       onName();
     });

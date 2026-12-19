@@ -16,6 +16,7 @@ import { C, C_BLEEDS, C_SIZE, CHARS_START, CTRL, CUE, EV, EV_CAPACITY, EV_FLOATS
 import { clamp, damp, lerp, smoothstep, wrapAngle } from './core/math.js';
 import { FileWatch, getFile, watchFiles } from './core/files.js';
 import { initGPU, isIOS, isMobileDevice, lighten } from './gfx/gpu.js';
+import { installIOSViewport } from './ui/ios-viewport.js';
 import { Governor, PHONE_ONLY_STEPS } from './gfx/governor.js';
 import { STEPS as DESK_STEPS, deskStep } from './gfx/deskscale.js';
 import { RenderDiagnostics } from './gfx/render-diagnostics.js';
@@ -91,6 +92,7 @@ const params = new URLSearchParams(location.search);
 const AUTO = params.has('auto');
 // How the last run ended, and how light to load (src/core/lastrun.js). (Tests under ?auto are killed, not left: not judged.)
 // (On a PC the level steps Auto's graphics down, and only a run that went soon after it loaded counts: src/gfx/gpu.js lighterPC.)
+if (isIOS()) installIOSViewport();
 const RUN = AUTO && !params.has('light') ? { died: null, light: 0 } : beginRun(params, { pc: !isMobileDevice() });
 const renderDiagnostics = new RenderDiagnostics(params.has('diagnose'));
 // Every new game begins with the witch in the cave.
