@@ -1,6 +1,6 @@
 // Positional sound on Web Audio. Everything is decoded up front, so a blow is heard the instant it lands.
-import { getFile } from './core/files.js';
-import { isMobileDevice } from './gfx/gpu.js';
+import { getFile, lanes } from './core/files.js';
+import { isIOS, isMobileDevice } from './gfx/gpu.js';
 
 // Head-related filtering is a convolution for every sound playing, for a phone's speakers to throw away.
 const PHONE = isMobileDevice();
@@ -108,8 +108,6 @@ function gone(src, ...nodes) { src.onended = () => { try { src.disconnect(); for
 // The sounds made here, a note at a time, kept a few at most: a bell's is nine seconds, 1.7 MB. The oldest made goes first.
 const MADE_KEPT = 8;
 function kept(cache, key, buf) { const ks = Object.keys(cache); if (ks.length >= MADE_KEPT) delete cache[ks[0]]; cache[key] = buf; }
-// A few at a time, on a phone: thirty-six files decoded at once, beside the title's music, was each one's whole PCM held together.
-const decodeLanes = (n) => { let free = n; const wait = []; return async (fn) => { if (free) free--; else await new Promise((r) => wait.push(r)); try { return await fn(); } finally { const w = wait.shift(); if (w) w(); else free++; } }; };
 
 export class Audio {
   // ctx and dest: the title's context and its Volume, so the title and the game share one line out.
@@ -154,7 +152,7 @@ export class Audio {
     this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const nd = this.noise.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-    const lane = decodeLanes(PHONE ? 3 : 16);
+    const lane = lanes(isIOS() ? 1 : PHONE ? 3 : 16);
     await Promise.all([...CORE].map((n) => lane(async () => {
       this.buffers[n] = slim(ctx, await ctx.decodeAudioData(await getFile(`${this.base}assets/game/audio/${n}.mp3`)));
     })));
@@ -242,7 +240,15 @@ export class Audio {
   fetchBuffer(name) {
     if (this.buffers[name]) { this.touched(name); return Promise.resolve(this.buffers[name]); }
     this.pending = this.pending || {};
-    return this.pending[name] || (this.pending[name] = fetch(`${this.base}assets/game/audio/${name}.mp3`).then((r) => r.arrayBuffer()).then((a) => this.ctx.decodeAudioData(a)).then((b) => slim(this.ctx, b))
+    // Crossing a biome can start several long stereo beds at once. Include
+    // the fetch in the limit so queued sounds don't hold compressed copies.
+    const decode = async () => {
+      const r = await fetch(`${this.base}assets/game/audio/${name}.mp3`);
+      if (!r.ok) throw new Error(`${name}: ${r.status}`);
+      return slim(this.ctx, await this.ctx.decodeAudioData(await r.arrayBuffer()));
+    };
+    if (PHONE) this.stream ||= lanes(isIOS() ? 1 : 2);
+    return this.pending[name] || (this.pending[name] = (PHONE ? this.stream(decode) : decode())
       .then((buf) => { this.buffers[name] = buf; this.touched(name); this.trim(name); return buf; })
       // (The promise isn't kept once it's answered: it would hold the sound after the sound's been let go.)
       .finally(() => { delete this.pending[name]; }));

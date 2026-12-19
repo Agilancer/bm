@@ -102,3 +102,22 @@ test('a phone keeps 24 MB of one-off sounds, the longest unheard let go first; l
   await a.fetchBuffer('spell_8'); await settle();
   assert.ok(a.buffers.spell_4 && a.buffers.spell_8 && !a.buffers.spell_5);
 });
+
+test('iPhone streams one decode at a time and coalesces simultaneous requests', async () => {
+  const a = audio();
+  const nav = globalThis.navigator;
+  Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'iPhone' }, configurable: true });
+  try {
+    let busy = 0, peak = 0, calls = 0;
+    a.ctx.decodeAudioData = async () => {
+      calls++;
+      peak = Math.max(peak, ++busy);
+      await settle();
+      busy--;
+      return fakeBuffer(1, 100);
+    };
+    await Promise.all(['wind', 'rain', 'wind', 'sea'].map((n) => a.fetchBuffer(n)));
+    assert.equal(peak, 1);
+    assert.equal(calls, 3);
+  } finally { Object.defineProperty(globalThis, 'navigator', { value: nav, configurable: true }); }
+});

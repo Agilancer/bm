@@ -1087,8 +1087,7 @@ export class Renderer {
   }
 
   async imageTexture(glb, imageIndex, format, scale = 1, full = false, near = false, pack = true) {
-    const make = () => this.bitmapTexture(pictureOf(glb, imageIndex), format, scale, full, near, pack);
-    return this.modelPicture ? this.modelPicture(make) : make();
+    return this.bitmapTexture(pictureOf(glb, imageIndex), format, scale, full, near, pack);
   }
 
   // A picture decoded and shrunk (src/gfx/gpu.js decodeScaledBitmap): from its phone copy where there's one at least as big
@@ -1109,7 +1108,13 @@ export class Renderer {
   // near: one seen close (Lisandra, your own body), held to tier.texCapNear instead.
   // Packed to ASTC on a phone (src/gfx/astc.js): its sides made whole blocks of 4 as it's shrunk, which the packing needs.
   // pack false: kept plain even there (a detail map whose four channels are each their own; Lisandra, as the owner made her).
-  async bitmapTexture(blob, format, scale, full = false, near = false, pack = true) {
+  // The cave, townsfolk and streamed skins also call this directly. Share the
+  // model queue all the way through upload, including the temporary mip chain.
+  bitmapTexture(...args) {
+    return this.modelPicture ? this.modelPicture(() => this.uploadBitmap(...args)) : this.uploadBitmap(...args);
+  }
+
+  async uploadBitmap(blob, format, scale, full = false, near = false, pack = true) {
     await this.astc.ready;
     const cap = near ? this.tier.texCapNear || this.tier.texCap : this.tier.texCap;
     const lean = this.tier.lean && scale < 1 && !full && cap;
