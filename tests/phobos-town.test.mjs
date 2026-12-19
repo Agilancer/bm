@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { World } from '../src/sim/world.js';
 import { Kit, buildPhobosCell } from '../src/core/sites.js';
-import { phobosCity, phobosHouses } from '../src/core/phobos-build.js';
+import { phobosCastle, phobosCity, phobosHouses } from '../src/core/phobos-build.js';
 import { LANDMARKS, landmarks, roofTop } from '../src/core/phobos-houses.js';
 import { cityFinds } from '../src/core/phobos-finds.js';
 import { castleChests, castleVistas } from '../src/core/castle-finds.js';
@@ -148,4 +148,17 @@ test("the town's quests: given by people of the city, to places that are there, 
   // (They climb: the first of them are the street's, and the last the castle's.)
   const order = LEVELS_TOWN.map((l) => l[1]), streets = LEVELS_TOWN.slice(0, 10).map((l) => l[1]);
   assert.ok(Math.max(...streets) <= 28 && order.at(-1) >= 60 && order.slice(10).every((v, i, a) => !i || v >= a[i - 1]), 'in order of level, once they go down');
+});
+
+test('the whole road through the western gate stays open on both sides of its centre', () => {
+  const K = new Kit(false);
+  phobosCastle(K);
+  for (let x = 10774; x <= 10792; x++) for (let z = -7; z <= 7; z++) {
+    for (const c of K.colliders) {
+      if (Math.abs(x - c.x) + Math.abs(z - c.z) > 2 * (c.hx + c.hz)) continue;
+      const a = Math.cos(c.yaw), b = Math.sin(c.yaw);
+      const u = (x - c.x) * a - (z - c.z) * b, v = (z - c.z) * a + (x - c.x) * b;
+      assert.ok(Math.abs(u) > c.hx || Math.abs(v) > c.hz, 'blocked at ' + [x, z]);
+    }
+  }
 });

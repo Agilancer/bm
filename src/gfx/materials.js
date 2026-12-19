@@ -1066,6 +1066,10 @@ fn flatMaterial(id: u32, p: vec3f, t: f32) -> vec4f {
       // overcast, no flicker and no flame's heat in it. src/core/delve-build.js daylight.)
       // (a mid grey, not white: at 1.2 it burnt out to a flat blob; at 0.6, down a dark room, still a white tile. The critics.)
       if (tintK == 7u) { emissive = vec3f(0.3, 0.33, 0.4); }
+      // Backlit glass. Keep the panes steady and below the intensity of spell warnings.
+      if (tintK == 10u) { emissive = vec3f(1.48, 0.59, 0.11); } // umber, amber insets
+      if (tintK == 13u) { emissive = vec3f(1.12, 0.06, 0.024); } // char, red glass
+      if (tintK == 14u) { emissive = vec3f(0.042, 0.43, 1.05); } // royal, blue glass
       albedo = vec3f(0.0);
       if (tintK == 12u) { albedo = vec3f(0.03, 0.034, 0.042) * (0.6 + 0.8 * paneK) * (1.0 - night); metal = 0.04 * (1.0 - night); rough = mix(0.5, 0.72, paneK); ao = mix(0.55, 1.0, night); }
     }

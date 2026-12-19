@@ -355,6 +355,7 @@ const mProps = [];
   add('table', -90, -56, { hx: 0.7, hz: 5, cloth: 'blood:cloth_red' }); add('seat', -94, -56, { hx: 1.1, hz: 0.9, yaw: PI / 2, stone: 'dark:stone' });
   // (The far end lit: a chandelier over the high table, a brazier either side of his chair, so the dais is the room's end.)
   add('chandelier', -90, -56, { up: 6.5, hang: true }); add('brazier', -95.5, -50.5); add('brazier', -95.5, -61.5);
+  add('daylight', -86, -58, { r: 3.2, window: true });
   // (The aisle between the long tables, a runner of his red down it: where the tables' heave doesn't come.)
   add('carpet', -70, HALL_ROWS[1], { hx: 17, hz: 1.2, layer: 'blood:cloth_red' });
   add('candles', -89.8, -59.5, { up: 0.85 }); add('candles', -90.2, -52.5, { up: 0.85 });

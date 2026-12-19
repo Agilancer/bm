@@ -14,6 +14,7 @@
 import { hash2, vnoise } from './terrain-noise.js';
 import { tileOf } from './sites.js';
 import { hangRelics } from './delve-relics.js';
+import { rose, lancet } from './phobos-glass.js';
 import { dress } from './delve-dress.js';
 import { PROPS_B } from './delve-props-b.js';
 import { PROPS_A } from './delve-props-a.js';
@@ -329,6 +330,25 @@ function castleShell(K, d) {
     // (East and south of it; whichever is lower gets the face, looking into it.)
     if (i + 1 < cols) { const o = roof[j * cols + i + 1]; if (!Number.isNaN(o) && Math.abs(o - y) > 0.05) { const lo = Math.min(o, y), hi = Math.max(o, y), s = o < y ? 1 : -1; K.quad(nearRoom(d, x0 + 1, z0 + 1)?.rock || L.wall, [x1, lo, s > 0 ? z0 : z1], [x1, lo, s > 0 ? z1 : z0], [x1, hi, s > 0 ? z1 : z0], [x1, hi, s > 0 ? z0 : z1], [s, 0, 0]); } }
     if (j + 1 < rows) { const o = roof[(j + 1) * cols + i]; if (!Number.isNaN(o) && Math.abs(o - y) > 0.05) { const lo = Math.min(o, y), hi = Math.max(o, y), s = o < y ? 1 : -1; K.quad(nearRoom(d, x0 + 1, z0 + 1)?.rock || L.wall, [s > 0 ? x1 : x0, lo, z1], [s > 0 ? x0 : x1, lo, z1], [s > 0 ? x0 : x1, hi, z1], [s > 0 ? x1 : x0, hi, z1], [0, 0, s]); } }
+  }
+  for (const r of d.rooms) {
+    const x = d.x + r.x, y = d.y + r.y, z = d.z + r.z;
+    if (r.id === 'cm_hall') {
+      rose(K, x - r.hx + .57, y + 10.6, z, 1, 0, 5.65);
+      for (const s of [-1, 1]) {
+        for (let i = 0; i < 3; i++) lancet(K, x - r.hx + .58, y + 2.7, z + s * (6.5 + i * 2), 1, 0, .93, 12 - i * 1.7);
+        for (const t of [-11, 0, 11]) lancet(K, x + t, y + 3.2, z + s * (r.hz - .61), 0, -s, 1.3, 11.5);
+      }
+    }
+    if (r.id === 'cl_yard' || r.id === 'pc_chapter') {
+      const cold = r.id === 'pc_chapter', wall = z - r.hz + .66;
+      rose(K, x, y + (cold ? 9.4 : 12.6), wall, 0, 1, cold ? 5.3 : 6.1, cold);
+      for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+        const u = s * (7.7 + 3.25 * i), top = (cold ? 11.3 : 15) - i * 1.7;
+        lancet(K, x + u, y + 3, wall, 0, 1, 1.37, top, cold);
+        if (i !== 0) lancet(K, x + s * (r.hx - .66), y + 2.6, z + (i - 2) * 11, -s, 0, 1.55, top, cold);
+      }
+    }
   }
   // His red, hung down the long walls of the high rooms: a banner every so far, clear of the doors.
   for (const r of d.rooms) {
@@ -1371,6 +1391,7 @@ export const PROPS = {
   // A shaft of daylight down from a garden over the roof: the sky's disc where the roof's open, and the light's pool on the
   // floor under it (its lamp: src/core/dungeon.js braziers, LIT).
   daylight(K, d, p, x, y, z) {
+    if (p.window) return; // The glass in the wall supplies this light instead of a roof opening.
     const top = caveRoofY(x, z), r = p.r;
     // (shaft: the sky white through a slot cut in the roof, a frame of dark stone round it, and the light's own column down
     // through the room's air to the floor, faint, a stack of soft rounds. The Redoubt under the Sill's: src/core/delve-redoubt.js.)
