@@ -1446,7 +1446,10 @@ async function boot(plan, poolSize) {
       // (Put away, a phone's page may never be heard from again: the browser lets go of pages it can't see when it wants
       // their memory, with nothing said. So the game is kept now, not at the next twenty seconds' turn.)
       if (input.enabled && !AUTO) autosave().catch(() => {});
-    }
+      // Release the drawable and intermediate textures while Safari is in
+      // the background. The first visible frame will allocate them again.
+      if (gpu.ios) renderer.rest();
+    } else if (gpu.ios) game.idleFrames = 0;
     awayChanged();
   });
   // A phone stood upright. The manifest asks for landscape and the lock's asked for too (above, and src/title.js), but an
@@ -2163,7 +2166,10 @@ class GameView {
       this.questTrail?.frame(dt, snap);
       renderDiagnostics.stage = 'renderer';
       this.renderer.delveState = this.party?.warrens;   // (which bosses are down: a delve's way out lights when its last is)
-      if (!away) this.renderer.frame(c, snap, this.sway, dt);
+      // Background auto-play still advances the clock, but must not recreate
+      // the targets released on visibilitychange, even on a late rAF.
+      if (this.gpu.ios && document.hidden) this.renderer.turnDay(snap[H.TIME]);
+      else if (!away) this.renderer.frame(c, snap, this.sway, dt);
       else if (now - (this.awayDrawn || 0) > 1000 && this.renderer.inFlight < this.maxInFlight) { this.awayDrawn = now; this.renderer.frame(c, snap, this.sway, dt); }
       else this.renderer.turnDay(snap[H.TIME]);
       // Who's drawn, body or shadow: the world poses them every tick (if near) and everyone else less often.

@@ -108,6 +108,8 @@ export class TripoSlots {
     // (On a phone the monsters come in one at a time: a model's file, its skin's bake and its packing, and its weapons, before
     // the next is begun. Each is 3 to 8 MB of file and as much again of pictures being made, and a dozen at once was what
     // closed the game. this.line is the last one begun.)
+    this.idleUntil = t.lean ? new Float64Array(count) : null;
+    this.retryAt = new Float64Array(count);
     this.oneAtATime = !!t.lean; this.line = Promise.resolve();
     for (let i = 0; i < count; i++) r.chars.push(placeholder());
   }
@@ -115,15 +117,23 @@ export class TripoSlots {
   // instance(), one at a time on a phone.
   load(id, pal, armR, armL, gen, i) {
     if (!this.oneAtATime) return this.instance(id, pal, armR, armL);
-    const go = () => {
-      // (A slot that's moved on to another monster while this one waited its turn: nothing's loaded for it.)
-      if (this.gens[i] !== gen) return Promise.reject(Object.assign(new Error('superseded'), { superseded: true }));
-      noteEvent('tripo load');
-      return this.instance(id, pal, armR, armL);
+    const check = () => {
+      if (this.gens[i] !== gen) throw Object.assign(new Error('superseded'), { superseded: true });
     };
-    const p = this.line.then(go, go);
-    // (And the line goes on after twenty seconds whatever: one that never comes back doesn't hold up every monster after it.)
-    this.line = Promise.race([p.catch(() => {}), new Promise((res) => { const t = setTimeout(res, 20000); t.unref?.(); })]);
+    // Start the watchdog when the job reaches the front. Timing out from
+    // enqueue let an entire pack start at once after one slow download.
+    const turn = this.line;
+    const p = turn.then(() => {
+      check();
+      noteEvent('tripo load');
+      return this.instance(id, pal, armR, armL, check);
+    });
+    this.line = turn.then(() => new Promise(resolve => {
+      const timer = setTimeout(resolve, 20000);
+      timer.unref?.();
+      const done = () => { clearTimeout(timer); resolve(); };
+      p.then(done, done);
+    }));
     return p;
   }
 
@@ -135,22 +145,32 @@ export class TripoSlots {
   }
 
   // Each frame, before the bodies are culled: any slot whose monster has changed starts on its new one.
-  sync(snap) {
+  sync(snap, now = performance.now()) {
     const r = this.r;
+    let retired = false;
     for (let i = 0; i < this.count; i++) {
       const co = CHARS_START + (this.first + i) * C_SIZE;
-      if (snap[co + C.ACTIVE] < 0.5) continue;
       const model = snap[co + C.MODEL] | 0, pal = snap[co + C.PAL] | 0;
-      if (!model) continue;
+      if (snap[co + C.ACTIVE] < 0.5 || !model) {
+        // A quick step back across a spawn boundary can reuse the body.
+        // Otherwise inactive slots must stop pinning entire packs on phones.
+        if (!this.idleUntil || !this.want[i]) continue;
+        if (!this.idleUntil[i]) this.idleUntil[i] = now + 2000;
+        if (now < this.idleUntil[i]) continue;
+        this.want[i] = 0;
+        this.gens[i]++;
+        this.clearSlot(i);
+        retired = true;
+        continue;
+      }
+      if (this.idleUntil) this.idleUntil[i] = 0;
       const armR = snap[co + C_HERO + ARMS.RIGHT] | 0, armL = snap[co + C_HERO + ARMS.LEFT] | 0;
       const key = `${model}:${pal}:${armR}:${armL}`;
-      if (this.want[i] === key) continue;
+      if (this.want[i] === key && !(this.retryAt?.[i] && now >= this.retryAt[i])) continue;
+      if (this.retryAt) this.retryAt[i] = 0;
       this.want[i] = key;
       const gen = ++this.gens[i];
-      this.free(r.chars[this.first + i]);
-      r.chars[this.first + i] = placeholder();
-      const pb = this.propBase + i * 2;
-      r.props[pb] = { empty: true, owner: this.first + i }; r.props[pb + 1] = { empty: true, owner: this.first + i };
+      const pb = this.clearSlot(i);
       this.load(this.ids[model - 1], pal, armR, armL, gen, i).then(([ch, right, left]) => {
         if (this.gens[i] !== gen) { this.free(ch); return; }
         ch.propBase = pb; ch.propCount = 2;
@@ -158,8 +178,22 @@ export class TripoSlots {
         r.props[pb + 1] = left ? { ...left, owner: this.first + i } : { empty: true, owner: this.first + i };
         r.chars[this.first + i] = ch;
         r.gashVersions[this.first + i] = -1;
-      }).catch((e) => { if (!e?.superseded) console.error('tripo slot', this.ids[model - 1], e); });
+      }).catch((e) => {
+        if (e?.superseded || this.gens[i] !== gen) return;
+        console.error('tripo slot', this.ids[model - 1], e);
+        this.retryAt[i] = performance.now() + 5000;
+      });
     }
+    if (retired) { this.trimModels(0); this.trimSkins(0); this.trimProps(0); }
+  }
+
+  clearSlot(i) {
+    const r = this.r, owner = this.first + i, pb = this.propBase + i * 2;
+    this.free(r.chars[owner]);
+    r.chars[owner] = placeholder();
+    r.props[pb] = { empty: true, owner };
+    r.props[pb + 1] = { empty: true, owner };
+    return pb;
   }
 
   model(id) {
@@ -206,9 +240,7 @@ export class TripoSlots {
     // (One that failed isn't kept: it would fail every monster of that kind until it aged out, an invisible slot each.)
     m.catch(() => { if (this.models.get(id) === m) this.models.delete(id); });
     this.models.set(id, m);
-    this.trim(this.models, this.keep?.models || KEEP_MODELS, (k) => this.inUse((key) => this.ids[key.split(':')[0] - 1] === k), (v) => {
-      deferDestroy(this.r.device, v.base.srcBuf, v.base.IB, v.base.sideVB, v.nrm, v.mr, v.base.lodIB);
-    });
+    this.trimModels();
     return m;
   }
 
@@ -235,7 +267,7 @@ export class TripoSlots {
     // (Nor a skin that failed: its picture didn't decode, or its bake failed, before any texture was made.)
     s.catch(() => { if (this.skins.get(key) === s) this.skins.delete(key); });
     this.skins.set(key, s);
-    this.trim(this.skins, this.keep?.skins || KEEP_SKINS, (k) => this.inUse((wk) => { const [mo, pa] = wk.split(':'); return `${this.ids[mo - 1]}:${pa}` === k; }), (t) => deferDestroy(this.r.device, t));
+    this.trimSkins();
     return s;
   }
 
@@ -292,7 +324,7 @@ export class TripoSlots {
       return { VB: makeBuffer(r.device, v, GPUBufferUsage.VERTEX), IB: makeBuffer(r.device, indices, GPUBufferUsage.INDEX), count: indices.length, bg, ubo, tex };
     }).catch((e) => { console.error('tripo arm', id, e); return null; });
     this.props.set(key, p);
-    this.trim(this.props, this.keep?.props || KEEP_PROPS, (k) => this.propInUse(k), (v) => { if (v) deferDestroy(this.r.device, v.VB, v.IB, v.ubo, v.tex); });
+    this.trimProps();
     return p;
   }
 
@@ -305,6 +337,20 @@ export class TripoSlots {
     });
   }
 
+  trimModels(limit = this.keep?.models || KEEP_MODELS) {
+    this.trim(this.models, limit, (k) => this.inUse((key) => this.ids[key.split(':')[0] - 1] === k), (v) => {
+      deferDestroy(this.r.device, v.base.srcBuf, v.base.IB, v.base.sideVB, v.nrm, v.mr, v.base.lodIB);
+    });
+  }
+
+  trimSkins(limit = this.keep?.skins || KEEP_SKINS) {
+    this.trim(this.skins, limit, (k) => this.inUse((wk) => { const [mo, pa] = wk.split(':'); return `${this.ids[mo - 1]}:${pa}` === k; }), (t) => deferDestroy(this.r.device, t));
+  }
+
+  trimProps(limit = this.keep?.props || KEEP_PROPS) {
+    this.trim(this.props, limit, (k) => this.propInUse(k), (v) => { if (v) deferDestroy(this.r.device, v.VB, v.IB, v.ubo, v.tex); });
+  }
+
   // Past the cap, the oldest that no slot wants goes.
   trim(map, keep, used, free) {
     for (const [k, v] of map) {
@@ -315,10 +361,12 @@ export class TripoSlots {
     }
   }
 
-  async instance(id, pal, armR, armL) {
+  async instance(id, pal, armR, armL, check) {
     const r = this.r;
     const m = await this.model(id);
+    check?.();
     const [alb, right, left] = await Promise.all([this.skin(m, id, pal), armR ? this.prop(m, armR, false) : null, armL ? this.prop(m, armL, true) : null]);
+    check?.();
     const sk = r.cloneSkinned(m.base);
     const size = 24 * 64 + 256 + 16;
     const ubo = r.device.createBuffer({ size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });

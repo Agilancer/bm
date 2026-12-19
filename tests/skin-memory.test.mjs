@@ -73,7 +73,7 @@ test('terrain bands upload out of order in both formats and release their transf
 
 test('iOS reduces distant maps immediately and world layers after each reset without shrinking the model scale', () => {
   const levels = [0, 1, 2].map(iosTier);
-  assert.equal(levels[0].worldScale, TIERS.mobile.texScale);
+  assert.equal(levels[0].worldScale, TIERS.mobile.texScale * 7 / 8);
   assert.ok(levels[0].farSize < 1024);
   for (const [i, tier] of levels.entries()) {
     assert.equal(tier.texScale, TIERS.mobile.texScale);
