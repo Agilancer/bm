@@ -190,6 +190,15 @@ def face_front(rots, hips, j, base, restR, rest_t, chain=()):
     return rots, hips, np.degrees(mean)
 
 
+def shoulder_bias(rig, rots):
+    """Align a locomotion loop to its average shoulder line, including asymmetric rest poses."""
+    arm = lambda side: next(j for j, name in enumerate(rig.names) if name.endswith(':' + side + 'Arm'))
+    _, positions = rig.fk(rots, np.broadcast_to(rig.restT, rots.shape[:2] + (3,)))
+    delta = positions[:, arm('Right')] - positions[:, arm('Left')]
+    yaw = np.arctan2(delta[:, 2], -delta[:, 0])
+    return -np.degrees(np.arctan2(np.sin(yaw).mean(), np.cos(yaw).mean()))
+
+
 def _qa(axis, deg):
     h = np.radians(np.asarray(deg, float)) / 2
     return np.concatenate([np.asarray(axis, float) * np.sin(h)[..., None], np.cos(h)[..., None]], -1)
@@ -400,6 +409,8 @@ def build(entry, lis, lis_anims):
         # The sewer rigs face off-axis at rest. Keep the cast and strike twists,
         # but align the locomotion loops to the direction of travel.
         bias = {'drowned_abbot': -21, 'lamplighter': -31}.get(entry['id'])
+        if entry.get('square') and game.startswith(('idle', 'walk', 'run')):
+            bias = shoulder_bias(new, rots)
         if bias and game.startswith(('idle', 'walk', 'run')):
             yaw = _qa([0, 1, 0], bias)
             fix = qmul(qmul(qinv(new.base), yaw), new.base)
@@ -474,7 +485,7 @@ def build(entry, lis, lis_anims):
     atlas.merge(entry['id'])
     # Standing height in the file's own units, for scaling to entry['height'].
     top = new.worldP[:, 1].max()
-    meta = {k: v for k, v in entry.items() if k != 'src'}
+    meta = {k: v for k, v in entry.items() if k not in ('src', 'square', 'arms_from')}
     if entry['family'] == 'flyer':
         meta['hover'] = roster.HOVER
     if entry.get('breath'):

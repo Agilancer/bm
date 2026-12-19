@@ -198,9 +198,9 @@ export const MIRRORS = {
   words: { enter: 'Castle Velscour: the Hall of Mirrors. His court came here to look at itself. What looked back is still here.', clear: 'The Duchess is dead, and her Glass is only glass.', wipe: 'You fall... and wake inside the Silvered Door.' },
 };
 export const MIRRORS_VARIANTS = {
-  hm_glazier: { src: 'possessed_man_2', alt: 'possessed_man_1', height: 3.4, name: 'THE GLAZIER' },
+  hm_glazier: { src: 'court_glazier', alt: 'possessed_man_2', height: 3.4, name: 'THE GLAZIER' },
   hm_reflection: { src: 'mannequin_2', alt: 'mannequin_1', height: 1.9, name: 'REFLECTION' },
-  hm_duchess: { src: 'necromancer_f1', alt: 'necromancer_f2', height: 3.4, name: 'THE DUCHESS' },
-  hm_glass: { src: 'necromancer_f1', alt: 'necromancer_f2', height: 3.4, name: 'THE DUCHESS' },
+  hm_duchess: { src: 'court_duchess', alt: 'necromancer_f1', height: 3.4, name: 'THE DUCHESS' },
+  hm_glass: { src: 'court_glass', alt: 'necromancer_f1', height: 3.4, name: 'THE DUCHESS' },
   hm_image: { src: 'mannequin_3', alt: 'mannequin_1', height: 2.0, name: 'IMAGE' },
 };

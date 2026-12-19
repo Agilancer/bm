@@ -235,8 +235,8 @@ export const CLOCKWORKS = {
   words: { enter: 'Castle Velscour: the Clockworks. His clock counts every hour he has left to anyone. Its works go up through the tower.', clear: 'The Clockmaker is dead! His clock has stopped.', wipe: "You fall... and wake inside the Winders' Door." },
 };
 export const CLOCKWORKS_VARIANTS = {
-  cw_striker: { src: 'plague_giant_armored', alt: 'plague_giant_1', height: 4.6, name: 'THE STRIKER' },
-  cw_regulator: { src: 'mannequin_3', alt: 'mannequin_1', height: 4.2, name: 'THE REGULATOR' },
-  cw_clockmaker: { src: 'necromancer_lord_2', alt: 'necromancer_lord', height: 3.7, name: 'THE CLOCKMAKER' },
+  cw_striker: { src: 'court_striker', alt: 'plague_giant_armored', height: 4.6, name: 'THE STRIKER' },
+  cw_regulator: { src: 'court_regulator', alt: 'mannequin_3', height: 4.2, name: 'THE REGULATOR' },
+  cw_clockmaker: { src: 'court_clockmaker', alt: 'necromancer_lord_2', height: 3.7, name: 'THE CLOCKMAKER' },
   cw_winder: { src: 'mannequin_1', alt: 'mannequin_2', height: 2.0, name: 'WINDER' },
 };

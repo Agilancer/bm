@@ -408,8 +408,8 @@ export const HIGH_WARD = {
 export const CASTLE_HIGH = [HIGH_WARD, DEEP_STACKS];
 // Their bosses' bodies, and what the Sexton sets down (src/core/tripo-monsters.js VARIANTS takes them in).
 export const VARIANTS_H = {
-  cd_censor: { src: 'necromancer_lord', alt: 'necromancer_3', height: 3.2, name: 'THE CENSOR' },
-  ch_starreader: { src: 'necromancer_lord_2', alt: 'necromancer_lord', height: 3.4, name: 'THE STAR-READER' },
-  ch_sexton: { src: 'plague_giant_armored', alt: 'plague_giant_1', height: 4.6, name: 'THE SEXTON OF THE HIGH WARD' },
+  cd_censor: { src: 'court_censor', alt: 'necromancer_lord', height: 3.2, name: 'THE CENSOR' },
+  ch_starreader: { src: 'court_starreader', alt: 'necromancer_lord_2', height: 3.4, name: 'THE STAR-READER' },
+  ch_sexton: { src: 'court_sexton', alt: 'plague_giant_armored', height: 4.6, name: 'THE SEXTON OF THE HIGH WARD' },
   ch_lantern: { src: 'mannequin_3', alt: 'mannequin_1', height: 2.6, name: 'THE GRAVE-LANTERN' },
 };

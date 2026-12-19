@@ -248,9 +248,9 @@ export const THOUSAND_PORTRAITS = {
 };
 
 export const PORTRAITS_VARIANTS = {
-  tp_dowager: { src: 'possessed_woman_2', alt: 'possessed_woman_1', height: 2.8, name: 'THE DOWAGER IN OILS' },
-  tp_framer: { src: 'possessed_knight_3', alt: 'velscour_knight_2', height: 3.4, name: 'THE FRAMER' },
-  tp_painter: { src: 'necromancer_lord', alt: 'necromancer_2', height: 3.1, name: 'THE PAINTER' },
+  tp_dowager: { src: 'court_dowager', alt: 'possessed_woman_2', height: 2.8, name: 'THE DOWAGER IN OILS' },
+  tp_framer: { src: 'court_framer', alt: 'possessed_knight_3', height: 3.4, name: 'THE FRAMER' },
+  tp_painter: { src: 'court_painter', alt: 'necromancer_lord', height: 3.1, name: 'THE PAINTER' },
   tp_canvas: { src: 'mannequin_1', alt: 'mannequin_2', height: 2.6, name: 'THE CANVAS' },
   tp_likeness: { src: 'possessed_knight_1', alt: 'velscour_knight_1', height: 2.1, name: 'YOUR LIKENESS' },
 };

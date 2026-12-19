@@ -236,9 +236,9 @@ export const MENAGERIE = {
   words: { enter: 'Castle Velscour: the Menagerie of Chains. Everything he has had caught is kept here, and fed.', clear: 'The Keeper of Chains is dead! The cages stand open.', wipe: 'You fall... and wake inside the Feeding Gate.' },
 };
 export const MENAGERIE_VARIANTS = {
-  mc_hunger: { src: 'werewolf_brown', height: 4.4, name: 'OLD HUNGER' },
+  mc_hunger: { src: 'court_hunger', alt: 'werewolf_brown', height: 4.4, name: 'OLD HUNGER' },
   mc_hound: { src: 'werewolf_brown', height: 1.7, name: 'PIT HOUND' },
-  mc_matron: { src: 'harpy_queen', alt: 'harpy_warrior', height: 4.4, name: 'THE MATRON OF WINGS' },
-  mc_keeper: { src: 'possessed_knight_2', alt: 'velscour_knight_2', height: 4.2, name: 'THE KEEPER OF CHAINS' },
+  mc_matron: { src: 'court_matron', alt: 'harpy_queen', height: 4.4, name: 'THE MATRON OF WINGS' },
+  mc_keeper: { src: 'court_keeper', alt: 'possessed_knight_2', height: 4.2, name: 'THE KEEPER OF CHAINS' },
   mc_wyrmling: { src: 'dragonling_black', alt: 'dragonling_undead', height: 1.8, name: 'TANK WYRMLING' },
 };

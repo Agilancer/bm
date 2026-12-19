@@ -136,16 +136,16 @@ export const VARIANTS = {
   pc_abbot: { src: 'drowned_abbot', alt: 'necromancer_lord', height: 3.2, name: 'THE DROWNED ABBOT' },
   pa_lamplighter: { src: 'lamplighter', alt: 'night_demon_red', height: 3.8, name: 'THE LAMPLIGHTER' },
   // Castle Velscour's (src/core/delve-castle.js): the Gate Captain in his yard.
-  cl_captain: { src: 'velscour_knight_6', alt: 'velscour_knight_1', height: 3.4, name: 'THE GATE CAPTAIN' },
+  cl_captain: { src: 'court_captain', alt: 'velscour_knight_6', height: 3.4, name: 'THE GATE CAPTAIN' },
   // And the Middle Ward's: the Feast That Walks at his high table.
-  cm_feast: { src: 'plague_giant_2', alt: 'plague_giant_1', height: 4.8, name: 'THE FEAST THAT WALKS' },
+  cm_feast: { src: 'court_feast', alt: 'plague_giant_2', height: 4.8, name: 'THE FEAST THAT WALKS' },
   // And the Iron Barracks' (src/core/delve-barracks.js): the Kennelmaster and his war-hounds, the Quartermaster and his
   // powder-runners, the Iron Marshal and his standard.
-  ib_kennelmaster: { src: 'possessed_knight_1', alt: 'velscour_knight_2', height: 3.1, name: 'THE KENNELMASTER' },
+  ib_kennelmaster: { src: 'court_kennelmaster', alt: 'possessed_knight_1', height: 3.1, name: 'THE KENNELMASTER' },
   ib_hound: { src: 'werewolf_brown', height: 1.8, name: 'WAR-HOUND' },
-  ib_quartermaster: { src: 'plague_giant_armored', alt: 'plague_giant_1', height: 4.2, name: 'THE QUARTERMASTER' },
+  ib_quartermaster: { src: 'court_quartermaster', alt: 'plague_giant_armored', height: 4.2, name: 'THE QUARTERMASTER' },
   ib_runner: { src: 'kobold_armored_1', alt: 'kobold_1', height: 1.3, name: 'POWDER-RUNNER' },
-  ib_marshal: { src: 'velscour_knight_5', alt: 'velscour_knight_1', height: 4.0, name: 'THE IRON MARSHAL' },
+  ib_marshal: { src: 'court_marshal', alt: 'velscour_knight_5', height: 4.0, name: 'THE IRON MARSHAL' },
   ib_standard: { src: 'mannequin_2', alt: 'mannequin_1', height: 3.0, name: 'THE IRON STANDARD' },
   // The Redoubt under the Sill's (src/core/delve-redoubt.js): the Pen-Warden in his pens, the Master of Harness, the Red Hand
   // and his banner. The first you meet in his country, so not so tall as the castle's.
