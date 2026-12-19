@@ -910,7 +910,7 @@ export const ELDER_FIGHTS = {
         const who = loose(W);
         if (!who.length) return;
         const b = pickOne(who);
-        f.floater = { b, mk: P.mark({ x: b.x, z: b.z, r: 3.2, fuse: 6.5, follow: b, lock: 0.25, soak: true, elem: VOID, tag: 'float', then: (q, P2, inside) => {
+        f.floater = { b, mk: P.mark({ x: b.x, z: b.z, r: 3.2, fuse: 6.5, follow: b, lock: 0.25, soak: true, elem: VOID, tag: 'float', share: true, then: (q, P2, inside) => {
           f.floater = null;
           const helpers = inside.filter((o) => o !== b).length;
           if (helpers) { for (const o of inside) P.hurt(o, K(m, 0.3), q.x, q.z, 0, false, 'float'); return; }

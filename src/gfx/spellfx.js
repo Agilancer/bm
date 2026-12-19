@@ -510,7 +510,9 @@ fn stripSd(f: f32, s: f32, r: f32, w: f32) -> f32 {
 fn mark(uv: vec2f, dir: vec2f, A: f32, B: f32, kindF: f32, fill: f32, size: f32, seed: f32, T: f32) -> vec4f {
   let r = length(uv);
   if (r > 1.25) { return vec4f(0.0); }
-  let kind = u32(kindF);
+  let kind = u32(kindF) & 7u;
+  let gather = (u32(kindF) & 8u) != 0u;
+  let jump = (u32(kindF) & 16u) != 0u;
   let f = dot(uv, dir);
   let s = uv.x * dir.y - uv.y * dir.x;
   var d = r - 1.0;
@@ -531,18 +533,40 @@ fn mark(uv: vec2f, dir: vec2f, A: f32, B: f32, kindF: f32, fill: f32, size: f32,
   }
   let px = d * size;
   if (px > 0.6) { return vec4f(0.0); }
-  let inside = smoothstep(0.05, -0.05, px);
-  let rim = exp(-px * px / 0.005);
+  let inside = 1.0 - smoothstep(-0.05, 0.05, px);
+  // A metre-scaled rim with a minimum angular width for large arenas.
+  let width = clamp(size * 0.016, 0.09, 0.22);
+  let rim = 1.0 - smoothstep(width * 0.35, width, abs(px));
   let glow = exp(-abs(px) * 4.0) * 0.3;
-  let n = cn(fbm(uv * size * 0.045 + vec2f(seed, T * 0.02)));
+  let st = uv * size * 0.045 + vec2f(seed, T * 0.02);
+  var n: f32;
+  if (LEAN) { n = cn(n1(st)); } else { n = cn(fbm(st)); }
   let live = step(1.0, fill);
-  let filled = inside * smoothstep(fill + 0.012, fill - 0.012, along);
+  let filled = inside * (1.0 - smoothstep(fill - 0.012, fill + 0.012, along));
   let gap = (along - fill) * size / 0.2;
   let front = inside * exp(-gap * gap) * (1.0 - live);
   let beat = 0.72 + 0.28 * sin(T * 11.0 + seed * 20.0);
   var heat = rim + glow + front * 0.9 + filled * (0.14 + n * 0.24) + inside * 0.04;
   heat += live * inside * (0.22 + n * 0.55) * beat;
-  return vec4f(ramp(0.5 + 0.5 * max(rim, front)) * heat * HOT * 0.42, inside * (0.36 + 0.22 * filled));
+  var color = ramp(0.5 + 0.5 * max(rim, front)) * heat * HOT * 0.42;
+  // Inward paired chevrons on the four axes of a shared hit. Their
+  // silhouette stays legible without relying on colour or on bloom.
+  if (gather) {
+    let a = abs(uv);
+    let side = min(a.x, a.y);
+    let v = max(a.x, a.y) - side * 0.88 + 0.035 * sin(T * 4.0);
+    let chevrons = (1.0 - smoothstep(0.018, 0.035, abs(abs(v - 0.585) - 0.075)))
+      * (1.0 - smoothstep(0.16, 0.195, side));
+    let band = 1.0 - smoothstep(0.006, 0.016, abs(r - 0.92));
+    color = mix(color, vec3f(0.02, 0.75, 0.64) * heat * 2.4, 0.88)
+      + vec3f(0.82, 1.0, 0.87) * (chevrons * 3.0 + band) * inside;
+  } else if (jump) {
+    // A striped moving band, clipped to the actual wave width.
+    let stripe = abs(fract((uv.x + uv.y) * min(size, 16.0) * 0.85) - 0.5);
+    color += vec3f(1.0, 0.94, 0.62) * (1.0 - smoothstep(0.09, 0.17, stripe)) * inside * 1.3;
+  }
+  let ink = smoothstep(width * 0.5, width, abs(px)) * (1.0 - smoothstep(width, width * 1.9, abs(px)));
+  return vec4f(color * (1.0 - 0.64 * ink), max(ink * 0.82, inside * (0.36 + 0.22 * filled)));
 }
 
 @fragment fn fs(in: V) -> @location(0) vec4f {

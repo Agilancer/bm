@@ -142,7 +142,7 @@ export const FIGHTS_A = {
       const t = W.mark();
       if (!t || t.dead) return;
       W.warn(WARN.bnd_press);
-      f.press = P.mark({ x: t.x, z: t.z, r: 4.8, fuse: 5.2, follow: t, lock: 0.15, soak: true, elem: STONE, from: m, tag: 'press', then: (q, P2, inside) => {
+      f.press = P.mark({ x: t.x, z: t.z, r: 4.8, fuse: 5.2, follow: t, lock: 0.15, soak: true, elem: STONE, from: m, tag: 'press', share: true, then: (q, P2, inside) => {
         const share = K(m, 3.0) / Math.max(1, inside.length);
         for (const b of W.bodies()) { P2.hurt(b, share * (b.role === 'tank' ? 0.5 : 1), q.x, q.z, 0, false, 'press'); sim.casting.burst(FX.SHOCK, STONE, b.x, b.y + 1, b.z, 0.5, 2, 0.4, { light: 4, lightR: 5 }); }
         sim.event(EV.GROUND, q.x, q.y, q.z);
