@@ -31,7 +31,7 @@ test('every new kind is made from a model there is, in a palette there is, with 
 
 test('every model in the bestiary lives somewhere in the land, as itself or as a new kind', () => {
   const used = new Set();
-  for (const l of LAIRS) for (const id of [...(l.boss || []), ...(l.pick || [])]) { used.add(id); if (VARIANTS[id]) used.add(VARIANTS[id].src); }
+  for (const l of LAIRS) for (const id of [...(l.boss || []), ...(l.locals || []), ...(l.pick || [])]) { used.add(id); if (VARIANTS[id]) used.add(VARIANTS[id].src); }
   for (const v of Object.values(VARIANTS)) used.add(v.src);
   const unused = Object.keys(base).filter((id) => !used.has(id));
   assert.deepEqual(unused, []);

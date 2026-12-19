@@ -16,7 +16,7 @@ export const PHOBOS_RULES = {
   // ---- the Pennyless, behind the burnt chandlery in the Cinder Quarter ----
   cinder_floors: { steps: [{ kill: 'lair:phobos_cinder', n: 4 }, { back: true, say: "The burnt houses on Ash Lane are empty. Of them, anyway." }], gold: 380, xp: 3000 },
   loaves_for_the_rookeries: { steps: [{ visit: ['ph:rookeries', 'ph:barbican'] }, { back: true, say: 'The loaves are given out, and nobody followed me back.' }], gold: 360, xp: 2600 },
-  red_purses: { needs: 'cinder_floors', steps: [{ kill: 'lair:phobos_barracks', n: 4 }, { back: true, say: "Four of his lancers won't be collecting this month." }], gold: 520, xp: 4200 },
+  red_purses: { needs: 'cinder_floors', steps: [{ kill: 'lair:phobos_barracks', n: 4 }, { back: true, say: "Four of the patrol are dead. Get those families moving." }], gold: 520, xp: 4200 },
   the_pennyless_word: { steps: [{ talk: 'ph_watch', say: 'Fennick Lowe says the Pennyless pay their debts. What do you need?', end: true }], gold: 200, xp: 1800 },
   // ---- the Quiet Watch, behind the dye works on the Tanners' Steps ----
   asking_around: { steps: [{ visit: ['ph:wharf', 'ph:market', 'ph:rookeries'] }, { back: true, say: "I've walked the Wharf, the Chainmarket and the Rookeries." }], gold: 400, xp: 3200 },
@@ -30,11 +30,11 @@ export const PHOBOS_RULES = {
     { visit: ['room:cl_oub', 'room:cl_armoury', 'room:cl_bunks'] },
     { back: true, say: 'I found the winch, the crossbows and the relief guard.' },
   ], gold: 2500, xp: 42000, item: 'gem', seed: 0x5ee71 },
-  the_wharf_web: { needs: 'asking_around', steps: [{ kill: 'lair:phobos_wharf', n: 3 }, { back: true, say: 'The thing under the Drowned Wharf is dead, and the two with it.' }], gold: 460, xp: 3800 },
+  the_wharf_web: { needs: 'asking_around', steps: [{ kill: 'lair:phobos_wharf', n: 3 }, { back: true, say: "I killed three under the wharf. Send the crew while it's quiet." }], gold: 460, xp: 3800 },
   the_approach_by_night: { needs: 'the_wharf_web', steps: [{ enter: 'ph:approach', night: true }, { back: true, say: "I've been up the Castle Approach after dark, and come down again." }], gold: 560, xp: 4600 },
   the_watchs_word: { steps: [{ talk: 'ph_ash', say: 'Captain Treller of the dye works asks what the Ashwardens need.', end: true }], gold: 220, xp: 2000 },
   // ---- the Ashwardens, in the charnel yard at the Bone Yards' north end ----
-  still_the_rows: { steps: [{ kill: 'lair:phobos_boneyards', n: 5 }, { back: true, say: "The rows by the north wall are still. The big ones too." }], gold: 440, xp: 3600 },
+  still_the_rows: { steps: [{ kill: 'lair:phobos_boneyards', n: 5 }, { back: true, say: "I took down five by the north wall. Your wardens can go in now." }], gold: 440, xp: 3600 },
   bone_tithe: { needs: 'still_the_rows', steps: [{ bring: 'bone', n: 12, at: 'lair:phobos_boneyards' }], gold: 380, xp: 2800 },
   lamps_on_the_rise: { needs: 'still_the_rows', steps: [{ kill: 'lair:phobos_mages', n: 3 }, { back: true, say: 'The lord on the Mages\' Rise is put out, and his two lamps with him.' }], gold: 600, xp: 5200, item: 'staff', named: "The Warden's Ember", seed: 0x51a7e },
   // ---- down the sewers (src/core/delve-sewers.js; words in src/folk/lines/phobos-sewers.js) ----

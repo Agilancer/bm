@@ -234,23 +234,23 @@ export const QUESTS = {
     giver: 'ph_penny',
     needs: 'cinder_floors',
     offer: [
-      "Once a month his lancers ride through the Cinder Quarter collecting. Tithe, they call it. Everyone pays or the house burns. You've seen the houses.",
-      "They muster at the Barracks Ward before they ride. Kill four of them before collection day and there's no collection. The Quarter keeps a month's bread.",
+      "On the first of every month, a patrol comes to collect the tithe. Last time my neighbour was two pennies short. You saw what they did to his house.",
+      "They drill in the Barracks Ward. Take out four of them before they leave and I can get the families out of here.",
     ],
-    accept: "Four lancers. Done.",
-    acceptLine: "The Barracks Ward, east of the market, behind the long walls. They drill in the yard. They'll see you coming. Let them.",
-    decline: "That's a lot of lancers.",
+    accept: "I'll stop the patrol.",
+    acceptLine: "Head east from the market. Watch the one with the pike. As soon as he lowers it, get out of his way.",
+    decline: "I can't take on a whole patrol.",
     declineLine: "It is. That's why I asked you and not my lads.",
     journal: [
-      "Velscour's lancers ride out of the Barracks Ward each month to take the Cinder Quarter's tithe. Put down four of them.",
+      "Defeat four members of the tithe patrol in the Barracks Ward, east of the market.",
       "Go back to Fennick Lowe in the Pennyless' yard.",
     ],
     progress: [
-      "The Barracks Ward. Four lancers. Before collection day.",
+      "They're still drilling in the Barracks Ward. I need four of them out of action by morning.",
     ],
     done: [
-      "No collection! The whole Quarter's out on the Lane wondering why nobody came. I'm not telling them. Let them wonder.",
-      "Here. That's what four lancers carry in their purses. Some of it, anyway. The rest's already gone down the cellars.",
+      "Nobody came to collect. We got the last family out an hour ago.",
+      "My neighbour wants you to have this. I'd take it if I were you. He followed me three streets to make sure I did.",
     ],
     after: [
       "They'll come again next month, with more. But this month's bread is this month's bread.",
@@ -378,23 +378,23 @@ export const QUESTS = {
     title: 'The Wharf Web',
     giver: 'ph_watch',
     offer: [
-      "Under the Drowned Wharf, where the Slough goes into the dark, something's made a nest. Boatmen go down and don't come up. His patrols won't go near it, which tells me it's not on his leash.",
-      "Kill it. And whatever's with it. Then the Wharf's open to the boats again, and boats carry more than fish.",
+      "We pulled a boat out from under the Drowned Wharf this morning. The oars were still tied in. There were teeth marks in the wood.",
+      "I can send a crew in to tow the rest out, but I need you to thin the nest first. Kill three of the creatures down there.",
     ],
     accept: "I'll go down.",
-    acceptLine: "North along the Slough, where the old quays drop into the water. Go at low light. It likes the dark, and so should you.",
+    acceptLine: "Follow the Slough north to the old quays. If you see ice spreading across the water, stay between the rings. That's how they caught our last crew.",
     decline: 'Not under the water.',
     declineLine: "No. I wouldn't either. That's why it's still there.",
     journal: [
-      "Something has nested under the Drowned Wharf, where the Slough runs into the dark. Put it down, and the two with it.",
+      "Kill three creatures at the nest under the Drowned Wharf so Treller can send in a recovery crew.",
       "Go back to Captain Treller at the dye works on the Tanners' Steps.",
     ],
     progress: [
-      "Under the Wharf. Three of them. The big one at the back.",
+      "The crew's standing by. Once you've dealt with three, come straight back.",
     ],
     done: [
-      "Dead? The boatmen'll be on the water by morning. And on the water, a boat can carry fifteen dyers anywhere in the city without anyone looking twice.",
-      "Here. You've opened a road. The best sort: one nobody knows is a road.",
+      "Three? Good. I'll send the crew now. We've got fifteen people waiting to get across.",
+      "And here's your share. We found a purse under the seat of that first boat.",
     ],
     after: [
       "Two boats on the Slough last night. One of them was ours. Nobody looked twice.",
@@ -468,7 +468,7 @@ export const QUESTS = {
       "Put down five of what's up there. The big ones first, if you can. Then we can go in after and salt the rest.",
     ],
     accept: "Five. The big ones first.",
-    acceptLine: "North-west of here, against the city wall, where the stones are tallest. You'll hear them before you see them.",
+    acceptLine: "Head northwest to the tall stones by the wall. If a Stitcher raises its hands, wait for the two cuts, then step out of the middle.",
     decline: 'Not yet.',
     declineLine: "Then we hold the line one more night with nine. We've done it with fewer.",
     journal: [
@@ -479,7 +479,7 @@ export const QUESTS = {
       "The north rows, by the wall. Five. The big ones first.",
     ],
     done: [
-      "Still? All of them? ...Wardens! Salt and oil, to the north rows. Now, before he wakes them again.",
+      "Five down? That's enough. Wardens, take the salt and oil up to the north rows. I'll meet you there.",
       "Here. And come and watch them burn tonight, if you like. Nobody should do that kind of work and not see it finished.",
     ],
     after: [

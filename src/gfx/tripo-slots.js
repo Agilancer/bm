@@ -4,7 +4,7 @@
 // wears it; its colour map is baked once per palette (palettes.json, the bestiary's own sums). What no slot is wearing is let go.
 import { accessor, parseGLB } from '../core/glb.js';
 import { C, C_HERO, C_SIZE, CHARS_START } from '../core/layout.js';
-import { ARMS, TRIPO_BASE, armIds } from '../core/tripo-monsters.js';
+import { ARMS, MODEL_STATS, TRIPO_BASE, armIds } from '../core/tripo-monsters.js';
 import { deferDestroy, makeBuffer, mipCountFor } from './gpu.js';
 import { pictureOf } from './lean-pictures.js';
 import { noteEvent } from '../core/lastrun.js';
@@ -86,7 +86,10 @@ export class TripoSlots {
     this.r = r; this.base = base; this.roster = roster;
     this.ids = Object.keys(roster);
     // (What one of the land's new kinds is called, by C.MODEL: src/core/wilds.js. The life bar's name.)
-    this.wildName = (model) => { const m = model > 0 ? roster[this.ids[model - 1]] : null; return m?.wild ? m.name : ''; };
+    this.wildName = (model) => {
+      const id = this.ids[model - 1], m = roster[id];
+      return m?.wild ? m.name : MODEL_STATS[id]?.name || '';
+    };
     // (And one with a name of its own, a boss or a kind made on an old body: src/core/tripo-monsters.js VARIANTS. Auto-play's.)
     this.ownName = (model) => { const m = model > 0 ? roster[this.ids[model - 1]] : null; return m?.src ? m.name : ''; };
     this.palettes = Object.values(palettes);
