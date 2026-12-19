@@ -494,7 +494,11 @@ export class WorldMap {
     this.lastSnap = snap; this.lastYaw = yaw;
     const x = snap[H.PX], z = snap[H.PZ];
     const place = chartAt(x, snap[H.PY], z);
-    if (place !== this.place) { this.place = place; if (!this.pin) this.follow = true; }
+    if (place !== this.place) {
+      this.place?.unload();
+      this.place = place;
+      if (!this.pin) this.follow = true;
+    }
     if (place) place.see(x, z);
     else {
       const cell = Math.floor((WORLD - z) / FOG_M) * FOGW + Math.floor((EAST - x) / FOG_M);
@@ -677,7 +681,7 @@ export class WorldMap {
     const W = c.width, Hh = c.height;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = '#060504'; g.fillRect(0, 0, W, Hh);
-    const view = this.view, place = view && view.kind ? view : null;
+    const view = this.view, place = view?.ready() ? view : null;
     this.span = this.span;                 // (kept within what this place allows)
     const k = this.k, hw = W / 2 / k, hh = Hh / 2 / k;
     if (this.follow && snap) { this.cx = snap[H.PX]; this.cz = snap[H.PZ]; }
@@ -711,7 +715,47 @@ export class WorldMap {
         if (!onScreen(sx, sy) || !(seen(d.x, d.z) || seen(d.x + 1.5, d.z) || seen(d.x - 1.5, d.z) || seen(d.x, d.z + 1.5) || seen(d.x, d.z - 1.5))) continue;
         g.beginPath(); g.moveTo(sx, sy - r); g.lineTo(sx + r, sy); g.lineTo(sx, sy + r); g.lineTo(sx - r, sy); g.closePath(); g.fill(); g.stroke();
       }
-      if (k > 2.2 * dpr) for (const l of place.labels) label(l.text, l.x, l.z, 12);
+      // Keep the route legible even on a narrow screen. Place the gate
+      // and boss symbols first. Names only fit in the remaining space.
+      const occupied = [], captions = [];
+      for (const l of place.landmarks) {
+        if (!seen(l.x, l.z)) continue;
+        const [x, y] = toScreen(l.x, l.z);
+        if (!onScreen(x, y)) continue;
+        const colour = l.boss ? '#ffac80' : '#82e4d8';
+        g.save(); g.translate(x, y); g.scale(dpr, dpr);
+        g.fillStyle = '#181310'; g.strokeStyle = colour; g.lineWidth = 1.5;
+        g.beginPath(); g.arc(0, 0, 10, 0, 2 * Math.PI); g.fill(); g.stroke();
+        g.beginPath();
+        if (l.boss) {
+          g.moveTo(-6, -4); g.lineTo(-3, 0); g.lineTo(0, -6); g.lineTo(3, 0);
+          g.lineTo(6, -4); g.lineTo(4, 3); g.lineTo(-4, 3); g.closePath();
+          g.fillStyle = colour; g.fill(); g.fillRect(-4, 4, 8, 1);
+        } else {
+          g.moveTo(-4.5, 5); g.arc(0, -1, 4.5, Math.PI, 2 * Math.PI); g.lineTo(4.5, 5);
+          g.moveTo(-6, 5); g.lineTo(6, 5); g.stroke();
+        }
+        g.restore();
+        occupied.push([x, y, 12 * dpr, 12 * dpr]);
+        captions.push({ l, x, y, colour });
+      }
+      const caption = (l, x, y, colour, offset) => {
+        g.font = 'italic ' + 13 * dpr + 'px Georgia, serif';
+        const w = g.measureText(l.text).width / 2 + 5 * dpr, h = 9 * dpr;
+        for (const cy of [y + offset, y - offset]) {
+          if (x < w || x + w > W || cy < h || cy + h > Hh) continue;
+          if (occupied.some(([a, b, u, v]) => Math.abs(a - x) < u + w && Math.abs(b - cy) < v + h)) continue;
+          occupied.push([x, cy, w, h]);
+          text(l.text, x, cy, 13, true, colour);
+          return;
+        }
+      };
+      for (const { l, x, y, colour } of captions) caption(l, x, y, colour, 23 * dpr);
+      if (k > 2.2 * dpr) for (const l of place.labels) {
+        if (!seen(l.x, l.z)) continue;
+        const [x, y] = toScreen(l.x, l.z);
+        if (onScreen(x, y)) caption(l, x, y, '#f5dfb1', 0);
+      }
       title = snap && place.title ? place.title(snap[H.PY]) : place.name;
     } else if (this.ready) {
       g.imageSmoothingEnabled = true;
