@@ -277,7 +277,10 @@ const DELVE_CHARTS = new Map(DELVES.map((d) => [d, new Chart(d.key, d.name, (c) 
     c.landmarks.push({ x, z, text });
   }
   for (const r of d.rooms) {
-    const [x, z] = caveAt(r.x, r.z, d);
+    // The Cinderwell's centre is an open vent. Only the ring can
+    // be explored, so put its crown halfway across the approach side.
+    const offset = r.hole ? (r.r + r.hole) / 2 : 0;
+    const [x, z] = caveAt(r.x - offset, r.z, d);
     const text = r.name[0].toUpperCase() + r.name.slice(1);
     if (BOSSES.some(b => b.delve === d.key && b.room === r.id)) c.landmarks.push({ x, z, text, boss: true });
     else c.labels.push({ x, z, text });
