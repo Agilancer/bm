@@ -26,6 +26,23 @@ const hand = (m, up = 0.7, out = 0.5) => [m.x + Math.sin(m.yaw) * out * tall(m) 
 const from = (m, up, out) => { const h = hand(m, up, out); return { x: h[0], y: h[1], z: h[2], from: m }; };
 
 export const MOVES = {
+  // Two parallel cuts with a safe seam between them. The stitch through
+  // the seam lands last. All three lanes lock in when the arms come up.
+  suture(P, m, t, k) {
+    const yaw = yawTo(m, t), dx = Math.cos(yaw), dz = -Math.sin(yaw);
+    for (const side of [-1, 1, 0]) {
+      const offset = side * 2.3;
+      P.mark({ shape: 'line', x: m.x + dx * offset, z: m.z + dz * offset, yaw,
+        r: 13, w: .88, fuse: side ? 1.15 : 2.15, dmg: k * 1.4, knock: 1.5, elem: BONE, from: m, tag: 'suture' });
+    }
+  },
+  // The vents burst one after another along a fixed bearing. Sidestep
+  // instead of retreating down the trail.
+  kilnTrail(P, m, t, k) {
+    const yaw = yawTo(m, t);
+    for (let i = 1; i <= 5; i++) P.mark({ x: m.x + Math.sin(yaw) * i * 2.7, z: m.z + Math.cos(yaw) * i * 2.7,
+      r: 1.55, fuse: .8 + i * .2, dmg: k * 1.2, knock: 1, elem: FIRE, from: m, tag: 'kilnTrail' });
+  },
   // ---- stone ----
   /** A rock thrown overarm: a circle under you that follows a moment, then stays where it'll land. */
   rockLob(P, m, t, k) {
@@ -282,6 +299,36 @@ function whip(m, wind, swing = 0.5, settle = 0.55) {
 // By the bestiary's group (src/core/tripo-monsters.js GROUPS): the moves its monsters have besides their blows. cd: seconds
 // between them, from and to. near, far: how far off its mark has to be. clip: what the body plays as it does it (a roar,
 // unless it says). at: when in that the move goes off, in seconds.
+// Only these two residents in a street pack use special attacks. The
+// remaining patrol stays on ordinary attacks, even in the narrow alleys.
+const localMove = (move, near, far, clip = 'atk1', o) => ({ move, near, far, clip, cd: [10, 15], o });
+export const LOCAL_TRICKS = {
+  grave_stitcher: [localMove('suture', 3, 12)],
+  coffin_bearer: [localMove('quakeWave', 0, 7, 'jump', { reach: 11, elem: BONE })],
+  cinder_widow: [localMove('firepot', 4, 17)],
+  kiln_husk: [localMove('kilnTrail', 2, 13, 'atk2')],
+  pike_wight: [localMove('bloodLance', 4, 13)],
+  flayed_watchman: [localMove('wailRing', 0, 6)],
+  toll_eater: [localMove('shieldWall', 0, 6, 'bash')],
+  crown_leech: [localMove('seekers', 4, 15, 'atk2', { n: 2, elem: DRAIN })],
+  brine_walker: [localMove('frostRings', 3, 13)],
+  hookjaw: [localMove('sweep', 0, 4)],
+  wax_scholar: [localMove('kilnTrail', 4, 13)],
+  eye_collector: [localMove('seekers', 5, 18, 'atk2', { n: 2, elem: VOID })],
+  gut_cook: [localMove('venomCone', 0, 6)],
+  cleaver_saint: [localMove('bladeNova', 1, 10)],
+  spine_lancer: [localMove('bloodLance', 4, 15)],
+  red_bailiff: [localMove('knifeFan', 3, 16)],
+  carrion_bride: [localMove('boneMarch', 4, 14)],
+  talon_monk: [localMove('ram', 4, 12)],
+  gate_flayer: [localMove('suture', 3, 12)],
+  iron_parasite: [localMove('threads', 0, 9)],
+  veil_reaper: [localMove('howlWave', 2, 13)],
+  bell_tyrant: [localMove('stompRings', 0, 10, 'jump', { elem: STORM })],
+  root_ghoul: [localMove('threads', 0, 8)],
+  mire_hag: [localMove('spitFan', 4, 13)],
+};
+
 export const TRICKS = {
   Goblins: [{ move: 'knifeFan', cd: [6, 10], near: 3, far: 18, clip: 'atk2' }, { move: 'firepot', cd: [9, 14], near: 4, far: 20, clip: 'atk1' }],
   Kobolds: [{ move: 'rockLob', cd: [6, 10], near: 3, far: 20, clip: 'atk1' }, { move: 'fissure', cd: [9, 14], near: 0, far: 10, clip: 'atk3' }],

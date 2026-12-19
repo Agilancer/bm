@@ -47,6 +47,31 @@ export const kindOfGroup = (g) => TRIPO_KIND + GROUP_KEYS.indexOf(g);
 // (loot: what it drops and the experience it's worth, by drops.js and src/items/levels.js XP_OF: 5 the rank and file, 6 and 7
 // more, 8 a champion's, 1 a great beast's, 0 a dragon's hoard, as Velscour's black knight leaves.)
 export const MODEL_STATS = {
+  // The district's own residents keep their original paint under the street lamps.
+  grave_stitcher: { name: 'GRAVE STITCHER', pal: 'Base', hp: 102, damage: 12, reach: 2.1 },
+  coffin_bearer: { name: 'COFFIN BEARER', pal: 'Base', hp: 174, damage: 16, speed: 3.2, reach: 2.4, loot: 6 },
+  cinder_widow: { name: 'CINDER WIDOW', pal: 'Base', hp: 82, damage: 9, loot: 5 },
+  kiln_husk: { name: 'KILN HUSK', pal: 'Base', hp: 158, damage: 15, speed: 3, reach: 2.4, loot: 6 },
+  pike_wight: { name: 'PIKE WIGHT', pal: 'Base', hp: 175, damage: 17, reach: 2.9 },
+  flayed_watchman: { name: 'FLAYED WATCHMAN', pal: 'Base', hp: 124, damage: 15, speed: 4.9 },
+  toll_eater: { name: 'TOLL EATER', pal: 'Base', hp: 218, damage: 18, speed: 3.6 },
+  crown_leech: { name: 'CROWN LEECH', pal: 'Base', hp: 147, damage: 15, speed: 5.7 },
+  brine_walker: { name: 'BRINE WALKER', pal: 'Base', hp: 94, damage: 11, speed: 3.8 },
+  hookjaw: { name: 'HOOKJAW', pal: 'Base', hp: 124, damage: 13, reach: 2.2 },
+  wax_scholar: { name: 'WAX SCHOLAR', pal: 'Base', hp: 98, damage: 9, loot: 5 },
+  eye_collector: { name: 'EYE COLLECTOR', pal: 'Base', hp: 114, damage: 10, loot: 6 },
+  gut_cook: { name: 'GUT COOK', pal: 'Base', hp: 186, damage: 17, reach: 2.2, loot: 6 },
+  cleaver_saint: { name: 'CLEAVER SAINT', pal: 'Base', hp: 163, damage: 21, speed: 4.1 },
+  spine_lancer: { name: 'SPINE LANCER', pal: 'Base', hp: 212, damage: 19, reach: 3.1 },
+  red_bailiff: { name: 'RED BAILIFF', pal: 'Base', hp: 204, damage: 21 },
+  carrion_bride: { name: 'CARRION BRIDE', pal: 'Base', hp: 138, damage: 13 },
+  talon_monk: { name: 'TALON MONK', pal: 'Base', hp: 144, damage: 17, speed: 6.2, reach: 2.1 },
+  gate_flayer: { name: 'GATE FLAYER', pal: 'Base', hp: 232, damage: 23, reach: 2.7 },
+  iron_parasite: { name: 'IRON PARASITE', pal: 'Base', hp: 165, damage: 17, speed: 5.9 },
+  veil_reaper: { name: 'VEIL REAPER', pal: 'Base', hp: 212, damage: 24, reach: 2.8 },
+  bell_tyrant: { name: 'BELL TYRANT', pal: 'Base', hp: 326, damage: 25, speed: 3.2, reach: 3 },
+  root_ghoul: { name: 'ROOT GHOUL', pal: 'Base', hp: 81, damage: 10 },
+  mire_hag: { name: 'MIRE HAG', pal: 'Base', hp: 75, damage: 8, loot: 5 },
   // A 1.9 m young worm shares the giant's skin, not its four-metre bite or its whole-room breath.
   ps_mainworm: { hp: 105, damage: 13, reach: 1.65, breathRange: 6, breathDps: 7 },
   flesh_spider_demon: { name: 'FLESH DEMON', hp: 260, damage: 22, speed: 4.6, reach: 2.4, loot: 8 },
@@ -294,12 +319,12 @@ export const LAIRS = [
   { key: 'ph_gutter_nest', streets: true, lvl: 4, x: 9619, z: 406, r: 6, pick: SPIDERS, n: 4, pal: ['Base', 'Ashen'], xpScale: 0.4, names: { 'Giant Spiders': 'GUTTER SPIDER' } },
   // City State Phobos (src/core/east.js HAUNTS): where the dead, the Loyal and the other horrors keep inside the wall. The
   // street crowd keeps away from these (src/folk/people.js CROWD). His own in blood red, as everywhere in his area.
-  { ...HAUNT('phobos_boneyards'), lvl: 24, boss: ['skeleton_knight_giant', 'bone_golem'], pick: CHILDREN.concat(['plague_knight_black']), n: 5, pal: ['Bone-white', 'Ashen'] },
-  { ...HAUNT('phobos_cinder'), lvl: 24, pick: POSSESSED.concat(MANNEQUINS), n: 4, pal: ['Ashen', 'Corrupted'] },
-  { ...HAUNT('phobos_barracks'), lvl: 26, boss: VLANCERS, pick: VKNIGHTS, n: 5, pal: ['Bloodsoaked'] },
-  { ...HAUNT('phobos_approach'), lvl: 28, boss: VLORDS, pick: VKNIGHTS.concat(VLANCERS), n: 6, pal: ['Bloodsoaked'] },
-  { ...HAUNT('phobos_wharf'), lvl: 25, boss: ['worm_2'], pick: SPIDERS, n: 3, pal: ['Blighted', 'Abyssal'] },
-  { ...HAUNT('phobos_mages'), lvl: 27, boss: ['necromancer_lord_2'], pick: NECROS, n: 3, pal: ['Abyssal', 'Bloodsoaked'] },
+  { ...HAUNT('phobos_boneyards'), lvl: 24, boss: ['skeleton_knight_giant', 'bone_golem'], locals: ['grave_stitcher', 'coffin_bearer'], pick: CHILDREN.concat(['plague_knight_black']), n: 5, pal: ['Bone-white', 'Ashen'] },
+  { ...HAUNT('phobos_cinder'), lvl: 24, locals: ['cinder_widow', 'kiln_husk'], pick: POSSESSED.concat(MANNEQUINS), n: 4, pal: ['Ashen', 'Corrupted'] },
+  { ...HAUNT('phobos_barracks'), lvl: 26, boss: VLANCERS, locals: ['pike_wight', 'flayed_watchman'], pick: VKNIGHTS, n: 5, pal: ['Bloodsoaked'] },
+  { ...HAUNT('phobos_approach'), lvl: 28, boss: VLORDS, locals: ['toll_eater', 'crown_leech'], pick: VKNIGHTS.concat(VLANCERS), n: 6, pal: ['Bloodsoaked'] },
+  { ...HAUNT('phobos_wharf'), lvl: 25, boss: ['worm_2'], locals: ['brine_walker', 'hookjaw'], pick: SPIDERS, n: 3, pal: ['Blighted', 'Abyssal'] },
+  { ...HAUNT('phobos_mages'), lvl: 27, boss: ['necromancer_lord_2'], locals: ['wax_scholar', 'eye_collector'], pick: NECROS, n: 3, pal: ['Abyssal', 'Bloodsoaked'] },
   // Phobos's Outwall, the basin floor outside the moat (src/core/outskirts.js): what's got into the city's leavings. Each in its
   // own ground, off the Ditch Road and the paths to the places, so a party fights it there and not on the road. (Their ways in
   // are the Outwall's own paths, OUT_ROUTES: no lane laid. src/core/outskirts.js.)
@@ -315,11 +340,11 @@ export const LAIRS = [
   // delves. The scullions' yard north of the Kitchens, the garrison at drill between the Barracks hall and the Armoury, the
   // pale harpies that roost in the piers under the Crown Court, his lancers on the Sally road and what watches the Ash
   // Terrace at the world's edge. His own in blood red.
-  { key: 'castle_kitchens', lvl: 60, x: 10832, z: -188, r: 8, pick: POSSESSED, n: 4, pal: ['Ashen'] },
-  { key: 'castle_drill', lvl: 62, x: 10836, z: 186, r: 9, boss: VLANCERS, pick: VKNIGHTS, n: 5, pal: ['Bloodred'] },
-  { key: 'castle_undercourt', lvl: 78, x: 10986, z: 34, r: 10, boss: ['harpy_queen'], pick: ['harpy_undead_1', 'harpy_undead_2'], n: 4, pal: ['Skullwhite', 'Bone-white'] },
-  { key: 'castle_sally', lvl: 92, x: 11486, z: 38, r: 10, boss: VLORDS, pick: VLANCERS.concat(VKNIGHTS), n: 5, pal: ['Bloodred'] },
-  { key: 'castle_terrace', lvl: 100, x: 11586, z: 24, r: 9, boss: ['night_demon_red'], pick: ['night_demon_red', 'night_demon_black'], n: 3, pal: ['Bloodred', 'Sable'] },
+  { key: 'castle_kitchens', lvl: 60, x: 10832, z: -188, r: 8, locals: ['gut_cook', 'cleaver_saint'], pick: POSSESSED, n: 4, pal: ['Ashen'] },
+  { key: 'castle_drill', lvl: 62, x: 10836, z: 186, r: 9, boss: VLANCERS, locals: ['spine_lancer', 'red_bailiff'], pick: VKNIGHTS, n: 5, pal: ['Bloodred'] },
+  { key: 'castle_undercourt', lvl: 78, x: 10986, z: 34, r: 10, boss: ['harpy_queen'], locals: ['carrion_bride', 'talon_monk'], pick: ['harpy_undead_1', 'harpy_undead_2'], n: 4, pal: ['Skullwhite', 'Bone-white'] },
+  { key: 'castle_sally', lvl: 92, x: 11486, z: 38, r: 10, boss: VLORDS, locals: ['gate_flayer', 'iron_parasite'], pick: VLANCERS.concat(VKNIGHTS), n: 5, pal: ['Bloodred'] },
+  { key: 'castle_terrace', lvl: 100, x: 11586, z: 24, r: 9, boss: ['night_demon_red'], locals: ['veil_reaper', 'bell_tyrant'], pick: ['night_demon_red', 'night_demon_black'], n: 3, pal: ['Bloodred', 'Sable'] },
   // ---- The land filled in: something living at or near every place that isn't a safe town, and beside every road every
   // few hundred metres to a kilometre, off to one side where a traveller sees it (never on the road). Each country has its
   // own; they're fewer and weaker near Bellmourn, more and worse far out, and the far ones have their kinds' tricks.
@@ -359,7 +384,7 @@ export const LAIRS = [
   { key: 'fenway_drowned', x: -190, z: -2450, r: 6, pick: POSSESSED, n: 3, pal: ['Blighted', 'Abyssal'] },
   { key: 'mile_drowned', x: -420, z: -2610, r: 8, pick: POSSESSED.concat(CHILDREN), n: 5, pal: ['Blighted', 'Abyssal'] },
   { key: 'fen_east_harpies', x: 720, z: -3120, r: 8, pick: ['harpy_undead_1', 'harpy_undead_2'], n: 3, pal: ['Base', 'Blighted'] },
-  { key: 'fen_children', x: -700, z: -3560, r: 7, pick: CHILDREN, n: 4, pal: ['Blighted', 'Bone-white'] },
+  { key: 'fen_children', x: -700, z: -3560, r: 7, locals: ['root_ghoul', 'mire_hag'], pick: CHILDREN, n: 4, pal: ['Blighted', 'Bone-white'] },
   // The Rustwood: red goblins (a warband of seven under a champion), kobolds behind the quarry's face, spiders, a werebat.
   { key: 'abbey_rd_raiders', x: 2347, z: -1169, r: 7, pick: RED_GOBLINS, n: 4, pal: ['Base', 'Infernal'] },
   { key: 'quarry_kobolds', x: 3085, z: -1740, r: 7, boss: ['kobold_armored_3'], pick: KOBOLDS, n: 4, pal: ['Base', 'Infernal'] },
@@ -468,7 +493,9 @@ export const levelTough = (lvl) => { const n = Math.max(1, lvl) - 1; return { hp
 // boss; a pick list left empty, nobody).
 export function lairFor(l, roster) {
   const have = (ids) => (ids || []).filter((id) => roster[id]);
+  // The locals fill ordinary slots. With an older roster the normal roll
+  // fills each missing slot and the quest still has enough targets.
   const boss = have(l.boss), pick = have(l.pick);
   // (all: every body by name, one of each, the first its chief: a set piece's, src/core/setpieces.js.)
-  return { ...l, boss: boss.length ? boss : undefined, pick, n: pick.length ? l.n : 0, all: l.all ? have(l.all) : undefined };
+  return { ...l, locals: l.locals && have(l.locals), boss: boss.length ? boss : undefined, pick, n: pick.length ? l.n : 0, all: l.all ? have(l.all) : undefined };
 }

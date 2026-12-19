@@ -7,7 +7,7 @@ import { ArmsRig } from './anim.js';
 import { FieldCreature } from './field-creature.js';
 import { foeOf } from './foes.js';
 import { FOE } from './foespells.js';
-import { TRICKS, tryTrick } from './moves.js';
+import { LOCAL_TRICKS, TRICKS, tryTrick } from './moves.js';
 import { ELEM, FX } from './spells.js';
 import { parseGLB } from '../core/glb.js';
 import { dropFile, lanes } from '../core/files.js';
@@ -750,7 +750,7 @@ export class TripoWorld {
     const s = { ...g, ...own, ...(meta.wild ? { name: meta.name, ...meta.stat } : null) };
     if (meta.ai) s.ai = meta.ai;
     const H = meta.height;
-    const pal = meta.pal || lair.pal[Math.floor(Math.random() * lair.pal.length)];
+    const pal = meta.pal || own.pal || lair.pal[Math.floor(Math.random() * lair.pal.length)];
     const breath = meta.breath;
     // (What its kind is called down a delve that has its own names for them: the drowned, the sporelings. src/core/dungeon.js)
     const called = lair.delve && !lair.bossLair ? delveByKey(lair.delve)?.names?.[meta.group] : null;
@@ -760,7 +760,7 @@ export class TripoWorld {
       name: called || s.name, model: id, kind: kindOfGroup(meta.group), scale: 1, spawn: [x, z], yaw: Math.random() * Math.PI * 2,
       hp: s.hp * (boss ? 1.25 : 1) * (tough?.hp || 1), speed: s.speed, damage: s.damage * (tough?.damage || 1), reach: s.reach, bite: tough?.damage || 1,
       // Its kind's tricks, where the lair has them on (src/sim/moves.js).
-      tricks: lair.tricks ? meta.tricks || TRICKS[meta.group] || null : null, ai: lair.ai || (breath && s.ai !== 'caster' ? 'breather' : s.ai),
+      tricks: LOCAL_TRICKS[id] || (lair.tricks ? meta.tricks || TRICKS[meta.group] || null : null), ai: lair.ai || (breath && s.ai !== 'caster' ? 'breather' : s.ai),
       radius: clamp(H * (meta.kind === 'dragon' ? 0.22 : meta.kind === 'spider' ? 0.38 : 0.2), 0.35, 1.8), height: H,
       lootKind: s.loot, knock: H > 3 ? 4 : H > 2 ? 2.5 : 1.5, pause: s.ai === 'melee' && H < 1.5 ? 0.7 : 1,
       sight: meta.kind === 'dragon' ? 48 : s.ai === 'stalker' ? 34 : 24, leash: meta.kind === 'dragon' ? 120 : 70, roam: lair.r * 0.6 + 2,
@@ -835,7 +835,7 @@ export class TripoWorld {
     if (lair.all?.length) lair.all.forEach((id, i) => who.push([id, i === 0]));
     else {
       if (lair.boss) who.push([pick(lair.boss), true]);
-      for (let i = 0; i < lair.n; i++) who.push([pick(lair.pick), false]);
+      for (let i = 0; i < lair.n; i++) who.push([lair.locals?.[i] ?? pick(lair.pick), false]);
     }
     this.claimed = this.claimed || new Set();
     this.loading.add(lair);
