@@ -682,7 +682,7 @@ const fetchJSON = (path) => getFile(path, 'json');
 async function boot(msg) {
   const sim = new Sim();
   sim.lean = !!msg.lean;
-  if (msg.rigs) keepRigs(msg.rigs);
+  keepRigs(msg.rigs, msg.lean);
   const base = msg.base;
   setOpeningTerrain(msg.opening);
   if (msg.buffer) {

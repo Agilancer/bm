@@ -69,7 +69,7 @@ test('mips target only the requested array layer', () => {
 test('resizing decodes compressed bytes once and closes the full-size bitmap', async () => {
   const blob = {}, calls = [];
   let closed = 0;
-  const full = { width: 4096, height: 2048, close() { closed++; } }, small = {};
+  const full = { width: 4096, height: 2048, close() { closed++; } }, small = { width: 1024, height: 512 };
   globalThis.createImageBitmap = async (src, opts) => { calls.push([src, opts]); return src === blob ? full : small; };
   assert.equal(await decodeScaledBitmap(blob, TIERS.mobile.texScale), small);
   assert.equal(calls[1][0], full);
