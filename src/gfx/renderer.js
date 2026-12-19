@@ -119,6 +119,18 @@ const LINEAR_DEPTH = 'r16float';
 const DEPTH = 'depth32float';
 // The skinning pass's parameters (src/gfx/shaders.js SKIN Params): 48 bytes, the last 16 a head worn from another body.
 export const SKIN_PARAMS = 48;
+// One immutable upload for both passes. SKIN reads the first 48 bytes, and
+// the material shaders share its normal and UV. Keep the original bind position
+// (held weapons) and material piece distinct from the skinning flags.
+export const SKIN_DRAW = {
+  arrayStride: 64, attributes: [
+    { shaderLocation: 1, offset: 48, format: 'float32x3' },
+    { shaderLocation: 2, offset: 60, format: 'uint32' },
+    { shaderLocation: 3, offset: 40, format: 'float32x2' },
+    { shaderLocation: 4, offset: 16, format: 'float32x3' },
+  ],
+};
+
 const FLAT = { iron: 100, flame: 101, water: 102, fruit: 103, fruit2: 104, white: 106, tile: 107, glow: 108, cascade: 109, lake: 110, falls: 111, ice: 112, seal: 113, obsidian: 114, gold: 115, voidglass: 116, magma: 117, rune: 118, storm: 119 };
 // A painting in another light (src/core/sites.js): its layer plus a thousand times which (materials.js STATIC).
 const TINTS = { dark: 1, pale: 2, frost: 3, mire: 4, spore: 5, void: 6, slate: 7, blood: 8, moss: 9, umber: 10, soot: 11, eve: 12, char: 13, royal: 14, forest: 15 };
@@ -215,6 +227,23 @@ function spinStaff(prim, a) {
   prim.pos = pos; prim.nrm = nrm;
 }
 
+// Match the terrain shader to the world's dimensions and stone layers.
+export function landShader(code, names) {
+  const p2L = (name) => String(Math.max(0, names.indexOf(name)));
+  return code.replaceAll('FAR_SPAN', FAR_SPAN_WGSL).replaceAll('FAR_ORG', FAR_ORG_WGSL)
+    .replaceAll('P2_CLIFF_L', p2L('p2_granite_cliff')).replaceAll('P2_COLS_L', p2L('p2_basalt_columns'))
+    .replaceAll('P2_SCREE_L', p2L('p2_scree')).replaceAll('P2_GRASS_L', p2L('p2_dead_grass'));
+}
+
+// Each worker transfers its own buffer per map and band. Queue writes copy
+// the bytes immediately, so the load promises needn't hold a second map.
+export function uploadLandBand(queue, texture, rowStart, data) {
+  const bytesPerRow = texture.width * 4;   // rgba8unorm or r32float
+  queue.writeTexture({ texture, origin: [0, rowStart] }, data, { bytesPerRow },
+    [texture.width, data.byteLength / bytesPerRow]);
+  dropFile(data.buffer);
+}
+
 export class Renderer {
   constructor(gpu, canvas, pool) {
     this.gpu = gpu;
@@ -247,7 +276,7 @@ export class Renderer {
     this.flash = 0;
     // Mid-afternoon going gold, over the shoulder as you come up the road, so plate and faces read.
     this.hour = DAWN_HOUR;
-    this.farSize = gpu.tier.lean ? 1024 : 2048;   // (rows; farWide texels along each, at much the same metres a texel)
+    this.farSize = gpu.tier.farSize ?? (gpu.tier.lean ? 1024 : 2048);   // (rows; farWide texels along each, at much the same metres a texel)
     this.farWide = this.farSize * 1.5;
     this.sunDir = norm3(-0.78, 0.5, 0.38);
     this.splits = gpu.tier.splits || [12, 38, 130];
@@ -367,11 +396,12 @@ export class Renderer {
     // (The colours whole blocks of 4 a side where they're packed, src/gfx/astc.js: its check done first, as it may be off.)
     await this.astc.ready;
     if (this.astc.why) { console.warn(`graphics: pictures left plain, the ASTC packing turned itself off: ${this.astc.why}`); noteEvent('phone pictures left unpacked'); }
-    const q = this.astc.on ? 4 : 1, sized = (n) => Math.max(q, Math.round(n * tier.texScale / q) * q);
-    const p2w = sized(p2.size[0]), p2d = Math.round(p2.detail[0] * tier.texScale);
+    const worldScale = tier.worldScale ?? tier.texScale;
+    const q = this.astc.on ? 4 : 1, sized = (n) => Math.max(q, Math.round(n * worldScale / q) * q);
+    const p2w = sized(p2.size[0]), p2d = Math.round(p2.detail[0] * worldScale);
     const tw = sized(manifest.size[0]), th = sized(manifest.size[1]);
-    const dw = Math.round(manifest.detail[0] * tier.texScale), dh = Math.round(manifest.detail[1] * tier.texScale);
-    const gs = sized(1024), gd = Math.round(512 * tier.texScale);
+    const dw = Math.round(manifest.detail[0] * worldScale), dh = Math.round(manifest.detail[1] * worldScale);
+    const gs = sized(1024), gd = Math.round(512 * worldScale);
 
     // ---- the land, in the pool's threads ----
     // Terrain and the ground maps, cut into bands of a few rows: a thread is never long on one, so the pictures it's also
@@ -387,8 +417,29 @@ export class Renderer {
     this.terrainArgs = { opening: this.openingEnabled, n: tier.terrainN, extent: 2400, patches };
     this.landAt = [0, 0]; this.landHere = null; this.landBusy = false;
     const terrainJob = land('terrain', this.terrainArgs), forestJob = land('forest', { opening: this.openingEnabled, reach: FOREST_REACH });
-    for (let r = 0; r < GROUND_SIZE; r += BAND) groundJobs.push(land('ground', { opening: this.openingEnabled, size: GROUND_SIZE, half: GROUND_HALF, colliders: groundColliders, rowStart: r, rowEnd: Math.min(GROUND_SIZE, r + BAND) }));
-    for (let r = 0; r < this.farSize; r += BAND) farJobs.push(land('farground', { opening: this.openingEnabled, size: this.farSize, wide: this.farWide, half: FAR_HALF, span: FAR_WIDE, rowStart: r, rowEnd: Math.min(this.farSize, r + BAND) }));
+    const map = (w, h, format = 'rgba8unorm') => device.createTexture({
+      size: [w, h], format, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+    });
+    this.groundMap = map(GROUND_SIZE, GROUND_SIZE);
+    this.heightTex = map(GROUND_SIZE, GROUND_SIZE, 'r32float');
+    this.farMap = map(this.farWide, this.farSize);
+    this.farTint = map(this.farWide, this.farSize);
+    this.farKind = map(this.farWide, this.farSize);
+    const groundBand = ({ rowStart, data, heights }) => {
+      uploadLandBand(device.queue, this.groundMap, rowStart, data);
+      uploadLandBand(device.queue, this.heightTex, rowStart, heights);
+    };
+    const farBand = ({ rowStart, data, tint, kind }) => {
+      uploadLandBand(device.queue, this.farMap, rowStart, data);
+      uploadLandBand(device.queue, this.farTint, rowStart, tint);
+      uploadLandBand(device.queue, this.farKind, rowStart, kind);
+    };
+    for (let r = 0; r < GROUND_SIZE; r += BAND) groundJobs.push(land('ground', {
+      opening: this.openingEnabled, size: GROUND_SIZE, half: GROUND_HALF, colliders: groundColliders, rowStart: r, rowEnd: Math.min(GROUND_SIZE, r + BAND),
+    }).then(groundBand));
+    for (let r = 0; r < this.farSize; r += BAND) farJobs.push(land('farground', {
+      opening: this.openingEnabled, size: this.farSize, wide: this.farWide, half: FAR_HALF, span: FAR_WIDE, rowStart: r, rowEnd: Math.min(this.farSize, r + BAND),
+    }).then(farBand));
     const landJobs = timed('the land worked out', Promise.all([terrainJob, forestJob, Promise.all(farJobs), Promise.all(groundJobs)]));
     landJobs.catch(() => {});
 
@@ -400,7 +451,7 @@ export class Renderer {
 
     // ---- the pictures ----
     steps.add(manifest.layers.length * 2 + manifest.ground.length * 2 + p2.layers.length * 2);
-    const shrink = tier.texScale !== 1;
+    const shrink = worldScale !== 1;
     const decode = (name, width, height) => {
       const url = `${base}assets/game/tex/${name}.webp`;
       return watched(url, pool.run('decode', { url, ...(shrink ? { width, height } : {}) })).then((b) => { tick(); return b; });
@@ -475,10 +526,7 @@ export class Renderer {
 
     // ---- putting it together ----
     [this.colorArr, this.detailArr, this.groundColor, this.groundDetail, this.p2Color, this.p2Detail] = await worldPictures;
-    const [terrain, forest, farRows, rows] = await landJobs;
-    this.farMap = device.createTexture({ size: [this.farWide, this.farSize], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
-    this.farTint = device.createTexture({ size: [this.farWide, this.farSize], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
-    this.farKind = device.createTexture({ size: [this.farWide, this.farSize], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+    const [terrain, forest] = await landJobs;
     // Every road and path in the land, for the ground's shader to draw sharp at any distance: the stretches, and which lie in each
     // 64 m square (src/core/roads.js roadSegments).
     {
@@ -486,19 +534,6 @@ export class Renderer {
       this.ways = rs;   // (and for what the shield rides over: src/ui/places.js boardGround)
       this.roadIdx = makeBuffer(device, rs.idx, GPUBufferUsage.STORAGE);
       this.roadSeg = makeBuffer(device, rs.seg.length ? rs.seg : new Float32Array(8), GPUBufferUsage.STORAGE);
-    }
-    for (const row of farRows) {
-      const rowsN = row.data.length / 4 / this.farWide;
-      device.queue.writeTexture({ texture: this.farMap, origin: [0, row.rowStart] }, row.data, { bytesPerRow: this.farWide * 4 }, [this.farWide, rowsN]);
-      device.queue.writeTexture({ texture: this.farTint, origin: [0, row.rowStart] }, row.tint, { bytesPerRow: this.farWide * 4 }, [this.farWide, rowsN]);
-      device.queue.writeTexture({ texture: this.farKind, origin: [0, row.rowStart] }, row.kind, { bytesPerRow: this.farWide * 4 }, [this.farWide, rowsN]);
-    }
-    this.groundMap = device.createTexture({ size: [GROUND_SIZE, GROUND_SIZE], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
-    this.heightTex = device.createTexture({ size: [GROUND_SIZE, GROUND_SIZE], format: 'r32float', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
-    for (const row of rows) {
-      const h = row.data.length / 4 / GROUND_SIZE;
-      device.queue.writeTexture({ texture: this.groundMap, origin: [0, row.rowStart] }, row.data, { bytesPerRow: GROUND_SIZE * 4 }, [GROUND_SIZE, h]);
-      device.queue.writeTexture({ texture: this.heightTex, origin: [0, row.rowStart] }, row.heights, { bytesPerRow: GROUND_SIZE * 4 }, [GROUND_SIZE, h]);
     }
     this.terrainVB = makeBuffer(device, terrain.verts, GPUBufferUsage.VERTEX);
     this.terrainIB = makeBuffer(device, terrain.idx, GPUBufferUsage.INDEX);
@@ -1139,10 +1174,8 @@ export class Renderer {
     const { device } = this;
     let nv = 0, ni = 0;
     for (const p of prims) { nv += p.pos.length / 3; ni += p.idx.length; }
-    const src = new ArrayBuffer(nv * 48);
+    const src = new ArrayBuffer(nv * SKIN_DRAW.arrayStride);
     const f = new Float32Array(src), u = new Uint32Array(src);
-    const side = new ArrayBuffer(nv * 36);
-    const sf = new Float32Array(side), su = new Uint32Array(side);
     const indices = new Uint32Array(ni);
     const ranges = [];
     let vo = 0, io = 0, bindR = 0;
@@ -1151,7 +1184,7 @@ export class Renderer {
       ranges.push({ first: io, count: p.idx.length });
       const n = p.pos.length / 3;
       for (let i = 0; i < n; i++) {
-        const o = vo * 12, s = vo * 9;
+        const o = vo * 16;
         f[o] = p.pos[i * 3]; f[o + 1] = p.pos[i * 3 + 1]; f[o + 2] = p.pos[i * 3 + 2]; f[o + 3] = p.flex ? p.flex[i] : 0;
         f[o + 4] = p.nrm[i * 3]; f[o + 5] = p.nrm[i * 3 + 1]; f[o + 6] = p.nrm[i * 3 + 2];
         u[o + 7] = (p.skirtDirection?.[i] ?? p.skinTag?.[i] ?? p.piece?.[i] ?? 0) | (p.srcFlag?.[i] ?? 0);
@@ -1167,18 +1200,15 @@ export class Renderer {
         u[o + 9] = w0 | (w1 << 8) | (w2 << 16) | (w3 << 24);
         f[o + 10] = p.uv[i * 2]; f[o + 11] = p.uv[i * 2 + 1];
         const sp = p.sidePos || p.pos;
-        sf[s] = sp[i * 3]; sf[s + 1] = sp[i * 3 + 1]; sf[s + 2] = sp[i * 3 + 2];
-        su[s + 3] = p.piece ? p.piece[i] : 0;
-        sf[s + 4] = p.uv[i * 2]; sf[s + 5] = p.uv[i * 2 + 1];
-        sf[s + 6] = p.nrm[i * 3]; sf[s + 7] = p.nrm[i * 3 + 1]; sf[s + 8] = p.nrm[i * 3 + 2];
+        f[o + 12] = sp[i * 3]; f[o + 13] = sp[i * 3 + 1]; f[o + 14] = sp[i * 3 + 2];
+        u[o + 15] = p.piece ? p.piece[i] : 0;
         // (How far the bind pose reaches from the body's origin, for the shadow cascades' culling: shadowcull.js.)
         bindR = Math.max(bindR, Math.hypot(p.pos[i * 3], p.pos[i * 3 + 1], p.pos[i * 3 + 2]));
         vo++;
       }
       for (let i = 0; i < p.idx.length; i++) indices[io++] = p.idx[i] + base;
     }
-    const srcBuf = makeBuffer(device, new Float32Array(src), GPUBufferUsage.STORAGE);
-    const sideVB = makeBuffer(device, new Float32Array(side), GPUBufferUsage.VERTEX);
+    const srcBuf = makeBuffer(device, f, GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX);
     const IB = makeBuffer(device, indices, GPUBufferUsage.INDEX);
     const outBuf = device.createBuffer({ size: nv * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX });
     const palette = device.createBuffer({ size: jointCount * 32, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
@@ -1187,7 +1217,7 @@ export class Renderer {
       { binding: 0, resource: { buffer: params } }, { binding: 1, resource: { buffer: palette } },
       { binding: 2, resource: { buffer: srcBuf } }, { binding: 3, resource: { buffer: outBuf } },
     ] });
-    return { count: nv, indices: ni, ranges, sideVB, IB, srcBuf, outBuf, palette, params, bg, jointCount, bindR };
+    return { count: nv, indices: ni, ranges, sideVB: srcBuf, IB, srcBuf, outBuf, palette, params, bg, jointCount, bindR };
   }
 
   // A coarser index list over the same skinned vertices. On a phone, of the cell given: for every shadow, and for bodies
@@ -2177,12 +2207,7 @@ export class Renderer {
     const layout = (...g) => device.createPipelineLayout({ bindGroupLayouts: g });
     const module = (code) => this.shader(code);
 
-    // (The cliffs' stone by its layer in the PH2 pack: src/gfx/materials.js TERRAIN.)
-    const p2L = (name) => String(Math.max(0, this.p2.names.indexOf(name)));
-    const landCode = (code) => code.replaceAll('FAR_SPAN', FAR_SPAN_WGSL).replaceAll('FAR_ORG', FAR_ORG_WGSL)
-      .replaceAll('P2_CLIFF_L', p2L('p2_granite_cliff')).replaceAll('P2_COLS_L', p2L('p2_basalt_columns'))
-      .replaceAll('P2_SCREE_L', p2L('p2_scree')).replaceAll('P2_GRASS_L', p2L('p2_dead_grass'));
-    const terrainMod = module(landCode(TERRAIN));
+    const terrainMod = module(landShader(TERRAIN, this.p2.names));
     this.pTerrain = device.createRenderPipeline({
       layout: layout(this.bgl0, this.bglArr2),
       vertex: { module: terrainMod, entryPoint: 'vs', buffers: [{ arrayStride: 24, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }] }] },
@@ -2191,7 +2216,7 @@ export class Renderer {
       depthStencil: depth(), multisample: ms,
     });
     // The cliffs' skin round Phobos (src/gfx/cliffs.js): the land's own shader, its vertices a little toward the eye.
-    const cliffMod = module(landCode(TERRAIN_CLIFF));
+    const cliffMod = module(landShader(TERRAIN_CLIFF, this.p2.names));
     this.pTerrainCliff = device.createRenderPipeline({
       layout: layout(this.bgl0, this.bglArr2),
       vertex: { module: cliffMod, entryPoint: 'vs', buffers: [{ arrayStride: 36, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x3' }] }] },
@@ -2223,7 +2248,7 @@ export class Renderer {
     const armorMod = module(ARMOR);
     const skinnedVB = [
       { arrayStride: 16, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }] },
-      { arrayStride: 36, attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x3' }, { shaderLocation: 2, offset: 12, format: 'uint32' }, { shaderLocation: 3, offset: 16, format: 'float32x2' }, { shaderLocation: 4, offset: 24, format: 'float32x3' }] },
+      SKIN_DRAW,
     ];
     this.pArmor = device.createRenderPipeline({
       layout: layout(this.bgl0, this.bglArmor),
@@ -2251,7 +2276,7 @@ export class Renderer {
       depthStencil: depth(), multisample: ms,
     });
     const vmMod = module(VIEWMODEL);
-    const vmVB = [skinnedVB[0], { arrayStride: 36, attributes: skinnedVB[1].attributes.slice(0, 3) }];
+    const vmVB = [skinnedVB[0], { arrayStride: SKIN_DRAW.arrayStride, attributes: SKIN_DRAW.attributes.slice(0, 3) }];
     this.pVM = device.createRenderPipeline({
       layout: layout(this.bgl0, this.bglArmor),
       vertex: { module: vmMod, entryPoint: 'vs', buffers: vmVB },

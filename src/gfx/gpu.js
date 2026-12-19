@@ -118,7 +118,11 @@ export function isMobileDevice(nav = navigator) {
 export function iosTier(light = 0) {
   light = Math.min(2, Math.max(0, Math.floor(light || 0)));
   const tier = lighten(TIERS.mobile, light);
+  // Bound the three distant-land maps even on first launch. After a reset
+  // also trim the six always-resident world texture arrays, independently
+  // of the view model and the pixel size of the canvas and UI.
   return { ...tier, maxPixels: Math.min(tier.maxPixels, 600000 - light * 100000),
+    farSize: [768, 640, 512][light], worldScale: [tier.texScale, 3 / 16, 5 / 32][light],
     shadowSize: Math.min(tier.shadowSize, light ? 512 : 768), bloodSize: 512,
     phobosKeep: Math.min(tier.phobosKeep, 4), tripoModels: Math.min(tier.tripoModels, 3) };
 }
