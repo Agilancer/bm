@@ -100,6 +100,8 @@ test('the GPU out of memory: the next start is lighter, on a phone or a PC, howe
 test('a phone that lost its GPU loads lighter next time; a start out of sight is no death', () => {
   beginRun(new URLSearchParams('light=0'));
   noteRun({ stage: 'playing', mins: 30, ended: 'gpu' });
+  heard.win.pagehide();
+  assert.equal(last().ended, 'gpu', 'returning to title preserves the reason');
   const a = beginRun();
   assert.equal(a.died, null, "the game's own reload, not a death");
   assert.equal(a.light, 1, 'but lighter, long into play as it was');

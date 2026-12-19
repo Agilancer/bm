@@ -1,15 +1,13 @@
-// The cave, told on one clock (docs/OPENING-SCRIPT.md): what she says from the flash to the name prompt, the
-// silences and moves between, and the moments the rest of the game keys off, laid end to end by how long each line takes
-// to say. A recorded line takes its recording's length (src/core/voiced.js); one not yet recorded, her measured pace. So
-// the scene re-times itself as the recordings come in. (Shared by the sim, the screen, the sound and the cave's drawing.)
+// One reading clock for the scene, the actors, light and sound. speechSecs is for
+// the offline recording tools. In play, lay uses readSecs even for recorded lines.
 import { VOICE_SECONDS } from './voiced.js';
 import { voiceKey } from './voicekey.js';
 
 // Before the flash, set by hand: your eyes come open (if hazy) at GLAMOUR_AT, and the flash breaks the glamour at SWAP_AT.
 export const GLAMOUR_AT = 7.6;
-export const SWAP_AT = 22.0;
-const OLD = 'LisandraWitch', YOUNG = 'Lisandra';
-const GAP = 0.45;           // s between one line and the next, unless a line says otherwise
+export const SWAP_AT = 19.4;
+const YOUNG = 'Lisandra';
+const GAP = 0.38;           // s between one line and the next, unless a line says otherwise
 const MAX_SUB = 90;         // characters a subtitle holds; a longer line is shown in parts
 
 // How long a line takes her to say: its recording, or her pace (the old voice about 11.8 characters a second on long
@@ -29,84 +27,60 @@ export function speechSecs(voice, text) {
 export const READ_CPS = 15;
 export const readSecs = (text) => text.length / READ_CPS + 0.6;
 
-// A scene, in order. w: seconds of silence (her moves) before; m: a moment named there; hold: seconds held after the
-// moment, before what comes next. A line: its words, and as in opening-script.js (emote, feel, big, mutter, say); eye: the
-// view eases back to her for it; gap: seconds to the next instead of GAP; young: said in her young voice.
-// The cave, from the flash to the name prompt.
+// She has given the same speech forty-three times. This is where it goes wrong.
 const STORY = [
-  // Seen. She snatches her hand back and scrambles two steps away, her hands up; then they come down, slowly.
-  { w: 1.6, m: 'oh', text: '…You’re looking straight at me.' },
-  { w: 0.5, m: 'drop', text: 'Not at the girl. At me.', emote: 'sweat', feel: 2.2 },
-  // The snap. She backs away among her things, working her cold fingers, and raises the right hand at you.
-  { w: 0.5, m: 'backOff', hold: 2.4 },
-  { m: 'aim', text: 'Stay where you are. I want a proper look at you.' },
-  // SNAP. The door's hum cuts dead; a breath of silence; the candles catch in a wave from her hand, past you, and the
-  // fire in her hearth with them: light, to see you by.
-  { w: 0.3, m: 'snap', hold: 1.0 },
-  { m: 'candles', hold: 1.8 },
-  // She comes back through her things, watching your eyes the whole way, stops close, and leans in.
-  { m: 'comeBack', hold: 3.0 },
-  { m: 'lean', text: 'Everyone who came through that door before you saw the girl.', eye: true },
-  { text: 'You’re the first who’s seen the old woman underneath.' },
-  // And then she sees your hand: embers on your knuckles.
-  { w: 0.6, m: 'steps', text: '…And what is that in your hand? Look down.', eye: true, emote: 'question', feel: 1.8 },
-  // The view tips down to your staff. Cast, and a spark leaps to the nearest candle; or it goes on its own after the wait.
-  { m: 'hands', hold: 1.1 },
-  // (A first time, mid-scene, finding the key takes a while: she waits, eggs you on, and only then does it go by itself.)
-  { m: 'cast', hold: 7.0 },
-  { m: 'goOn', text: 'Go on. Throw it.' },
-  { w: 2.4, m: 'spark', hold: 1.6 },
-  { m: 'magic', text: 'Magic. Nobody has been born with that since the Dark Lord drank it all, to live.' },
-  // Who she is. Her hand to her heart, and a slow, stiff bow. Her name comes up.
-  { w: 0.5, m: 'bow', hold: 1.3 },
-  { m: 'named', text: 'My name is Lisandra. The girl was a glamour. Nobody follows an old woman into a war.' },
-  // The old story, told at her hearth: she crosses to it, holds her hands to the fire, and tells it into the flames; then
-  // turns, and her hand goes out past you, at the door you came through.
-  { w: 0.5, m: 'toHearth', text: 'Two hundred years ago, a stranger broke the Dark Lord Velscour on his own throne.' },
-  { w: 0.3, m: 'turn', text: 'We called him Tessariel. He left by that door, and swore to come back if his enemy ever rose.' },
-  { w: 0.3, text: 'Forty years ago, the Dark Lord rose. I’ve called through that door every night since.' },
-  // The forty-three. She looks down the room to the ledger on its stand by the tunnel; then at the floor.
-  { w: 0.6, m: 'ledger', text: 'A season ago, the door began to answer. Forty-three times, and always the wrong person.' },
-  { text: 'I told each of them what I told you, and sent them off to fight him.' },
-  { w: 0.4, m: 'shame', text: 'I had stopped believing the real one would come.', mutter: true, emote: 'gloom', feel: 2.6 },
-  // Back across the cave to you.
-  { w: 0.7, m: 'toYou', text: 'But you saw through me. And you came through with fire in your hand.', eye: true },
-  // Who you are. A slow half circle round you, to stand between you and the door.
-  { w: 0.4, m: 'round', text: 'So I’ll say it again, and this time it’s true.', eye: true },
-  // On the name, the door's hum comes back for one breath, the portal swells and every flame leans toward you.
-  { w: 1.2, m: 'reveal', text: 'You are Tessariel. You said you’d come back, and you have.', eye: true },
-  { w: 1.0, m: 'after' },
-  // What to do. She points down the cave, to the tunnel and the world.
-  { w: 0.5, m: 'pointOut', text: 'Take the Long Road down the hill to Bellmourn. They need help there, and you need practice.' },
-  // The name. She comes round in front of you, and only now holds out her hand: the old one.
-  { w: 0.5, m: 'toOffer', hold: 2.6 },
-  { m: 'offer', text: 'Tessariel is what we called you. What did they call you, on the far side?', eye: true },
-  { w: 0.5, m: 'prompt' },
+  { w: 1.45, m: 'oh', text: 'Why did you flinch?' },
+  { w: 0.25, m: 'drop', text: 'Oh. You can see the wrinkles.', mutter: true },
+  { m: 'backOff', hold: 2.25 },
+  { m: 'aim', text: 'Let me see you, then.' },
+  { m: 'snap', hold: 0.85 },
+  { m: 'candles', hold: 1.45 },
+  { m: 'comeBack', hold: 3.05 },
+  { m: 'lean', text: 'Forty-three came through before you. My glamour fooled them all.', eye: true },
+  { w: 0.2, m: 'steps', text: 'There’s fire on your fingers. Try the candle.', eye: true },
+  { m: 'hands', hold: 0.9 },
+  { m: 'cast', hold: 4.5 },
+  { m: 'goOn', text: 'Just a spark.' },
+  { w: 1.7, m: 'spark', hold: 1.4 },
+  { m: 'magic', text: 'Real fire. Velscour took the last of ours.' },
+  { w: 0.25, m: 'bow', hold: 1.25 },
+  { m: 'named', text: 'Lisandra. I used to carry your lantern.' },
+  // Give her time to cross to the hearth and get her hands to the fire.
+  { w: 0.25, m: 'toHearth', text: 'Two hundred years ago you broke Velscour on his throne. I held the light.' },
+  { m: 'turn', text: 'You left through that door. “If he rises, call me.”' },
+  { text: 'He’s had his throne back forty years. I’ve called every night.' },
+  { w: 0.35, m: 'ledger', text: 'See that book? Forty-three names, in my hand.' },
+  { text: 'I gave each a sword. Told each one they were you.' },
+  { w: 0.25, m: 'shame', text: 'By the third, I knew I was lying.', mutter: true },
+  { w: 0.6, m: 'toYou', text: 'They woke in ditches, miles apart. You woke here, in the circle.', eye: true, hold: 0.55 },
+  { m: 'round', text: 'And you saw me.', eye: true },
+  { w: 0.4, m: 'reveal', text: 'Tessariel. You kept your word.', eye: true },
+  { w: 0.6, m: 'after' },
+  { m: 'pointOut', text: 'Take the Long Road to Bellmourn. The dead are on it again.' },
+  { m: 'toOffer', hold: 1.1 },
+  { m: 'offer', text: 'Before I write a thing… what’s your name?', eye: true },
+  { w: 0.25, m: 'prompt' },
 ];
 
-// She takes the name where she stands, and sends you out ahead of her. You can't look or walk till she's done.
 const HERD_STORY = [
-  { w: 0.3, m: 'name', text: '{name}.', say: '', secs: 1.6 },
-  { w: 0.3, m: 'book', text: 'Good. That goes in the book: the first name in it I didn’t choose.' },
-  { w: 0.4, m: 'point', text: 'The way out is down that tunnel. Go on ahead of me.' },
-  { w: 0.3, m: 'go' },
+  { w: 0.2, m: 'name', text: '{name}.', say: '', secs: 1.6 },
+  { m: 'book', text: 'I’ll put that down exactly as you said it.' },
+  { m: 'point', text: 'Through the tunnel. I’ll follow.' },
+  { m: 'go' },
   { w: 0.1, m: 'control' },
   { w: 0.5, m: 'end' },
 ];
 
-// The ledge, once she's out of the dust and has had it out with you (from FALL_FROM: before that the scene is set by
-// hand, to the falling rock). She's lovely again, in the sun, and says the rest in her young voice.
+// Outside, after she has checked you for injuries.
 export const FALL_FROM = 15.2;
 const FALL_STORY = [
-  { m: 'rubble', text: 'Two hundred years I kept that door open. You walk through it once, and it lets go.' },
-  { text: 'It was only ever waiting for you.', mutter: true },
-  // Back to you, and she catches you looking; then down at her own hands, in the sun.
-  { w: 1.0, m: 'catch', text: '…Why are you staring at me like that?', emote: 'question', feel: 2.2 },
-  { w: 0.9, m: 'sun', text: 'Oh. The sun. That’s no glamour: daylight gives me back the face I had when I took up the door.' },
-  // (Lost her home: she says so on the road, with the kettle. What she'll be in town is her first line on the way down.)
-  { w: 0.8, m: 'home', hold: 2.6 },
-  { m: 'coming', text: 'So I’m coming to Bellmourn with you, {name}. Somebody has to get you down this road in one piece.', say: 'So I’m coming to Bellmourn with you. Somebody has to get you down this road in one piece.' },
-  { w: 0.6, m: 'end' },
+  { m: 'rubble', text: 'I kept that door open for two hundred years.' },
+  { text: 'It only had to let you through.', mutter: true },
+  { w: 0.6, m: 'catch', text: 'What is it? My face?' },
+  { w: 0.3, m: 'sun', text: 'Daylight. It gives me back the years I spent at the door.' },
+  { w: 0.4, m: 'home', hold: 2.1 },
+  { m: 'coming', text: 'Well, {name}. I’ll walk you down to Bellmourn.', say: 'Well. I’ll walk you down to Bellmourn.' },
+  { w: 0.4, m: 'end' },
 ];
 
 // A line too long for one subtitle is shown in parts, split at a sentence break (or a comma), each up when her voice gets
@@ -126,7 +100,7 @@ function parts(text, secs) {
 }
 
 // Laid out: a scene's lines (as opening-script.js has them), and when each of its moments comes.
-function lay(story, from, voice) {
+function lay(story, from) {
   const marks = {}, lines = [];
   let t = from, named = false;
   for (const e of story) {
@@ -135,7 +109,7 @@ function lay(story, from, voice) {
     if (e.m === 'named') named = true;
     if (e.text) {
       // (As long as it takes to read: her words are read, not heard. Her recordings aren't played.)
-      const said = e.say ?? e.text, secs = e.secs ?? readSecs(e.text);
+      const secs = e.secs ?? readSecs(e.text);
       const { w, m, hold, gap, eye, ...rest } = e;
       lines.push({ ...rest, at: Math.round(t * 100) / 100, dur: Math.max(1.5, secs + 0.35, e.text.length / 15), secs, eye: !!eye, named, parts: parts(e.text, secs) });
       t += secs + (gap ?? GAP);
@@ -144,13 +118,13 @@ function lay(story, from, voice) {
   }
   return { marks, lines };
 }
-const cave = lay(STORY, SWAP_AT, OLD), herd = lay(HERD_STORY, 0, OLD), fall = lay(FALL_STORY, FALL_FROM, YOUNG);
+const cave = lay(STORY, SWAP_AT), herd = lay(HERD_STORY, 0), fall = lay(FALL_STORY, FALL_FROM);
 export const CAVE = cave.marks, CAVE_LINES = cave.lines;
 export const HERD = herd.marks, HERD_LINES = herd.lines;
 export const FALL = fall.marks, FALL_LINES = fall.lines;
 export const SNAP_AT = CAVE.snap;          // her snap: the drone cuts dead
 export const CANDLES_AT = CAVE.candles;    // the candles pop alight
-export const REVEAL_AT = CAVE.reveal;      // "You are Tessariel.": the door breathes once more
+export const REVEAL_AT = CAVE.reveal;      // The door breathes once more.
 export const CAST_AT = CAVE.cast;          // the spark waits on you from here,
 export const SPARK_AT = CAVE.spark;        // and goes on its own here
 export const NAME_AT = CAVE.prompt;        // the name prompt

@@ -32,9 +32,9 @@ const valley = () => [ESCORT_TO[0], terrainHeight(ESCORT_TO[0], ESCORT_TO[1]) + 
 // which makes you screw them up for a moment before they fly open.
 function lidsAt(t) {
   if (t >= SWAP_AT) return lerp(0.78, 1, clamp((t - SWAP_AT) / 0.12, 0, 1)) - 0.42 * bump(t, SWAP_AT + 0.05, SWAP_AT + 0.18, SWAP_AT + 0.35, SWAP_AT + 0.9);
-  const flutter = (k) => 1 + 0.06 * Math.sin(t * 9.0 + k) * Math.sin(t * 3.1);
+  const flutter = (k) => 1 + 0.025 * Math.sin(t * 9.0 + k) * Math.sin(t * 3.1);
   return 0.15 * bump(t, 3.0, 3.5, 3.9, 4.4) + 0.4 * bump(t, 4.7, 5.3, 6.0, 6.5) * flutter(1)
-    + (0.7 + 0.08 * smoothstep(GLAMOUR_AT, SWAP_AT - 3, t)) * smoothstep(6.9, GLAMOUR_AT, t) * flutter(2);
+    + (0.7 + 0.26 * smoothstep(GLAMOUR_AT, GLAMOUR_AT + 1.5, t)) * smoothstep(6.9, GLAMOUR_AT, t) * flutter(2);
 }
 // After the flash, your sight swims: a hard blur that clears over DAZZLE seconds, wavering as it goes.
 const dazzleAt = (t) => (t < SWAP_AT ? 0 : 1 - smoothstep(SWAP_AT + 0.1, SWAP_AT + DAZZLE, t));
@@ -125,7 +125,8 @@ export class OpeningHUD {
   // Where she stands, her heading, and the height of her head (the sim's speech mark, 0.19 m over the head joint): close
   // shots are aimed by her head, so they find her eyes whether she's standing, kneeling or bent.
   her(snap) {
-    const co = CHARS_START + (snap[H.NCHARS] - 1) * C_SIZE;
+    const young = prettyShown(snap[H.OPENING], snap[H.OPENING_TIME]);
+    const co = CHARS_START + (snap[H.NCHARS] - (young ? 2 : 1)) * C_SIZE;
     const head = snap[co + C_PROPS + 1] - 0.19;
     return [snap[co + C.X], snap[co + C.Y], snap[co + C.Z], snap[co + C.YAW], head > snap[co + C.Y] + 0.3 ? head : snap[co + C.Y] + 1.5];
   }
@@ -153,8 +154,11 @@ export class OpeningHUD {
     // Your eyes.
     const lids = stage === OPENING.WAKE ? lidsAt(t) : 1;
     const dazzle = stage === OPENING.WAKE ? dazzleAt(t) : 0;
-    const haze = stage !== OPENING.WAKE ? 0 : t < SWAP_AT ? (t < 4.6 ? 9 : t < 6.7 ? 6 : 3.5) : dazzle * (16 + 2.5 * Math.sin(t * 6.3) * Math.sin(t * 2.2));
-    const vignette = stage !== OPENING.WAKE ? 0 : t < SWAP_AT ? 0.9 : lerp(0.9, 0.22, smoothstep(SWAP_AT, SWAP_AT + 2, t));
+    // Let her come into focus as the eyes open. A full-screen backdrop blur
+    // over a moving WebGPU canvas needs another screen-sized surface on iOS.
+    const haze = stage !== OPENING.WAKE || this.touched ? 0
+      : t < SWAP_AT ? 6 * (1 - smoothstep(4.6, GLAMOUR_AT + 0.65, t)) : 5 * dazzle ** 3;
+    const vignette = stage !== OPENING.WAKE ? 0 : lerp(0.9, 0.28, smoothstep(5, GLAMOUR_AT + 1, t));
     this.eyes.style.setProperty('--lid', `${((1 - lids) * 51).toFixed(2)}vh`);
     this.eyes.style.setProperty('--haze', `${haze.toFixed(2)}px`);
     this.eyes.classList.toggle('hazy', haze > 0.05);
@@ -163,7 +167,7 @@ export class OpeningHUD {
     // The flash when the glamour breaks; and the dark, if you're knocked flat on the road.
     const fell = snap[H.OPENING_FELL];
     // (And a white glare left on your eyes, fading with the blur.)
-    const white = stage === OPENING.WAKE ? (t < SWAP_AT ? smoothstep(SWAP_AT - 0.06, SWAP_AT, t) : Math.max(1 - smoothstep(SWAP_AT, SWAP_AT + 0.6, t), 0.32 * dazzle * dazzle)) : 0;
+    const white = stage === OPENING.WAKE ? 0.82 * (t < SWAP_AT ? smoothstep(SWAP_AT - 0.06, SWAP_AT, t) : Math.max(1 - smoothstep(SWAP_AT, SWAP_AT + 0.6, t), 0.14 * dazzle * dazzle)) : 0;
     const black = fell < 1.8 ? 1 - smoothstep(0.5, 1.8, fell) : 0;
     this.flash.style.opacity = Math.max(white, black).toFixed(3);
     this.flash.classList.toggle('dark', black > white);
@@ -253,12 +257,22 @@ export class OpeningHUD {
       if (html !== this.shown) { this.shown = html; this.sub.hidden = false; this.who.textContent = ''; this.line.innerHTML = html; this.sub.className = 'op-sub caption'; }
       return;
     }
-    this.sub.hidden = true; this.shown = null;
     const who = named ? 'Lisandra' : 'The Witch', soft = !!(l.mutter || l.vo || l.off);
     const id = cueLine ? `c${cue}` : `${stage}:${l.at}`;
-    // From her mouth; or (vo) in your head before your eyes are open, or (off) from out of sight: no tail to her for those.
-    this.bubble.set(id, html, who, { big: !!l.big, soft, inside: !!l.vo });
-    this.speech = { off: !!(l.vo || l.off) };
+    if (storyHolds(stage, t)) {
+      // One stable reading position. No tracking a bobbing head while reading,
+      // no second copy over her face. The transcript still goes into the log.
+      this.bubble.hide(); this.speech = null;
+      if (this.shown !== html) {
+        this.shown = html; this.sub.hidden = false; this.who.textContent = '';
+        this.line.innerHTML = html;
+        this.sub.className = 'op-sub dialogue' + (soft ? ' soft' : '') + (stage === OPENING.NAME ? ' naming' : '');
+      }
+    } else {
+      this.sub.hidden = true; this.shown = null;
+      this.bubble.set(id, html, who, { big: !!l.big, soft, inside: !!l.vo });
+      this.speech = { off: !!(l.vo || l.off) };
+    }
     // Into the chat log, each part once, as soon as it's all there (a line revealed a word at a time, when the last lands).
     // (The same call again, later, is a new line: its clock starts over.)
     const said = this.said;
@@ -362,7 +376,7 @@ export class OpeningHUD {
     const head = [snap[co + C_PROPS], snap[co + C_PROPS + 1] - 0.09, snap[co + C_PROPS + 2]];
     const bar = this.root.classList.contains('bars') ? innerHeight * 0.105 : 0;
     if (this.speech && !this.root.hidden) { const log = this.log?.box(); this.bubble.place(cam, this.speech.off ? null : head, bar, log ? [log] : []); }
-    const e = !this.root.hidden && cam ? emoteAt(stage, t, cue ? CUE_IDS[cue - 1] : null, snap[H.OPENING_CUE_T]) : null;
+    const e = !this.root.hidden && cam && !storyHolds(stage, t) ? emoteAt(stage, t, cue ? CUE_IDS[cue - 1] : null, snap[H.OPENING_CUE_T]) : null;
     if (!e) { this.emotes.hide(); return; }
     this.emotes.draw(cam, head, e.kind, e.age, e.dur, pretty ? 'pretty' : 'witch', bar, snap[co + C.YAW]);
   }
@@ -410,8 +424,8 @@ export class OpeningHUD {
     if (!shot.free) { d.offYaw = damp(d.offYaw, 0, 6, dt); d.offPitch = damp(d.offPitch, 0, 6, dt); }
     if (shot.home) { d.offYaw = damp(d.offYaw, 0, 1.2, dt); d.offPitch = damp(d.offPitch, 0, 1.2, dt); }
     d.inside = !!shot.inside;
-    let yaw = d.yaw + d.offYaw + (shot.sway ? 0.018 * Math.sin(t * 0.83) + 0.01 * Math.sin(t * 1.9) : 0);
-    let pitch = d.pitch + d.offPitch + (shot.sway ? 0.012 * Math.sin(t * 0.71 + 1) : 0);
+    let yaw = d.yaw + d.offYaw + (shot.sway ? 0.003 * Math.sin(t * 0.83) : 0);
+    let pitch = d.pitch + d.offPitch + (shot.sway ? 0.003 * Math.sin(t * 0.71 + 1) : 0);
     let roll = shot.roll || 0;
     if (shot.shake) {
       const k = shot.shake;
@@ -437,10 +451,10 @@ export class OpeningHUD {
     if (t < SWAP_AT) {
       // Each try starts low on the floor, lifts toward her, and sags as the lids close; the lens pushes in each time. Then
       // it keeps her framed as she comes to you, easing back to take in more of her as she talks you round.
-      const k = t < 4.55 ? 0 : t < 6.7 ? 1 : 2;
+      const k = t < 4.55 ? 0 : t < 6.7 ? 1 : 2; // The early lens changes happen behind closed lids.
       const lift = [0.45 * bump(t, 3.0, 3.8, 3.95, 4.5), 0.75 * bump(t, 4.7, 5.6, 6.0, 6.6), 0.97 * smoothstep(6.9, 7.9, t)][k];
       const floor = [eye[0] + Math.sin(toHer) * 1.6, P[1] - 0.1, eye[2] + Math.cos(toHer) * 1.6];
-      const aim = [h[0], h[1] + [1.0, 1.3, 1.22][k], h[2]];
+      const aim = [h[0], k === 2 ? h[4] - 0.17 : h[1] + (k ? 1.3 : 1), h[2]];
       const ease = k === 2 ? bump(t, GLAMOUR_AT + 0.6, GLAMOUR_AT + 3.5, SWAP_AT - 4.0, SWAP_AT - 1.6) : 0;
       const fov = k === 2 ? framing(D, lerp(1.4, 1.95, ease), 11.5, 56) : [40, 24][k];
       return { eye, look: mix3(floor, aim, lift), fov, fovRate: k === 2 ? 2.5 : 30, rate: 7, sway: true, inside: true };
@@ -453,7 +467,7 @@ export class OpeningHUD {
       // A long lens holds her knees up, through the scramble and her fright.
       look = knees; fov = framing(D, 1.65); rate = t < SWAP_AT + 0.6 ? 12 : 3.5;
     } else if (t < C.backOff) {
-      // "Not at the girl. At me.": in on her face.
+      // She touches her cheek. Come in close enough to see her hand.
       look = mix3(knees, face, smoothstep(C.drop, C.drop + 1.2, t)); fov = her(1.15); rate = 4;
     } else if (t < SNAP_AT) {
       look = mix3(face, knees, smoothstep(C.backOff, C.aim, t)); fov = her(lerp(1.15, 1.6, smoothstep(C.backOff, C.aim, t)));
@@ -461,17 +475,23 @@ export class OpeningHUD {
       // The candles open it out and lift it to them.
       look = mix3(knees, up, 0.75 * bump(t, CANDLES_AT - 0.2, CANDLES_AT + 0.8, C.comeBack, C.comeBack + 1.6));
       fov = lerp(framing(D, 1.65), 50, smoothstep(SNAP_AT, CANDLES_AT + 0.6, t) * (1 - smoothstep(C.comeBack, C.comeBack + 1.6, t) * 0.4));
-    } else if (t > C.hands && t < SPARK_AT + 0.35) {
+    } else if (t > C.hands - 0.35 && t < SPARK_AT + 1.1) {
       // Down at your hand, the staff in it; and back up to her as the spark goes.
       const dn = [eye[0] + Math.sin(toHer) * 0.55, eye[1] - 1.05, eye[2] + Math.cos(toHer) * 0.55];
-      look = dn; fov = 58; rate = 3;
+      const dip = bump(t, C.hands - 0.35, C.hands + 0.65, SPARK_AT, SPARK_AT + 1.1);
+      look = mix3(face, dn, dip); fov = lerp(her(), 58, dip); rate = 5;
     } else {
-      look = face; fov = her(); rate = t < SPARK_AT + 1.2 ? 6 : 3.5;
+      // Keep her eyes above centre and the hands in frame. Look toward the
+      // hearth as she reaches it, then return to her as she turns back.
+      const fire = bump(t, C.toHearth + 2.2, C.toHearth + 4.7, C.turn, C.turn + 2.5);
+      const portrait = [h[0], h[4] - 0.23, h[2]];
+      look = mix3(portrait, [HEARTH[0], h[1] + 0.9, HEARTH[1]], 0.32 * fire);
+      fov = her(); rate = t < SPARK_AT + 1.2 ? 6 : 3.5;
       // At her hearth the lens eases wider still, to the fire and the room it lights; on her name for you, it leans in.
       fov *= 1 + 0.18 * bump(t, C.toHearth + 2, C.toHearth + 6, C.turn + 2.4, C.ledger);
       fov *= 1 - 0.14 * bump(t, REVEAL_AT - 0.4, REVEAL_AT + 0.3, REVEAL_AT + 2.2, REVEAL_AT + 3.4);
     }
-    const shake = t < SWAP_AT + 0.35 ? 0.012 * (1 - scramble) : 0;
+    const shake = t >= SWAP_AT && t < SWAP_AT + 0.35 ? 0.012 * (1 - scramble) : 0;
     // (The view is hers, but from the flash on you can look a little way round it: the mouse or a drag, eased back when let go.
     // Not while it's down at your hand.)
     const free = t > SWAP_AT + 1.5 && !(t > C.hands && t < SPARK_AT + 0.35) ? 0.45 : 0;

@@ -380,6 +380,14 @@
 #opening .op-sub.big p{font:900 clamp(28px,4vw,46px)/1.1 Cinzel,Georgia,serif;letter-spacing:.04em;color:#fff;animation:op-jolt .32s ease-out}
 #opening .op-sub.caption p{font-style:italic;color:#cfc6b8;font-size:clamp(16px,1.8vw,21px)}
 #opening .op-ghost{visibility:hidden}
+/* During a directed shot the log keeps each line silently. Restore it on foot. */
+body.op-held #heroChat{visibility:hidden}
+#opening .op-sub.dialogue{bottom:max(2.4vh,env(safe-area-inset-bottom));width:min(80vw,860px);text-wrap:balance}
+#opening .op-sub.dialogue p{display:inline-block;padding:5px 18px;color:#fff4df;background:linear-gradient(90deg,transparent,#080507db 7% 93%,transparent);font-size:clamp(16px,1.6vw,24px);text-shadow:0 1px 3px #000}
+#opening .op-sub.dialogue.soft p{color:#eadcf6}
+#opening .op-sub.dialogue.naming{bottom:calc(62px + env(safe-area-inset-bottom))}
+body.op-held #opening .op-her{left:7vw;right:auto;top:32vh;text-align:left}
+body.touch #opening-name-panel{bottom:max(1.3vh,env(safe-area-inset-bottom))}
 /* Her words, in a bubble over her head (src/ui/speech.js): paper and ink, its tail drawn over its edge. */
 /* (A layer of its own, the size of the bubble, moved each frame as it is: without, the story's whole layer over the world
    was drawn again every frame she spoke, and a phone keeps two or three pictures of a layer drawn that often. Its tail is in
@@ -425,6 +433,7 @@
 /* (On a touch screen it's the one place a thumb held skips, so it's a button-sized place to hold: src/ui/opening.js. Clear
    of the strip an iPhone keeps for its home swipe, and a pill you can see is a thing to hold, 44 px at least.) */
 body.touch #opening .op-skip{pointer-events:auto;right:calc(env(safe-area-inset-right) + 22px);bottom:calc(env(safe-area-inset-bottom) + 3.4vh);box-sizing:border-box;min-width:44px;min-height:44px;display:flex;flex-direction:column;justify-content:center;padding:8px 16px;border:1px solid var(--gold-dim);border-radius:22px;background:#0b0907b8;opacity:.92;touch-action:none;-webkit-user-select:none;user-select:none}
+body.op-held #opening .op-skip{top:calc(1.4vh + env(safe-area-inset-top));bottom:auto}
 #opening .op-skip i{display:block;height:2px;margin-top:4px;background:var(--gold);transform-origin:left;transform:scaleX(var(--k,0))}
 body.cinematic #hud,body.cinematic #mapMini{visibility:hidden}
 /* A phone's thumbs: gone while the story holds you still, but walking out of the cave is under the bars too, so they're

@@ -61,6 +61,20 @@ export function lanes(n) {
   return (task) => new Promise((resolve, reject) => { waiting.push({ task, resolve, reject }); next(); });
 }
 
+// Rig constructors copy out just the skeleton and tracks. On a phone, don't wait
+// for a whole roster's worth of meshes and embedded textures to arrive first.
+// Preserve slot order even when the downloads complete out of order on desktop.
+export async function buildRigs(list, lean, fetchBody, build) {
+  const make = async (item, i) => {
+    const file = await fetchBody(item);
+    try { return build(file, item, i); } finally { dropFile(file); }
+  };
+  if (!lean) return Promise.all(list.map(make));
+  const rigs = [];
+  for (const item of list) rigs.push(await make(item, rigs.length));
+  return rigs;
+}
+
 /** What the loading screen shows of the files: the newest still coming down, or the last one that did. */
 export class FileWatch {
   constructor() { this.coming = new Set(); this.last = ''; this.count = 0; }

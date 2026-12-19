@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { OPENING } from '../src/core/opening.js';
+import { DUST_AT, OPENING, SWAP_AT } from '../src/core/opening.js';
 import { CUES, SCRIPT, VOICE, spoken, voiceOf } from '../src/core/opening-script.js';
 import { VOICED } from '../src/core/voiced.js';
 import { voiceKey } from '../src/core/voicekey.js';
@@ -27,13 +27,12 @@ test('every line she says aloud is recorded, and its file is there', { todo: 'he
 });
 
 test('the glamour breaks in her voice too: young before the flash and from the dust on, old between', () => {
-  const at = (stage, text) => voiceOf(stage, SCRIPT[stage].find((l) => l.text === text));
-  assert.equal(at(OPENING.WAKE, 'Shh. There you are, little star. Don’t be afraid.'), VOICE.pretty);
-  assert.equal(at(OPENING.WAKE, '…You’re looking straight at me.'), VOICE.witch);
-  assert.equal(at(OPENING.COLLAPSE, 'No. No, no, no.'), VOICE.witch);
-  assert.equal(at(OPENING.WAKE, 'You are Tessariel. You said you’d come back, and you have.'), VOICE.witch);
-  assert.equal(at(OPENING.COLLAPSE, 'Two hundred years I kept that door open. You walk through it once, and it lets go.'), VOICE.pretty);
-  assert.equal(at(OPENING.COLLAPSE, 'WHAT HAVE YOU DONE?!'), VOICE.pretty);
+  // Test the actual transition on either side of each change of form, independent of the wording.
+  const wake = SCRIPT[OPENING.WAKE], fall = SCRIPT[OPENING.COLLAPSE];
+  for (const l of wake) assert.equal(voiceOf(OPENING.WAKE, l), l.at < SWAP_AT ? VOICE.pretty : VOICE.witch, l.text);
+  for (const l of fall) assert.equal(voiceOf(OPENING.COLLAPSE, l), l.at < DUST_AT ? VOICE.witch : VOICE.pretty, l.text);
+  assert.ok(wake.some(l => l.at < SWAP_AT) && wake.some(l => l.at > SWAP_AT));
+  assert.ok(fall.some(l => l.at < DUST_AT) && fall.some(l => l.at > DUST_AT));
   assert.equal(voiceOf(OPENING.LEAVE, CUES.tunnel), VOICE.witch);
   assert.equal(voiceOf(OPENING.ESCORT, CUES.woods), VOICE.pretty);
 });

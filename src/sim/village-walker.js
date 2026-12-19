@@ -85,7 +85,7 @@ export class VillageWalker {
     this.rig.rootT = new Float32Array(3);
     this.walkTravel = travel;
     // Her jaw, if she has one (the witch: tools/lisandra/jaw_rig.py), turned down as far as she's speaking. mouth, 0 to 1,
-    // is set from her voice each tick (src/ui/opening-sound.js mouth); no clip moves the jaw, so it's put on after the
+    // is set from her line each tick (src/core/opening-script.js mouthAt); no clip moves the jaw, so it's put on after the
     // story's own pose.
     const jaw = this.rig.extras.jaw, jawJoint = jaw && this.rig.index.get(jaw.joint);
     this.mouth = 0;
@@ -340,7 +340,13 @@ export class VillageWalker {
         quatMul(rot, j * 4, rot, j * 4, turn, 0);
       }));
     };
+    // Crossfade only the underlying clips. Capturing the posed skeleton here
+    // applied lean, finger curls and jaw rotation twice at every transition.
+    this.baseRot = new Float32Array(rig.rot.length);
+    this.baseTr = new Float32Array(rig.tr.length);
     rig.poseModifier = (rot, tr) => {
+      this.baseRot.set(rot); this.baseTr.set(tr);
+      this.hasBase = true;
       // Leaning in, then hands where they're put, a finger at you, and fists.
       if (Math.abs(this.leanNow) > 1e-3) bow(rot, this.leanNow);
       for (const k of ['L', 'R']) {
@@ -383,6 +389,13 @@ export class VillageWalker {
         turnAbout(rot, neck, upNeck, side, dp * (0.3 + (0.25 - fromChest) * 0.5));
         turnAbout(rot, head, upHead, side, dp * (0.45 + (0.25 - fromChest) * 0.5));
       }
+      // Give the held listening poses a small breath and let a stressed syllable
+      // tip the head. Keep her hands planted through reaches and the kneel.
+      if (!this.heave && !this.stride?.[this.clip] && this.breath) {
+        const free = 1 - Math.max(this.reachW.L, this.reachW.R, this.pointW);
+        turnAbout(rot, chest, upChest, SIDE, free * 0.014 * Math.sin(this.breath * 1.85));
+        turnAbout(rot, head, upHead, SIDE, 0.025 * (this.mouth || 0));
+      }
       if (this.heave) {
         // Winded: her chest heaving with each breath.
         const k = Math.sin(this.breath * 4.4);
@@ -390,7 +403,8 @@ export class VillageWalker {
         turnAbout(rot, head, upHead, SIDE, -k * 0.03);
       }
       if (this.frightened) {
-        const t = this.time;
+        // The frightened clip can be held. Breathing carries on through the hold.
+        const t = this.breath;
         turnAbout(rot, head, upHead, FORE, Math.sin(t * 19) * 0.012 + Math.sin(t * 31) * 0.006);
         turnAbout(rot, chest, upChest, SIDE, Math.sin(t * 8.5) * 0.014);
       }
@@ -511,7 +525,8 @@ export class VillageWalker {
       // From one way of moving to another, her step carries on: the new clip picks up at the same point in her stride
       // (left heel down, right, ...) as the one she was in, rather than at its first frame, so her feet don't skip.
       const was = this.stride?.[this.clip], now = this.stride?.[clip], from = this.rig.clips[this.clip];
-      this.rig.capture();
+      if (this.hasBase) { this.rig.rot2.set(this.baseRot); this.rig.tr2.set(this.baseTr); }
+      else this.rig.capture();
       if (moving && was && now && from && b.from === undefined) {
         const ph = ((((this.time % from.dur) / from.dur - was.at) * was.n) % 1 + 1) % 1;
         this.time = ((now.at + ph / now.n) % 1) * this.rig.clips[clip].dur;
@@ -521,7 +536,10 @@ export class VillageWalker {
     }
     this.clothDt += dt;
     this.fade = Math.min(1, this.fade + dt * (b.blend ?? 5));
-    const rate = !moving ? (b.rate ?? 1) : clip === this.walk ? this.walkRate * pace / SPEED : (this.moveRate?.[clip] ?? 0.4) * pace;
+    // A retreat uses the same measured stride as a forward step, played backwards.
+    // Stop the feet when the mark is reached, even if the next line is still due.
+    const rate = clip === this.walk ? (b.keepFace ? -1 : 1) * this.walkRate * pace / SPEED
+      : moving ? (this.moveRate?.[clip] ?? 0.4) * pace : (b.rate ?? 1);
     this.time += dt * rate;
     if (b.hold !== undefined) this.time = Math.min(this.time, b.hold);
     this.frightened = !!b.tremble;
@@ -565,7 +583,8 @@ export class VillageWalker {
     const rig = this.rig;
     quatYaw(rig.rootQ, 0, this.yaw);
     rig.rootT[0] = this.x; rig.rootT[1] = this.y; rig.rootT[2] = this.z;
-    rig.solve(rig.clips[this.clip], this.time, this.fade, snap, offset + C_PALETTE);
+    const blend = this.fade * this.fade * (3 - 2 * this.fade);
+    rig.solve(rig.clips[this.clip], this.time, blend, snap, offset + C_PALETTE);
     if (this.cloth) {
       // Put somewhere new (a cut, a teleport), the cloth starts hanging still rather than flying after her.
       if (Math.hypot(this.x - (this.clothX ?? this.x), this.z - (this.clothZ ?? this.z)) > 1.5) this.cloth.reset();

@@ -102,13 +102,29 @@ export function autoTier({ mobile = false, shared = false, discrete = false, lap
   return lighterPC(shared ? (small ? 'mobile' : 'medium') : laptop || small ? 'medium' : discrete ? 'ultra' : 'high', light);
 }
 
-export function isMobileDevice() {
-  if (navigator.userAgentData && typeof navigator.userAgentData.mobile === 'boolean') return navigator.userAgentData.mobile;
-  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+// iPadOS with a desktop user agent may report mobile=false. Test for Apple touch devices first.
+export function isIOS(nav = navigator) {
+  return /iPhone|iPad|iPod/i.test(nav.userAgent) || (nav.maxTouchPoints > 1 && /Macintosh/.test(nav.userAgent));
 }
 
-// light: on a PC, how many steps lighter Auto loads, after the browser closed the game or lost its GPU just after it loaded
-// (src/core/lastrun.js). A tier the Graphics setting names is kept as it is.
+export function isMobileDevice(nav = navigator) {
+  return isIOS(nav) || (nav.userAgentData?.mobile ?? /Android|Mobile/i.test(nav.userAgent));
+}
+
+// A saved desktop preset bypasses all of the phone's memory limits, including compressed
+// textures. Keep the preference for other devices, but never allocate a PC tier on iOS.
+// Leave her close-up textures alone on a first run. Reserve space for the compositor,
+// in-flight work and streaming even before the first unclean exit.
+export function iosTier(light = 0) {
+  light = Math.min(2, Math.max(0, Math.floor(light || 0)));
+  const tier = lighten(TIERS.mobile, light);
+  return { ...tier, maxPixels: Math.min(tier.maxPixels, 600000 - light * 100000),
+    shadowSize: Math.min(tier.shadowSize, light ? 512 : 768), bloodSize: 512,
+    phobosKeep: Math.min(tier.phobosKeep, 4), tripoModels: Math.min(tier.tripoModels, 3) };
+}
+
+// Auto steps down on a PC after a crash
+// (src/core/lastrun.js). iOS always uses the mobile memory limits.
 export async function initGPU(tierOverride = 'auto', { light = 0 } = {}) {
   if (!navigator.gpu) throw new Error('This browser has no WebGPU.');
   // (?soft=1, for tests: the browser's software GPU, which on a PC is the one that reads a phone's ASTC: src/gfx/astc.js.)
@@ -143,12 +159,13 @@ export async function initGPU(tierOverride = 'auto', { light = 0 } = {}) {
   const mem = Number(navigator.deviceMemory) || 0;
   // The Graphics setting can name a tier outright.
   const picked = autoTier({ mobile, shared, discrete, laptop, mem });
-  const tierName = TIERS[tierOverride] ? tierOverride : autoTier({ mobile, shared, discrete, laptop, mem, light: mobile ? 0 : light });
+  const ios = isIOS();
+  const tierName = ios ? 'mobile' : TIERS[tierOverride] ? tierOverride : autoTier({ mobile, shared, discrete, laptop, mem, light: mobile ? 0 : light });
   return {
-    adapter, device, info, mobile, tierName, name, shared, laptop, mem, fresh,
+    adapter, device, info, mobile, ios, tierName, name, shared, laptop, mem, fresh,
     // (Lighter than Auto would have picked, for the browser's closing the game last time: said on the title, src/main.js.)
     lightened: tierName !== picked && !TIERS[tierOverride],
-    tier: { ...TIERS[tierName] },
+    tier: ios ? iosTier(light) : { ...TIERS[tierName] },
     format: navigator.gpu.getPreferredCanvasFormat(),
     hdrFormat: device.features.has('rg11b10ufloat-renderable') ? 'rg11b10ufloat' : 'rgba16float',
     timestamps: device.features.has('timestamp-query'),
@@ -276,18 +293,30 @@ export async function decodeScaledBitmap(blob, scale, cap = 0, step = 1, size = 
   const [w, h] = scaledSize(...(size || [bmp.width, bmp.height]), scale, cap, step);
   if (w === bmp.width && h === bmp.height) return bmp;
   if (size && (bmp.width < w || bmp.height < h)) { bmp.close(); throw new Error(`a copy ${bmp.width}x${bmp.height}, for ${w}x${h}`); }
+  // Some decoders accept resize options but hand back a full-size bitmap.
+  // Never put that into the half-size loop again or upload it at full size.
+  const resized = async (src, width, height) => {
+    const out = await createImageBitmap(src, { ...opts, resizeWidth: width, resizeHeight: height, resizeQuality: 'high' });
+    if (out.width === width && out.height === height) return out;
+    out.close();
+    const target = new OffscreenCanvas(width, height);
+    try {
+      target.getContext('2d').drawImage(src, 0, 0, width, height);
+      return target.transferToImageBitmap();
+    } finally { target.width = target.height = 0; }
+  };
   let src = bmp;
   try {
     if (size) {
       while (src.width >= 2 * w && src.height >= 2 * h) {
-        const half = await createImageBitmap(src, { ...opts, resizeWidth: Math.round(src.width / 2), resizeHeight: Math.round(src.height / 2), resizeQuality: 'high' });
+        const half = await resized(src, Math.round(src.width / 2), Math.round(src.height / 2));
         if (src !== bmp) src.close();
         src = half;
       }
       if (src.width === w && src.height === h) { const done = src; src = bmp; return done; }
     }
     // Resize the decoded pixels instead of decoding the compressed source twice.
-    return await createImageBitmap(src, { ...opts, resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
+    return await resized(src, w, h);
   } finally { bmp.close(); if (src !== bmp) src.close(); }
 }
 

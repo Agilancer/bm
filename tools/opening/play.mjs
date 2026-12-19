@@ -8,7 +8,7 @@
 // --idle: never casts in the cave (the spark goes on its own). --walk: walks the road instead of running (5.6 m/s against
 // 3.5). --kill N: how many of the dead the player puts down a second (default 0.8).
 import { Opening } from '../../src/sim/opening.js';
-import { CAVE_LINE, CHAMBER_FIRST, OPENING, caveNearest } from '../../src/core/opening.js';
+import { CAST_AT, CAVE_LINE, CHAMBER_FIRST, OPENING, caveNearest } from '../../src/core/opening.js';
 import { CUES, CUE_IDS, SCRIPT } from '../../src/core/opening-script.js';
 import { ROUTE, routeAt, routeDir } from '../../src/core/escort.js';
 import { BODIES, Caster, Zombie } from '../../src/sim/undead.js';
@@ -51,9 +51,9 @@ while (T < 1800 && op.stage !== OPENING.ARRIVED) {
   }
   const t = op.time;
   // The cave: cast a second after you're asked (unless --idle), and give a name three seconds after the prompt.
-  if (stage === OPENING.WAKE && !arg('--idle') && t > (op.castSeen === undefined ? 1e9 : 0) && t > 59.9 && firstCast === null) {
-    const { CAST_AT } = await import('../../src/core/opening.js');
-    if (t > CAST_AT + 1) { input[INPUT.CAST_N] += 1; firstCast = T; }
+  if (stage === OPENING.WAKE && !arg('--idle') && t > CAST_AT + 1 && firstCast === null) {
+    input[INPUT.CAST_N] += 1;
+    firstCast = T;
   }
   if (stage === OPENING.NAME && t > 3) op.named();
   // Out of the cave: along its middle, from wherever you are to the mouth, as fast as you're let; then out onto the ledge.
