@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRigs } from '../src/core/files.js';
 import { decodeScaledBitmap, initGPU, isIOS, isMobileDevice, iosTier } from '../src/gfx/gpu.js';
-import { INPUT } from '../src/core/layout.js';
+import { H, INPUT } from '../src/core/layout.js';
 import { CAST_AT, OPENING, SPARK_AT, SWAP_AT } from '../src/core/opening.js';
 import { CUES, SCRIPT, mouthAt } from '../src/core/opening-script.js';
 import { Opening } from '../src/sim/opening.js';
@@ -144,5 +144,35 @@ test('the casting lesson leaves a single visible wick dark until the spark reach
       assert.ok(Math.abs(pitch(v) - pitch(look)) < half * 0.78);
       assert.ok(Math.abs(yaw(v) - yaw(look)) < Math.atan(Math.tan(half) * 4 / 3));
     }
+  }
+});
+
+test('the seated player turns to the portal even against a drag and turns back before the glamour breaks', async () => {
+  const { CIRCLE_Y, OPENING_SPAWN, PORTAL, PORTAL_SHOT, WITCH_STOP } = await import('../src/core/opening.js');
+  const { OpeningHUD } = await import('../src/ui/opening.js');
+  const snap = { [H.OPENING]: OPENING.WAKE, [H.PX]: OPENING_SPAWN[0], [H.PY]: CIRCLE_Y, [H.PZ]: OPENING_SPAWN[1] };
+  const h = [WITCH_STOP[0], CIRCLE_Y, WITCH_STOP[1], 0, CIRCLE_Y + 1.55];
+  for (const hz of [15, 60]) {
+    const hud = Object.assign(Object.create(OpeningHUD.prototype), { her: () => h });
+    const input = { yaw: 0, pitch: 0 };
+    let prev, held = 0;
+    for (let i = 0; i / hz < SWAP_AT; i++) {
+      const t = snap[H.OPENING_TIME] = i / hz;
+      input.yaw += 0.09; input.pitch -= 0.05;
+      const cam = hud.direct(snap, 1 / hz, input);
+      const alignment = ([x, y, z]) => {
+        x -= cam.x; y -= cam.y; z -= cam.z;
+        return (cam.fx * x + cam.fy * y + cam.fz * z) / Math.hypot(x, y, z);
+      };
+      if (prev) assert.ok(prev.fx * cam.fx + prev.fy * cam.fy + prev.fz * cam.fz > Math.cos(2.6 / hz), 'no snap during the turn');
+      if (t > PORTAL_SHOT.hold + 0.25 && t < PORTAL_SHOT.back) {
+        assert.ok(alignment(PORTAL) > 0.999);
+        assert.ok(cam.fov > 1.1);
+        held += 1 / hz;
+      }
+      if (t > PORTAL_SHOT.end + 0.45) assert.ok(alignment([h[0], h[4] - 0.18, h[2]]) > 0.999);
+      prev = cam;
+    }
+    assert.ok(held > 3.5);
   }
 });

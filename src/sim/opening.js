@@ -2,7 +2,7 @@
 // the walk down to town. The camera, the words and the sound follow the same clock (src/ui/opening.js).
 import { CUES, CUE_IDS } from '../core/opening-script.js';
 import {
-  BURST_CANDLE, CANDLES, CAST_AT, CAVE, CAVE_LINE, CAVE_MOUTH, CHAMBER_AXIS, COLLAPSE_END, DUST_AT, FALL, FALL_FROM, FOLD_SPOT, HEARTH, HEARTH_SPOT, HERD, KNEEL_UP,
+  BURST_CANDLE, CANDLES, CAST_AT, CAVE, CAVE_LINE, CAVE_MOUTH, CHAMBER_AXIS, COLLAPSE_END, DUST_AT, FALL, FALL_FROM, FOLD_SPOT, STORY_SPOT, HERD, KNEEL_UP,
   LEAN_SPOT, LECTERN, OFFER_SPOT, PORTAL, SEEN_SPOT, SNAP_AT, SNAP_SPOT, SPARK_AT, WAY, WAY_FOOT, WAY_HALF, WAY_HEAD, WRITE_SPOT, collapseEye, wakeEyeBack, wakeEyeH,
   HERD_END, NAME_AT, OPENING, OPENING_SPAWN, OPENING_YAW, SWAP_AT, TUNNEL_LEN, WEAVE, WITCH_MARK, WITCH_STOP,
   caveNearest, chamberPoint, storyHolds,
@@ -27,8 +27,6 @@ const PALMS_UP = [['L', [0.12, 1.06, 0.32], 'up'], ['R', [-0.12, 1.06, 0.32], 'u
 const HEART = [['R', [0.02, 1.22, 0.225], 'in']];
 // (The wrist off the cheek, so the palm lies against her face and the fingers don't sink into it.)
 const CHEEK = [['R', [-0.14, 1.42, 0.2], null]];
-// Both hands held out to her fire, palms down.
-const WARM = [['L', [0.17, 0.98, 0.42], 'down'], ['R', [-0.17, 0.98, 0.42], 'down']];
 // (Her right palm braced on her raised knee: the kneel's too upright for a hand to reach the ground without folding her up.)
 const KNEE_HAND = [['R', 'LeftLeg', 'down']];
 const yawTo = (a, b) => Math.atan2(b[0] - a[0], b[1] - a[1]);
@@ -279,9 +277,10 @@ export class Opening {
     if (t < WEAVE_FROM) {
       const f0 = yawTo(WITCH_MARK, you);
       const book = [w.x + Math.sin(w.yaw + 0.5) * 0.45, w.y + 1.15, w.z + Math.cos(w.yaw + 0.5) * 0.45];
-      if (t < 6.0) return { clip: 'Spell_Simple_Idle_Loop', face: f0, look: book };
-      if (t < 6.9) return { clip: 'idle', face: f0, look: eye };
-      return { clip: 'Interact', hold: 1.05, rate: 0.8, face: f0, look: eye, blend: 3 };
+      if (t < 0.55) return { clip: 'Spell_Simple_Idle_Loop', face: f0, look: book };
+      if (t < 1.8) return { clip: 'idle', face: f0, look: eye, lean: -0.09, reach: GUARD, blend: 6 };
+      if (t < 6.5) return { clip: 'Idle_Talking_Loop', rate: 0.82, face: f0, look: eye, lean: 0.055 };
+      return { clip: 'idle', face: f0, look: PORTAL, point: PORTAL, blend: 5 };
     }
     if (t < SWAP_AT - 2.4) return this.weave(w, you, eye);
     // The spell slips. Let the reaching hand recoil first, then put weight
@@ -317,33 +316,27 @@ export class Opening {
       if (off(here, FOLD_SPOT) > 0.06) return { to: FOLD_SPOT, speed: 0.7, keepFace: true, face, clip: 'walk', look: eye };
       return { clip: 'Idle_Talking_Loop', rate: 0.6, face, look: eye, blend: 2.5 };
     }
-    // Who she is. Her hand to her heart, and a slow, stiff bow; then she talks.
-    if (t < C.bow + 0.65) return { clip: 'idle', face, look: eye, reach: HEART, blend: 3 };
-    if (t < C.named + 1.45) return { clip: 'bow', from: 0.4, rate: 0.8, hold: 3.4, face, look: null, reach: HEART, blend: 3 };
-    if (t < C.toHearth) return { clip: 'Idle_Talking_Loop', rate: 0.6, face, look: eye, blend: 2 };
-    // The old story, at her hearth: across to it, her hands held to the fire, telling it into the flames.
-    const fire = at(HEARTH, 0.45), door = [PORTAL[0], PORTAL[1], PORTAL[2]];
+    // Catch herself staring. One hand on her chest, then a small, apologetic nod.
+    if (t < C.named + 1.65) return { clip: 'idle', face, look: eye, reach: HEART, lean: 0.055 * Math.sin(Math.PI * Math.min(1, (t - C.bow) / 2)), blend: 3 };
+    // Keep the conversation within a couple of paces. At the mention of
+    // the others, glance back at the portal and then check the player's face.
+    if (t < C.others) return { clip: 'Idle_Talking_Loop', rate: 0.75, face, look: eye, blend: 2 };
     if (t < C.turn) {
-      if (off(here, HEARTH_SPOT) > 0.06) return { to: HEARTH_SPOT, speed: this.paceTo(HEARTH_SPOT, C.toHearth + 4.55 - t), look: t < C.toHearth + 1.4 ? eye : fire };
-      return { clip: 'idle', face: yawTo(here, HEARTH), turn: 3, look: fire, reach: WARM, blend: 3 };
+      if (off(here, STORY_SPOT) > 0.06) return { to: STORY_SPOT, speed: 0.75, face, keepFace: true, look: eye };
+      return { clip: 'idle', face, look: PORTAL, point: PORTAL, blend: 3 };
     }
-    // Turn from the fire and indicate the door behind the player.
-    if (t < C.turn + 3.2) return { clip: 'Pointing into the distance', face: yawTo(here, [PORTAL[0], PORTAL[2]]), turn: 3, look: t < C.turn + 2.6 ? door : eye, blend: 4 };
-    if (t < C.ledger) return { clip: 'Idle_FoldArms_Loop', face, turn: 2.6, look: eye, blend: 2.5 };
-    // The forty-three: a hand out down the room at the ledger on its stand; then her eyes on the floor.
-    const ledger = at(LECTERN, 1.25);
-    if (t < C.ledger + 3.2) return { clip: 'idle', face: yawTo(here, LECTERN), turn: 2.6, look: ledger, point: ledger, blend: 3 };
-    if (t < C.shame) return { clip: 'Idle_Talking_Loop', rate: 0.6, face, turn: 2.6, look: t < C.ledger + 5 ? ledger : eye, blend: 2.5 };
-    if (t < C.toYou) return { clip: 'depressed', rate: 0.8, face, turn: 2, look: [w.x + Math.sin(face) * 1.2, floor + 0.3, w.z + Math.cos(face) * 1.2], blend: 3 };
+    if (t < C.ledger) return { clip: 'idle', face, look: eye, lean: 0.06, reach: PALMS_UP, blend: 3 };
+    if (t < C.shame) return { clip: 'Idle_Talking_Loop', rate: 0.7, face, look: t < C.ledger + 1.3 ? at(LECTERN, 1.25) : eye, blend: 3 };
+    if (t < C.toYou) return { clip: 'idle', face, look: [you[0], floor + 0.38, you[1]], lean: 0.055, blend: 3 };
     // Return to the circle and settle directly into the recognition pose.
     if (t < C.round && off(here, FOLD_SPOT) > 0.06) {
-      return { to: FOLD_SPOT, speed: this.paceTo(FOLD_SPOT, C.round - 0.5 - t), look: eye };
+      return { to: FOLD_SPOT, speed: 0.65, face, look: eye };
     }
     // Let her see the face in front of her. Both previous semicircles whipped
     // the player's head around just as the important lines came up.
     if (t < C.pointOut) {
       const recognition = t > C.reveal - 0.45 && t < C.after;
-      return { clip: 'idle', face, look: eye, lean: recognition ? 0.065 : 0, reach: recognition ? HEART : null, blend: 2.6 };
+      return { clip: 'idle', face, look: eye, lean: recognition ? 0.065 : 0, reach: recognition && t < C.reveal + 1.5 ? HEART : null, blend: 2.6 };
     }
     const tunnel = chamberPoint(0, 0), out = at(tunnel, 1.5);
     if (t < C.toOffer) {

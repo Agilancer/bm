@@ -7,7 +7,7 @@ import { C, C_PROPS, C_SIZE, CHARS_START, H } from '../core/layout.js';
 import { damp, lerp, mat4FromQT, quatAxisAngle, quatMul, quatYaw, smoothstep, wrapAngle } from '../core/math.js';
 import {
   BURST_CANDLE, CANDLES, CANDLES_AT, CAVE_LINE, CAVE_MOUTH, CAVE_OUT, CHAMBER_LEN, CHAMBER_YAW, CIRCLE, CIRCLE_Y, CLUTTER, DUST_AT, HEARTH, LANTERN, OPENING,
-  PORTAL, PORTAL_YAW, REVEAL_AT, SNAP_AT, SPARK_AT, SWAP_AT, WAY, caveNearest, chamberPoint, chamberShape, WAY_PROPS,
+  PORTAL, PORTAL_SHOT, PORTAL_YAW, REVEAL_AT, SNAP_AT, SPARK_AT, SWAP_AT, WAY, caveNearest, chamberPoint, chamberShape, WAY_PROPS,
 } from '../core/opening.js';
 
 const bump = (t, a, b, c, d) => smoothstep(a, b, t) * (1 - smoothstep(c, d, t));
@@ -566,6 +566,29 @@ function clutter() {
     lathe(iron, sub(F, 0, 0.235, 0), [[0.095, 0], [0.09, 0.012], [0.03, 0.07], [0.012, 0.085], [0.018, 0.1], [0, 0.1]], 4, 0.2);
     lathe(iron, sub(F, 0, 0.375, 0, 0, Math.PI / 2), [[0.036, -0.004], [0.042, 0], [0.036, 0.004]], 10, 0.2);
   }
+  // Fit the portal into the rock. Each wedge has a recessed bed, a bevel
+  // and a raised face. Reuse the room's stone and iron batches.
+  const gate = frame(...PORTAL, PORTAL_YAW);
+  for (let i = 0; i < 28; i++) {
+    const angle = i * Math.PI / 14, crown = i % 7 === 0, depth = crown ? 0.24 : 0.13 + 0.02 * Math.sin(i * 8);
+    const R = (x, y, z) => gate.R(x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle), z);
+    const P = (x, y, z) => {
+      const d = R(x, y, z);
+      return [PORTAL[0] + d[0], PORTAL[1] + d[1], PORTAL[2] + d[2]];
+    };
+    const F = { P, R };
+    const r = 1 / Math.hypot(Math.cos(angle) / 1.33, Math.sin(angle) / 1.7);
+    const w = (r + 0.13) * 0.111;
+    box(stone, F, r - 0.045, -w, -0.34, r + (crown ? 0.48 : 0.28), w, depth, 0.85);
+    box(stone, F, r, -w * 0.82, depth, r + (crown ? 0.41 : 0.235), w * 0.82, depth + 0.045, 0.65);
+    if (crown) box(iron, F, r + 0.06, -0.045, depth + 0.045, r + 0.36, 0.045, depth + 0.08, 0.3);
+  }
+  for (const x of [-1.68, 1.68]) {
+    const foot = frame(...gate.P(x, -1.78, 0.07), PORTAL_YAW);
+    box(stone, foot, -0.31, -0.08, -0.34, 0.31, 0.22, 0.34);
+    lathe(stone, foot, [[0.26, 0.22], [0.25, 0.29], [0.18, 0.36], [0.15, 1.18], [0.24, 1.25], [0.24, 1.33]], 8);
+    lathe(iron, foot, [[0.23, 1.32], [0.31, 1.43], [0.33, 1.5], [0.29, 1.52], [0, 1.42]], 12, 0.4);
+  }
   // The candles' wax: each where it floats, and the three on the tunnel's ledges.
   for (const c of CANDLES) {
     const r = c.ledge ? 0.03 : 0.022 + c.tall * 0.04;
@@ -816,12 +839,12 @@ class OpeningStage {
       m.swirl = smoothstep(0, 1.5, t) * (1 - smoothstep(SWAP_AT, SWAP_AT + 1.25, t));
       m.kick = smoothstep(SWAP_AT, SWAP_AT + 1.25, t);
       // (A first gold blur of her even on the first try.)
-      m.glamour = t < SWAP_AT ? 0.35 * smoothstep(2.6, 3.6, t) + 0.65 * smoothstep(4, 6.5, t) : 0;
+      m.glamour = t < SWAP_AT ? smoothstep(0, 1.35, t) : 0;
       m.flash = Math.max(0, 1 - Math.abs(t - SWAP_AT) / 0.25);
       m.candles = t;
       m.circle = 1;
-      // On her name for you the door swells behind her and every flame leans toward you; and your spark bursts a candle.
-      m.portal = 1 + 0.22 * bump(t, REVEAL_AT + 0.1, REVEAL_AT + 0.5, REVEAL_AT + 1.3, REVEAL_AT + 2.4);
+      // The portal pulses during the turn. Later the flames lean in when she says her friend’s name.
+      m.portal = 1 + 0.045 * bump(t, PORTAL_SHOT.hold, PORTAL_SHOT.hold + 1, PORTAL_SHOT.back - 1, PORTAL_SHOT.back);
       m.lean = bump(t, REVEAL_AT + 0.1, REVEAL_AT + 0.5, REVEAL_AT + 1.4, REVEAL_AT + 2.6);
       m.burst = t < SPARK_AT + 0.25 ? 0 : Math.max(0, 1 - (t - SPARK_AT - 0.25) / 1.8);
     } else if (stage <= OPENING.LEAVE) {
@@ -888,7 +911,7 @@ class OpeningStage {
     const lit = stage === OPENING.WAKE ? smoothstep(CANDLES_AT, CANDLES_AT + 1.4, t) : 1;
     const dark = stage === OPENING.COLLAPSE ? smoothstep(3.0, 4.4, t) : stage > OPENING.COLLAPSE ? 1 : 0;
     const boost = r.tier.lean ? 1.7 : 1;
-    const amb = [lerp(0.011, 0.18, lit), lerp(0.006, 0.118, lit), lerp(0.02, 0.066, lit)].map((v) => lerp(v, 0.008, dark) * boost);
+    const amb = [lerp(0.085, 0.14, lit), lerp(0.073, 0.095, lit), lerp(0.16, 0.084, lit)].map((v) => lerp(v, 0.008, dark) * boost);
     r.caveAmb = [...amb, 1];
     if (!m.inside) { this.park(); return; }
     // The portal, behind where you woke.
@@ -898,38 +921,49 @@ class OpeningStage {
       for (let i = 0; i < 12; i++) this.portal.mat[i] *= m.portal;
       items.push(this.portal);
     }
-    this.light(this.lights.portal, PORTAL[0], PORTAL[1], PORTAL[2], 17 * m.portal ** 1.5 + (m.flash && stage === OPENING.COLLAPSE ? 40 * m.flash : 0));
+    this.light(this.lights.portal, PORTAL[0], PORTAL[1], PORTAL[2], 29 * m.portal ** 1.5 + (m.flash && stage === OPENING.COLLAPSE ? 40 * m.flash : 0));
     // The swirl round her and her book, and her glamour's two lights, until the flash.
     const toYou = Math.atan2(snap[H.PX] - wx, snap[H.PZ] - wz);
     // (Out of the cave its glow fades with the cave's lights rather than going out in a frame.)
     const bookFade = stage === OPENING.COLLAPSE ? 1 - smoothstep(DUST_AT - 0.1, DUST_AT + 0.6, t) : 1;
     this.light(this.lights.book, this.position[0], this.position[1], this.position[2], (1.6 + 2.6 * m.swirl) * (stage === OPENING.WAKE ? 1 : 0.35) * bookFade);
-    this.light(this.lights.key, wx + Math.sin(toYou) * 1.3, wy + 1.9, wz + Math.cos(toYou) * 1.3, 7.5 * m.glamour + 14 * (m.flash || 0) * (stage === OPENING.WAKE ? 1 : 0));
-    this.light(this.lights.rim, wx - Math.sin(toYou) * 0.9, wy + 2.1, wz - Math.cos(toYou) * 0.9, 5.5 * m.glamour);
+    this.light(this.lights.key, wx + Math.sin(toYou) * 1.3, wy + 1.9, wz + Math.cos(toYou) * 1.3, 11.5 * m.glamour + 14 * (m.flash || 0) * (stage === OPENING.WAKE ? 1 : 0));
+    this.light(this.lights.rim, wx - Math.sin(toYou) * 0.9, wy + 2.1, wz - Math.cos(toYou) * 0.9, 5.5 * m.glamour + (stage === OPENING.WAKE && t > SWAP_AT ? 3.6 : 0));
     // After the flash, before the candles: the portal's violet behind you on her front, so she isn't only a shape.
     const fill = stage === OPENING.WAKE && t > SWAP_AT ? 9 * (1 - smoothstep(CANDLES_AT, CANDLES_AT + 1.5, t)) : 0;
     // (Later the same light is the candle your spark bursts.)
     const burst = CANDLES[BURST_CANDLE];
     this.lights.fill.c = m.burst > 0.01 ? this.flameColour : this.portalColour;
-    if (m.burst > 0.01) this.light(this.lights.fill, burst.x, burst.y + 0.25, burst.z, 34 * m.burst * m.burst);
+    if (m.burst > 0.01) this.light(this.lights.fill, burst.x, burst.y + 0.25, burst.z, 15 * m.burst * m.burst);
     else this.light(this.lights.fill, wx + Math.sin(toYou) * 1.8, wy + 1.7, wz + Math.cos(toYou) * 1.8, fill);
     // Her hearth: a bed of embers in the dark, and it catches with the candles.
     const fire = stage === OPENING.WAKE ? smoothstep(CANDLES_AT + 0.5, CANDLES_AT + 2.2, t) : stage === OPENING.COLLAPSE ? 1 - smoothstep(3.0, 4.2, t) : 1;
     const hf = 0.8 + 0.2 * Math.sin(time * 9.7) * Math.sin(time * 4.3) + 0.08 * Math.sin(time * 23);
-    this.light(this.lights.hearth, this.hearthAt[0], this.hearthAt[1] + 0.75, this.hearthAt[2], (1.6 + 26 * fire) * hf);
+    this.light(this.lights.hearth, this.hearthAt[0], this.hearthAt[1] + 0.75, this.hearthAt[2], (7 + 19 * fire) * hf);
     this.fire = fire;
     // The candles.
     for (const g of this.groups) {
       let k = 0;
       for (const c of g.list) k += this.candleLit(c, m);
       k /= g.list.length;
-      this.light(g.light, g.c[0], g.c[1], g.c[2], (g.list[0].ledge ? 2.6 : 21) * k);
+      this.light(g.light, g.c[0], g.c[1], g.c[2], g.list[0].ledge ? 2.6 * k : 1.5 + 15.5 * k);
     }
     if (!cam) return;
     // ---- the light quads ----
     const rx = cam.fy * cam.uz - cam.fz * cam.uy, ry = cam.fz * cam.ux - cam.fx * cam.uz, rz = cam.fx * cam.uy - cam.fy * cam.ux;
     const R = [rx, ry, rz], U = [cam.ux, cam.uy, cam.uz];
     const px = snap[H.PX], pz = snap[H.PZ];
+    // Small flames in the two iron bowls anchor the doorway even during the turn.
+    if (m.portal > 0.01) for (const side of [-1, 1]) {
+      const x = PORTAL[0] + side * 1.68 * Math.cos(PORTAL_YAW), z = PORTAL[2] - side * 1.68 * Math.sin(PORTAL_YAW);
+      const b = [x, PORTAL[1] - 0.07, z], k = m.portal * (0.9 + 0.1 * Math.sin(time * 8 + side));
+      this.blob(b, R, U, 0.55, 0.5, [0.64 * k, 0.21 * k, 0.038 * k]);
+      for (let j = -2; j <= 2; j++) {
+        const h = (0.48 - 0.08 * Math.abs(j)) * (0.84 + 0.16 * Math.sin(time * 9 + j * 2 + side));
+        const dx = j * 0.078 + 0.02 * Math.sin(time * 6 + j);
+        this.blob([x + R[0] * dx, b[1] + 0.22 * h, z + R[2] * dx], R, U, 0.11, h, [2.3 * k, 0.83 * k, 0.17 * k]);
+      }
+    }
     CANDLES.forEach((c, i) => {
       const k = this.candleLit(c, m);
       if (k <= 0) {
@@ -1049,9 +1083,10 @@ class OpeningStage {
   placeBook(items, stage, t, time, dt, wx, wy, wz, yaw, head) {
     const reading = stage === OPENING.WAKE && t < 6.6;
     const close = stage === OPENING.COLLAPSE && t > 4.45 && t < 11.4 && head[1] > wy + 0.3 && head[1] - wy < 3;
-    const side = reading ? -0.56 : -0.68, forward = reading ? 0.46 : -0.31;
+    // Let the book settle behind her hip so it cannot overlap the wick or her face.
+    const side = reading ? -0.56 : -0.32, forward = reading ? 0.46 : -0.5;
     let x = wx + Math.cos(yaw) * side + Math.sin(yaw) * forward;
-    let y = wy + (reading ? 1.10 : 1.04) + 0.065 * Math.sin(time * 2.85) + 0.018 * Math.sin(time * 5.8);
+    let y = wy + (reading ? 1.10 : 0.85) + 0.065 * Math.sin(time * 2.85) + 0.018 * Math.sin(time * 5.8);
     let z = wz - Math.sin(yaw) * side + Math.cos(yaw) * forward;
     if (close) {
       // Through the escape it keeps in tight at her shoulder, just behind, the way a frightened cat keeps to your heels;
