@@ -2610,6 +2610,12 @@ export class Renderer {
   rest() {
     if (!this.gpu.mobile) return;
     this.dropTargetSets();
+    // Keep visible buildings for resume but release the worker's copy of
+    // the city and any uninstalled geometry while the screen is unavailable.
+    if (this.gpu.ios && this.phobosNear) {
+      this.phobosNear.endBuilder();
+      this.phobosNear.ready.length = 0;
+    }
     this.canvas.width = 1; this.canvas.height = 1;
   }
 
