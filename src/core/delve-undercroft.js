@@ -252,8 +252,8 @@ export const UNDERCROFT = {
 };
 
 export const UNDERCROFT_VARIANTS = {
-  au_jarmother: { src: 'flesh_spider_demon', alt: 'spider_black', height: 3.4, name: 'THE JAR-MOTHER' },
+  au_jarmother: { src: 'court_jarmother', alt: 'flesh_spider_demon', height: 3.4, name: 'THE JAR-MOTHER' },
   au_jarborn: { src: 'zombie_boy_1', alt: 'zombie_girl_1', height: 1.0, name: 'JAR-BORN' },
-  au_distiller: { src: 'plague_knight_black', alt: 'plague_knight_red', height: 3.2, name: 'THE DISTILLER' },
-  au_greatwork: { src: 'bone_golem', alt: 'skeleton_knight_giant', height: 5.2, name: 'THE GREAT WORK' },
+  au_distiller: { src: 'court_distiller', alt: 'plague_knight_black', height: 3.2, name: 'THE DISTILLER' },
+  au_greatwork: { src: 'court_greatwork', alt: 'bone_golem', height: 5.2, name: 'THE GREAT WORK' },
 };

@@ -255,9 +255,9 @@ export const DROWNED_ARCHIVE = {
 
 // Their bodies (src/core/tripo-monsters.js VARIANTS): the three, and the Archive's own kinds.
 export const ARCHIVE_VARIANTS = {
-  da_indexer: { src: 'necromancer_f2', alt: 'necromancer_f1', height: 3.0, name: 'THE INDEXER' },
-  da_binder: { src: 'plague_giant_2', alt: 'plague_giant_1', height: 4.4, name: 'THE BINDER' },
-  da_lector: { src: 'necromancer_lord_2', alt: 'necromancer_lord', height: 3.4, name: 'THE DROWNED LECTOR' },
+  da_indexer: { src: 'court_indexer', alt: 'necromancer_f2', height: 3.0, name: 'THE INDEXER' },
+  da_binder: { src: 'court_binder', alt: 'plague_giant_2', height: 4.4, name: 'THE BINDER' },
+  da_lector: { src: 'court_lector', alt: 'necromancer_lord_2', height: 3.4, name: 'THE DROWNED LECTOR' },
   da_eel: { src: 'worm_1', height: 1.7, name: 'INK-EEL' },
   da_leaf: { src: 'werebat', alt: 'harpy_undead_1', height: 1.1, name: 'LOOSE LEAF' },
 };

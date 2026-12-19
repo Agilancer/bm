@@ -192,8 +192,8 @@ export const OSSUARY = {
   words: { enter: 'Castle Velscour: the Ossuary Chapel. His chapel. Everyone who built his castle is in its walls.', clear: 'The Bone Prior is dead! Nobody kneels in his chapel now.', wipe: 'You fall... and wake in the Bone Porch.' },
 };
 export const OSSUARY_VARIANTS = {
-  oc_cantor: { src: 'necromancer_f2', alt: 'necromancer_f1', height: 3.6, name: 'THE CANTOR OF JAWS' },
-  oc_prior: { src: 'necromancer_lord', alt: 'necromancer_lord_2', height: 4.3, name: 'THE BONE PRIOR' },
+  oc_cantor: { src: 'court_cantor', alt: 'necromancer_f2', height: 3.6, name: 'THE CANTOR OF JAWS' },
+  oc_prior: { src: 'court_prior', alt: 'necromancer_lord', height: 4.3, name: 'THE BONE PRIOR' },
   oc_chorister: { src: 'zombie_girl_1', alt: 'zombie_boy_1', height: 1.3, name: 'CHORISTER' },
   oc_oldprior: { src: 'skeleton_knight_giant', alt: 'bone_golem', height: 3.2, name: 'OLD PRIOR' },
 };

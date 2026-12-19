@@ -119,6 +119,34 @@ add('plague_giant_armored', 'GIANT PLAGUE ZOMBIE + ARMOR', 'brute', 3.4, group='
 add('bone_golem', 'BONE GOLEM', 'brute', 3.6, group='Bone Giants')
 add('skeleton_knight_giant', 'GIANT SKELETON KNIGHT', 'knight', 3.6, group='Bone Giants', weapon='greatsword', rate=0.75)
 # The two solo sewer bosses. Use decoded, dequantized Mixamo GLBs in SRC.
+add('court_captain', 'COURT CAPTAIN', 'knight', 3.4, group="Velscour's Knights", square=True, arms_from='velscour_knight_6', weapon='sword')
+add('court_feast', 'COURT FEAST', 'brute', 4.8, group='Plague Giants', square=True)
+add('court_kennelmaster', 'COURT KENNELMASTER', 'knight', 3.1, group="Velscour's Knights", square=True, arms_from='possessed_knight_1', weapon='sword')
+add('court_quartermaster', 'COURT QUARTERMASTER', 'brute', 4.2, group='Plague Giants', square=True, arms_from='plague_giant_armored')
+add('court_marshal', 'COURT MARSHAL', 'knight', 4, group="Velscour's Knights", square=True, arms_from='velscour_knight_5', weapon='sword')
+add('court_starreader', 'COURT STARREADER', 'caster', 3.4, group='Necromancers', square=True, arms_from='necromancer_lord_2')
+add('court_sexton', 'COURT SEXTON', 'brute', 4.6, group='Plague Giants', square=True, arms_from='plague_giant_armored')
+add('court_censor', 'COURT CENSOR', 'caster', 3.2, group='Necromancers', square=True, arms_from='necromancer_lord')
+add('court_indexer', 'COURT INDEXER', 'caster', 3, group='Necromancers', square=True, arms_from='necromancer_f2')
+add('court_binder', 'COURT BINDER', 'brute', 4.4, group='Plague Giants', square=True)
+add('court_lector', 'COURT LECTOR', 'caster', 3.4, group='Necromancers', square=True, arms_from='necromancer_lord_2')
+add('court_dowager', 'COURT DOWAGER', 'shambler', 2.8, group='The Possessed', square=True)
+add('court_framer', 'COURT FRAMER', 'knight', 3.4, group="Velscour's Knights", square=True, arms_from='possessed_knight_3', weapon='lance')
+add('court_painter', 'COURT PAINTER', 'caster', 3.1, group='Necromancers', square=True, arms_from='necromancer_lord')
+add('court_jarmother', 'COURT JARMOTHER', 'stalker', 3.4, group='Giant Spiders', square=True)
+add('court_distiller', 'COURT DISTILLER', 'knight', 3.2, group='Plague Knights', square=True, arms_from='plague_knight_black', weapon='sword')
+add('court_greatwork', 'COURT GREATWORK', 'brute', 5.2, group='Bone Giants', square=True, arms_from='bone_golem')
+add('court_striker', 'COURT STRIKER', 'brute', 4.6, group='Plague Giants', square=True, arms_from='plague_giant_armored')
+add('court_regulator', 'COURT REGULATOR', 'stalker', 4.2, group='Haunted Mannequins', square=True)
+add('court_clockmaker', 'COURT CLOCKMAKER', 'caster', 3.7, group='Necromancers', square=True, arms_from='necromancer_lord_2')
+add('court_hunger', 'COURT HUNGER', 'feral', 4.4, group='Werewolf', square=True)
+add('court_matron', 'COURT MATRON', 'stalker', 4.4, group='Harpies', square=True)
+add('court_keeper', 'COURT KEEPER', 'knight', 4.2, group="Velscour's Knights", square=True, arms_from='possessed_knight_2', weapon='sword')
+add('court_cantor', 'COURT CANTOR', 'caster', 3.6, group='Necromancers', square=True, arms_from='necromancer_f2')
+add('court_prior', 'COURT PRIOR', 'caster', 4.3, group='Necromancers', square=True, arms_from='necromancer_lord')
+add('court_glazier', 'COURT GLAZIER', 'shambler', 3.4, group='The Possessed', square=True)
+add('court_duchess', 'COURT DUCHESS', 'caster', 3.4, group='Necromancers', square=True, arms_from='necromancer_f1')
+add('court_glass', 'COURT GLASS', 'caster', 3.4, group='Necromancers', square=True, arms_from='necromancer_f1')
 add('drowned_abbot', 'DROWNED ABBOT', 'caster', 3.2, group='Necromancers')
 add('lamplighter', 'LAMPLIGHTER', 'brute', 3.8, group='Night Paralysis Demons')
 add('necromancer_2', 'NECROMANCER 2', 'caster', 1.9, group='Necromancers')
@@ -287,6 +315,7 @@ def arms_for(id_):
     """{'right': [weapon ids], 'left': [shield ids]}: the game or the viewer picks one of each per spawn."""
     import json
     w = json.load(open(os.path.join(os.path.dirname(os.path.dirname(HERE)), 'assets', 'game', 'weapons', 'weapons.json')))
+    id_ = next((e.get('arms_from', id_) for e in H if e['id'] == id_), id_)
     for pre, kinds, shields in _ARMS:
         if id_.startswith(pre):
             right = [k for k, v in w.items() if (v['kind'] in kinds and _allowed(k, v)) or k in kinds]
