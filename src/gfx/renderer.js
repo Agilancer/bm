@@ -27,6 +27,7 @@ import { loadOpeningStage } from './opening.js';
 import { DAWN_HOUR, DUSK_HOUR, secondsPerHour, daylight } from './daylight.js';
 import { Pines } from './pines.js';
 import { Rocks } from './rocks.js';
+import { LandmarkProps } from './landmark-props.js';
 import { accessor, parseGLB } from '../core/glb.js';
 import { dropFile, fetchAhead, getFile, lanes, watched } from '../core/files.js';
 import { C, C_BLEEDS, C_MASKS, C_GASH, C_PALETTE, C_PROPS, C_SIZE, CHARS_START, H, MAX_CHARS, SLIMES_START, SPELL_PALETTE, VM_PALETTE, WEAPONS } from '../core/layout.js';
@@ -631,6 +632,7 @@ export class Renderer {
       for (const id of kitOf(cast[i].kit || {})) this.props.push(id ? { ...(await kitModels.get(id)), owner: this.firstHero + i } : { empty: true });
     }
     this.tripo.reserveProps();
+    this.landmarkProps = new LandmarkProps(this);
     this.propInstances = device.createBuffer({ size: 64 * this.props.length, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
     this.propData = new Float32Array(16 * this.props.length);
     lap('the models built');
@@ -3256,6 +3258,7 @@ export class Renderer {
         q.writeBuffer(this.props[i * 2].ubo, 0, this.glintData, 0, 1);
       }
     }
+    this.landmarkProps.update(cam);
     q.writeBuffer(this.propInstances, 0, this.propData);
     // Where each sword and shield is, for leaving it out of the view or of a shadow cascade it can't reach. (A knight's
     // have no owner to go by, and were drawn into everything wherever they were.)

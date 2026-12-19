@@ -739,7 +739,8 @@ export function tower(K, layer, x, z, r, h, roof, o = {}) {
   const cuts = (i, y0, y1) => !!o.gaps?.some((g) => y0 < g.y1 && y1 > g.y0 && Math.abs(((g.a - turn - (i + 0.5) / sides * TAU) % TAU + TAU + Math.PI) % TAU - Math.PI) < Math.PI / sides + g.w / ri);
   // (pass: a height from which it's walked through, the wall-walk's: solid below that, a doorway's worth of air above.)
   if (o.shell) o.shell(y);
-  else K.drum(layer, x, y - sink, z, r, h + sink, sides, { collide: o.pass === undefined ? o.collide : false, turn });
+  // A solid roof already closes the shaft. Skip its hidden fan of triangles on phones.
+  else K.drum(layer, x, y - sink, z, r, h + sink, sides, { collide: o.pass === undefined ? o.collide : false, turn, open: K.lean && roof && !o.bare });
   if (o.pass !== undefined) K.colliders.push({ x, z, hx: r * 0.8, hz: r * 0.8, yaw: 0, h: h, t: o.pass - 0.4 });
   // (Its head, which a drum has for a lid.)
   const cap = () => { for (let i = 0; i < sides; i++) { const a = turn + i / sides * TAU, b = turn + (i + 1) / sides * TAU; K.tri(layer, [x, y + h, z], [x + Math.cos(b) * r, y + h, z + Math.sin(b) * r], [x + Math.cos(a) * r, y + h, z + Math.sin(a) * r]); } };
@@ -1576,25 +1577,27 @@ export function phobosCell(K, cell) {
 
 // What tells each district from the next from far off: one big thing in each.
 function marketSilks(K, x, z) {
-  const y = Y(x, z), bays = 12;
+  const y = Y(x, z), bays = 12, folds = K.lean ? 2 : 4;
   const p = (i, r, up) => [x + Math.cos(i * TAU / bays) * r, y + up, z + Math.sin(i * TAU / bays) * r];
   const cloth = (mat, a, b, c, d) => { K.quad(mat, a, b, c, d); K.quad(mat, d, c, b, a); };
   for (let i = 0; i < bays; i++) {
     const corner = p(i, 14.8, 5.6), fabric = i % 2 ? 'cloth_red' : 'cloth_oat';
-    K.beam('iron', p(i, 7.4, 13), corner, .11);
+    if (!K.lean) K.beam('iron', p(i, 7.4, 13), corner, .11);
     K.beam('dark:wood', p(i, 7.4, 8.4), corner, .18);
-    for (let j = 0; j < 4; j++) {
-      const a = i + j / 4, b = a + .25, sag = k => .63 * Math.sin(Math.PI * (k - i));
+    for (let j = 0; j < folds; j++) {
+      const a = i + j / folds, b = a + 1 / folds, sag = k => .63 * Math.sin(Math.PI * (k - i));
       const fold = k => p(k, 10.7, 6.25 - sag(k)), edge = k => p(k, 14.8, 5.6 - sag(k));
       cloth(fabric, p(a, 7.15, 8.4), p(b, 7.15, 8.4), fold(b), fold(a));
       cloth(fabric, fold(a), fold(b), edge(b), edge(a));
       const drop = k => p(k, 14.8, 5.13 - sag(k));
       cloth(fabric, edge(a), edge(b), drop(b), drop(a));
-      cloth('gold', drop(a), drop(b), p(b, 14.8, 5 - sag(b)), p(a, 14.8, 5 - sag(a)));
+      if (!K.lean) cloth('gold', drop(a), drop(b), p(b, 14.8, 5 - sag(b)), p(a, 14.8, 5 - sag(a)));
     }
+    // Keep every light source, omit unlit copies of the lantern on phones.
+    if (K.lean && i % 3) continue;
     const [cx, cy, cz] = p(i, 14.8, 4);
     K.beam('iron', corner, [cx, cy + .55, cz], .07);
-    const band = (mat, h, r, r2, height) => K.drum(mat, cx, cy + h, cz, r, height, 6, { r2, collide: false });
+    const band = (mat, h, r, r2, height) => K.drum(mat, cx, cy + h, cz, r, height, K.lean ? 4 : 6, { r2, collide: false, open: K.lean });
     band('iron', -.24, .08, .36, .27);
     band('umber:flame', .03, .34, .29, .59);
     band('iron', .62, .42, .095, .29);
@@ -1605,6 +1608,8 @@ function marketSilks(K, x, z) {
 function landmarks(K) {
   const D = Object.fromEntries(PHOBOS.districts.map((d) => [d.key, d]));
   const dun = (k) => PHOBOS.dungeons.find((q) => q.district === k);
+  // Candlelight around the votive stand and reliquary in the ruined sanctuary.
+  for (const [x, z] of [[9634, -468], [9635, -460]]) (K.lamps ||= []).push({ p: [x + 1, Y(x, z) + 2.8, z], c: [1, .5, .19], r: 12, i: 43, flicker: .15, prio: 12 });
   // The Bone Yards: the City Ossuary, a long black nave with two west towers, the biggest roof below the castle.
   // (Each one's towers are gone into, a room on every floor and somebody's things in it: src/core/phobos-towers.js
   // landmarkTowers, which stands them where they were, or clear of what they were built against.)
