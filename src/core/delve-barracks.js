@@ -41,6 +41,9 @@ const tunnels = [
   { pts: [[8, -75.5], [8, -98.5]], w: 5, h: 5 },
   { pts: [[-11.5, -102], [-42.5, -102]], w: 4, h: 4.4 },
   { pts: [[11.5, -117], [38.5, -117]], w: 6, h: 5 },
+  // A powder run between the drill yard and the stores. The elbow
+  // screens both rooms, well short of the Marshal's locked hall.
+  { pts: [[68, -79], [68, -89], [56, -89], [56, -99]], w: 2.6, h: 4.5 },
   { pts: [[-6, -121.5], [-6, -146.5]], w: 7, h: 6 },
 ];
 
@@ -76,6 +79,11 @@ const props = [];
   for (const x of [50, 62, 74]) { add('stand', x, -52); add('stand', x, -76); }
   add('pool', 62, -64, { r: 9, layer: 'rubble', up: 0.02 }); add('pool', 62, -64, { r: 7.4, layer: 'flags', up: 0.03 });
   add('rack', 81, -58, { yaw: -PI / 2 }); add('rack', 81, -70, { yaw: -PI / 2 }); add('shields', 62, -81.4, { yaw: PI });
+  // Black powder ground into the flags by the cart wheels.
+  for (const [x, z] of [[68, -80], [68, -86], [64, -89], [58, -89], [56, -94], [56, -99]])
+    add('decal', x, z, { layer: 'p2_scorch_mark', w: 1.2, flat: true });
+  add('barrels', 68.4, -90.3);
+  add('barrels', 54.4, -88.3);
   // ---- the War Room: the table of the castle's maps, candles on it, his officers' chairs, a brazier each end.
   // (East of the room's middle: the middle is where what's sent in to the room stands.)
   add('table', 6.5, -110, { hx: 4, hz: 1.6, solid: true }); add('candles', 4.5, -110, { up: 0.85 }); add('candles', 8.9, -109.6, { up: 0.85 });
@@ -119,35 +127,35 @@ const bosses = [
   { key: 'ironmarshal', room: 'ib_iron', name: 'The Iron Marshal', models: ['ib_marshal'], pal: ['Oxblood'], hp: 74000, damage: 215, reach: 3.8, loot: 0, needs: ['kennelmaster', 'quartermaster'], shut: 'irm_shut', gives: 'key:barracks' },
 ];
 const warnings = {
-  ken_open: 'The Kennelmaster. He lets his hounds go in packs, and his whip sends them mad: bring them down fast. When he marks you with blood-scent, the hounds want only you: wash it off in the trough by the west wall.',
+  ken_open: "The Kennelmaster scents you for his hounds. Wash the mark off in the west trough.",
   ken_lash: 'The Kennelmaster cracks his lash! Out of the arc.',
   ken_chain: 'He swings his chain down the line! Out of it.',
   ken_net: 'He throws a net! Out of the circle before it lands.',
   ken_howl: 'He howls with them! Jump the rings.',
-  ken_scent: 'YOU ARE MARKED WITH BLOOD-SCENT! The hounds want only you: get to the trough by the west wall and wash it off!',
+  ken_scent: "Blood-scent! Run to the trough on the west wall.",
   ken_washed: 'The scent is washed off. The hounds lose you.',
   ken_hounds: 'He lets the hounds go! Bring them down.',
   ken_whip: 'He cracks the whip over his hounds: every one still standing goes mad! Kill them before the next crack.',
   ken_turn: 'The Kennelmaster turns on you! Get behind the tank, or out of his reach, till he lets go.',
   ken_enrage: 'The Kennelmaster is enraged!',
-  qm_open: 'The Quartermaster. His powder-runners bring him kegs out of the racks on the east wall: every one that reaches him, he throws. Cut them down on the way.',
+  qm_open: "Stop the runners from the east racks. Every keg they deliver is one he throws.",
   qm_cleave: 'The Quartermaster swings! Out of the arc.',
   qm_racks: 'He pulls the racks down! Out of the lanes.',
   qm_shot: 'Grapeshot! Out of the circles.',
   qm_quake: 'He brings his maul down! Jump the ring as it reaches you.',
   qm_fuse: 'He lights a fuse and rolls it! Out of its line.',
-  qm_runners: 'Powder-runners out of the racks! Cut them down before they reach him.',
+  qm_runners: "Runners at the east racks! Intercept the kegs.",
   qm_keg: 'A runner got through: he hurls the keg! Jump the blast as it reaches you.',
   qm_turn: 'The Quartermaster turns on you! Get behind the tank, or out of his reach, till he lets go.',
   qm_enrage: 'The Quartermaster is enraged!',
   irm_shut: "The Iron Hall is shut. Its doors open to the Marshal's two: the Kennelmaster and the Quartermaster.",
-  irm_open: 'The Iron Marshal. He drills his ranks across the hall: keep out of their lines. At the turn of the fight he sets up the Iron Standard: while it stands he mends, and calls men to it. Everyone but whoever holds him: to the standard, and cut it down.',
+  irm_open: "Stay between the marching ranks. When the Marshal raises his standard, cut it down to stop his healing.",
   irm_ranks: 'His ranks march across the hall! Out of their lines.',
   irm_cleave: 'The Marshal sweeps his blade! Out of the arc.',
   irm_charge: 'The Marshal charges! Out of the line.',
   irm_lances: 'Lances down three lines! Out of them.',
   irm_quake: 'He drives his blade into the floor! Jump the ring.',
-  irm_standard: 'THE IRON STANDARD IS SET UP! While it stands he mends and calls men: everyone but his tank, to it, and cut it down!',
+  irm_standard: "The standard heals him! Keep the Marshal busy and send the others to break it.",
   irm_called: 'Men come to the standard!',
   irm_fallen: 'The Iron Standard falls! He mends no more.',
   irm_last: 'THE IRON MARSHAL MAKES HIS LAST STAND! Everything he has, at once.',
@@ -168,5 +176,5 @@ export const IRON_BARRACKS = {
   last: 'ironmarshal', tough: { hp: 20, damage: 2.4 }, pay: { xp: 52000, gold: 7400 },
   names: { "Velscour's Knights": 'BARRACKS KNIGHT', 'Haunted Mannequins': 'DRILL HARNESS', Necromancers: 'STAFF OFFICER', 'The Possessed': 'DEFAULTER', Werewolf: 'WAR-HOUND' },
   look: { wall: 'ashlar', foot: 'dark:block', floor: 'flags', banner: 'p2_banner_skull', roof: 'dark:stone', flame: 'dark:flame', light: [1, 0.4, 0.16], fire: [1, 0.44, 0.18], every: 8, high: 3, glow: 2.5, lit: true, beam: 'dark:stone', bays: 'chains' },
-  words: { enter: 'Castle Velscour: the Iron Barracks. His garrison musters down here, and is kept.', clear: 'The Iron Marshal is dead! The Iron Barracks are broken.', wipe: 'You fall... and wake at the foot of the Muster Stair.' },
+  words: { enter: "The Iron Barracks. Follow the powder trail from the Practice Yard to the Quartermaster.", clear: 'The Iron Marshal is dead! The Iron Barracks are broken.', wipe: 'You fall... and wake at the foot of the Muster Stair.' },
 };
