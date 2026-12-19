@@ -4073,7 +4073,7 @@
    "atk5": 2.5
   },
   "rigTop": 0.9292,
-  "bytes": 2103304
+  "bytes": 2106868
  },
  "lamplighter": {
   "id": "lamplighter",
@@ -4103,7 +4103,7 @@
    "atk5": 2.292
   },
   "rigTop": 1.0353,
-  "bytes": 2016460
+  "bytes": 2021468
  },
  "court_captain": {
   "id": "court_captain",
@@ -4135,7 +4135,7 @@
    "bash": 1.042
   },
   "rigTop": 0.9839,
-  "bytes": 1989092,
+  "bytes": 1997508,
   "arms": {
    "right": [
     "bloodfire_sword",
@@ -4193,7 +4193,7 @@
    "atk5": 2.292
   },
   "rigTop": 1.0211,
-  "bytes": 1832356
+  "bytes": 1837368
  },
  "court_kennelmaster": {
   "id": "court_kennelmaster",
@@ -4225,7 +4225,7 @@
    "bash": 1.042
   },
   "rigTop": 1.0338,
-  "bytes": 2039736,
+  "bytes": 2048152,
   "arms": {
    "right": [
     "bloodfire_sword",
@@ -4283,7 +4283,7 @@
    "atk5": 2.292
   },
   "rigTop": 1.0836,
-  "bytes": 1957548,
+  "bytes": 1962556,
   "arms": {
    "right": [
     "hellfire_maul",
@@ -4328,7 +4328,7 @@
    "bash": 1.042
   },
   "rigTop": 0.9854,
-  "bytes": 2005920,
+  "bytes": 2014332,
   "arms": {
    "right": [
     "bloodfire_sword",
@@ -4386,7 +4386,7 @@
    "atk5": 2.5
   },
   "rigTop": 0.9418,
-  "bytes": 1878656,
+  "bytes": 1882224,
   "arms": {
    "right": [
     "bloodsigil_staff",
@@ -4428,7 +4428,7 @@
    "atk5": 2.292
   },
   "rigTop": 1.0067,
-  "bytes": 1839440,
+  "bytes": 1844448,
   "arms": {
    "right": [
     "hellfire_maul",
@@ -4471,7 +4471,7 @@
    "atk5": 2.5
   },
   "rigTop": 1.0377,
-  "bytes": 1900324,
+  "bytes": 1903888,
   "arms": {
    "right": [
     "bloodsigil_staff",
@@ -4513,7 +4513,7 @@
    "atk5": 2.5
   },
   "rigTop": 0.8739,
-  "bytes": 2012460,
+  "bytes": 2016024,
   "arms": {
    "right": [
     "bloodsigil_staff",
@@ -4555,7 +4555,7 @@
    "atk5": 2.292
   },
   "rigTop": 1.0704,
-  "bytes": 1903020
+  "bytes": 1908032
  },
  "court_lector": {
   "id": "court_lector",
@@ -4585,7 +4585,7 @@
    "atk5": 2.5
   },
   "rigTop": 0.9887,
-  "bytes": 1972108,
+  "bytes": 1975672,
   "arms": {
    "right": [
     "bloodsigil_staff",
@@ -4627,7 +4627,7 @@
    "atk5": 1.741
   },
   "rigTop": 1.0455,
-  "bytes": 1977412
+  "bytes": 1981664
  },
  "court_framer": {
   "id": "court_framer",
@@ -4659,7 +4659,7 @@
    "bash": 1.042
   },
   "rigTop": 0.8763,
-  "bytes": 2143420,
+  "bytes": 2151832,
   "arms": {
    "right": [
     "blood_lance",
@@ -4709,7 +4709,7 @@
    "atk5": 2.5
   },
   "rigTop": 0.9028,
-  "bytes": 1942068,
+  "bytes": 1945632,
   "arms": {
    "right": [
     "bloodsigil_staff",
@@ -4752,7 +4752,7 @@
    "climb": 4.0
   },
   "rigTop": 1.0286,
-  "bytes": 1962624
+  "bytes": 1966516
  },
  "court_distiller": {
   "id": "court_distiller",
@@ -4784,7 +4784,7 @@
    "bash": 1.042
   },
   "rigTop": 1.0299,
-  "bytes": 1996684,
+  "bytes": 2005096,
   "arms": {
    "right": [
     "spiked_longsword",
@@ -4857,7 +4857,7 @@
    "atk5": 2.292
   },
   "rigTop": 0.9872,
-  "bytes": 1996044,
+  "bytes": 2001052,
   "arms": {
    "right": [
     "hellfire_maul",
@@ -4907,7 +4907,7 @@
    "atk5": 2.292
   },
   "rigTop": 0.9821,
-  "bytes": 2034592,
+  "bytes": 2039600,
   "arms": {
    "right": [
     "hellfire_maul",
@@ -4951,7 +4951,7 @@
    "climb": 4.0
   },
   "rigTop": 1.001,
-  "bytes": 2103908
+  "bytes": 2107800
  },
  "court_clockmaker": {
   "id": "court_clockmaker",
@@ -4981,7 +4981,7 @@
    "atk5": 2.5
   },
   "rigTop": 0.931,
-  "bytes": 2086572,
+  "bytes": 2090136,
   "arms": {
    "right": [
     "bloodsigil_staff",
@@ -5023,7 +5023,7 @@
    "atk5": 2.167
   },
   "rigTop": 0.9974,
-  "bytes": 1977680
+  "bytes": 1982640
  },
  "court_matron": {
   "id": "court_matron",
@@ -5054,7 +5054,7 @@
    "climb": 4.0
   },
   "rigTop": 0.9677,
-  "bytes": 2003008
+  "bytes": 2006900
  },
  "court_keeper": {
   "id": "court_keeper",
@@ -5086,7 +5086,7 @@
    "bash": 1.042
   },
   "rigTop": 0.9767,
-  "bytes": 2035024,
+  "bytes": 2043436,
   "arms": {
    "right": [
     "bloodfire_sword",
@@ -5144,7 +5144,7 @@
    "atk5": 2.5
   },
   "rigTop": 1.0004,
-  "bytes": 1926200,
+  "bytes": 1929764,
   "arms": {
    "right": [
     "bloodsigil_staff",
@@ -5186,7 +5186,7 @@
    "atk5": 2.5
   },
   "rigTop": 0.9082,
-  "bytes": 1987072,
+  "bytes": 1990640,
   "arms": {
    "right": [
     "bloodsigil_staff",
@@ -5228,7 +5228,7 @@
    "atk5": 1.741
   },
   "rigTop": 0.9926,
-  "bytes": 1865412
+  "bytes": 1869664
  },
  "court_duchess": {
   "id": "court_duchess",
@@ -5258,7 +5258,7 @@
    "atk5": 2.5
   },
   "rigTop": 0.8992,
-  "bytes": 2049068,
+  "bytes": 2052632,
   "arms": {
    "right": [
     "bloodsigil_staff",
@@ -5300,7 +5300,7 @@
    "atk5": 2.5
   },
   "rigTop": 0.9139,
-  "bytes": 1852944,
+  "bytes": 1856508,
   "arms": {
    "right": [
     "bloodsigil_staff",
@@ -5343,7 +5343,7 @@
    "climb": 4.0
   },
   "rigTop": 0.9989,
-  "bytes": 2108160
+  "bytes": 2112052
  },
  "coffin_bearer": {
   "id": "coffin_bearer",
@@ -5373,7 +5373,7 @@
    "atk5": 2.292
   },
   "rigTop": 1.0797,
-  "bytes": 1894136,
+  "bytes": 1899144,
   "arms": {
    "right": [
     "hellfire_maul",
@@ -5423,7 +5423,7 @@
    "atk5": 2.5
   },
   "rigTop": 1.0416,
-  "bytes": 1894044,
+  "bytes": 1897608,
   "arms": {
    "right": [
     "bloodsigil_staff",
@@ -5465,7 +5465,7 @@
    "atk5": 2.292
   },
   "rigTop": 1.0043,
-  "bytes": 1992020
+  "bytes": 1997028
  },
  "pike_wight": {
   "id": "pike_wight",
@@ -5497,7 +5497,7 @@
    "bash": 1.042
   },
   "rigTop": 0.937,
-  "bytes": 2021752,
+  "bytes": 2030164,
   "arms": {
    "right": [
     "bloodfire_sword",
@@ -5555,7 +5555,7 @@
    "atk5": 1.741
   },
   "rigTop": 1.0121,
-  "bytes": 1936556
+  "bytes": 1940812
  },
  "toll_eater": {
   "id": "toll_eater",
@@ -5587,7 +5587,7 @@
    "bash": 1.042
   },
   "rigTop": 1.1529,
-  "bytes": 2011772,
+  "bytes": 2020184,
   "arms": {
    "right": [
     "spiked_longsword",
@@ -5661,7 +5661,7 @@
    "climb": 4.0
   },
   "rigTop": 1.0049,
-  "bytes": 1991252
+  "bytes": 1995144
  },
  "brine_walker": {
   "id": "brine_walker",
@@ -5691,7 +5691,7 @@
    "atk5": 1.741
   },
   "rigTop": 1.0548,
-  "bytes": 1941660
+  "bytes": 1945916
  },
  "hookjaw": {
   "id": "hookjaw",
@@ -5723,7 +5723,7 @@
    "bash": 1.042
   },
   "rigTop": 1.0254,
-  "bytes": 2041700,
+  "bytes": 2050112,
   "arms": {
    "right": [
     "spiked_longsword",
@@ -5796,7 +5796,7 @@
    "atk5": 2.5
   },
   "rigTop": 0.9677,
-  "bytes": 1874920,
+  "bytes": 1878488,
   "arms": {
    "right": [
     "bloodsigil_staff",
@@ -5838,7 +5838,7 @@
    "atk5": 2.5
   },
   "rigTop": 1.0578,
-  "bytes": 1917476,
+  "bytes": 1921040,
   "arms": {
    "right": [
     "bloodsigil_staff",
@@ -5880,7 +5880,7 @@
    "atk5": 2.292
   },
   "rigTop": 0.9581,
-  "bytes": 1950256
+  "bytes": 1955264
  },
  "cleaver_saint": {
   "id": "cleaver_saint",
@@ -5912,7 +5912,7 @@
    "bash": 1.042
   },
   "rigTop": 1.0079,
-  "bytes": 2034456,
+  "bytes": 2042868,
   "arms": {
    "right": [
     "bloodfire_sword",
@@ -5972,7 +5972,7 @@
    "bash": 1.042
   },
   "rigTop": 1.0239,
-  "bytes": 2053440,
+  "bytes": 2061852,
   "arms": {
    "right": [
     "bloodfire_sword",
@@ -6032,7 +6032,7 @@
    "bash": 1.042
   },
   "rigTop": 0.9746,
-  "bytes": 1920036,
+  "bytes": 1928448,
   "arms": {
    "right": [
     "spiked_longsword",
@@ -6105,7 +6105,7 @@
    "atk5": 2.5
   },
   "rigTop": 0.9863,
-  "bytes": 2174144,
+  "bytes": 2177712,
   "arms": {
    "right": [
     "bloodsigil_staff",
@@ -6148,7 +6148,7 @@
    "climb": 4.0
   },
   "rigTop": 1.0446,
-  "bytes": 2200408
+  "bytes": 2204300
  },
  "gate_flayer": {
   "id": "gate_flayer",
@@ -6180,7 +6180,7 @@
    "bash": 1.042
   },
   "rigTop": 1.0509,
-  "bytes": 2050336,
+  "bytes": 2058752,
   "arms": {
    "right": [
     "bloodfire_sword",
@@ -6239,7 +6239,7 @@
    "climb": 4.0
   },
   "rigTop": 0.9887,
-  "bytes": 2081596
+  "bytes": 2085488
  },
  "veil_reaper": {
   "id": "veil_reaper",
@@ -6270,7 +6270,7 @@
    "climb": 4.0
   },
   "rigTop": 1.0338,
-  "bytes": 2000868
+  "bytes": 2004760
  },
  "bell_tyrant": {
   "id": "bell_tyrant",
@@ -6300,7 +6300,7 @@
    "atk5": 2.292
   },
   "rigTop": 0.9791,
-  "bytes": 2034040,
+  "bytes": 2039048,
   "arms": {
    "right": [
     "hellfire_maul",
@@ -6350,7 +6350,7 @@
    "atk5": 1.741
   },
   "rigTop": 1.0269,
-  "bytes": 1978124
+  "bytes": 1982376
  },
  "mire_hag": {
   "id": "mire_hag",
@@ -6380,7 +6380,7 @@
    "atk5": 2.5
   },
   "rigTop": 1.0176,
-  "bytes": 2079592,
+  "bytes": 2083156,
   "arms": {
    "right": [
     "bloodsigil_staff",
