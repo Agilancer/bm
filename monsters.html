@@ -63,6 +63,7 @@ label.sel{display:flex;align-items:center;gap:5px;font-size:12.5px;color:var(--d
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
+import { weaponGrip } from './src/core/weapon-grip.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
@@ -116,7 +117,7 @@ function setPal(inst,p){inst.mats.forEach(m=>{const u=m.userData.pal;u.hue.value
 const BREATH={fire:[[1,.72,.2],[1,.36,.03],[.7,.07,.01],[.11,.09,.08]],poison:[[.55,1,.25],[.25,.7,.08],[.08,.12,.05]],rot:[[.5,1,.85],[.2,1,.75],[.05,.55,.45],[.05,.09,.08]],acid:[[.45,.8,.08],[.3,.6,.02],[.08,.14,.01]],necro:[[.6,.2,1],[.42,.08,.9],[.15,.75,.35],[.04,.03,.06]]};
 const spriteTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.4,'rgba(255,255,255,.6)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
 let _env=null;const ENV=()=>_env||(_env=new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture);   // metal arms reflect a room, not black
-const parts=[];const CAST=/^(atk1|atk4|atk5)$/;
+const parts=[];const casts=(i,n)=>i.acts.cast?n==='cast':/^(atk1|atk4|atk5)$/.test(n);
 function emit(inst,dt,o){
   const e=inst.meta,b=o?o.bone:inst.mouth;if(!b)return;
   const wp=new THREE.Vector3(),wq=new THREE.Quaternion();b.getWorldPosition(wp);b.getWorldQuaternion(wq);
@@ -162,7 +163,7 @@ async function make(id){
 }
 // Arms: weapon in the right fist (shaft across the palm, index side up, edge where the knuckles face), shield on the
 // back of the left hand. Hand frame from the rest pose: fingers = hand to middle knuckle, across = pinky to index.
-let WEAP=null,armSeed=0;const GRIP={staff:.42,sword:.1,dagger:.14,axe:.18,mace:.18,spear:.42,lance:.3,great_axe:.3,great_mace:.3,bow:.5,boomerang:.5};
+let WEAP=null,armSeed=0;
 async function arm(inst){
   WEAP=WEAP||await (await fetch('assets/game/weapons/weapons.json')).json();
   const bones={};inst.root.traverse(o=>{if(o.isBone)bones[o.name.replace(/^.*?(Left|Right)/,'$1')]=bones[o.name.replace(/^.*?(Left|Right)/,'$1')]||o});
@@ -173,8 +174,10 @@ async function arm(inst){
   const load=async id=>{let w=WEAP[id];const file=w?w.file:`assets/game/items/${id}.glb`;const g=await (cache['w:'+id]=cache['w:'+id]||L.loadAsync(file));const o=g.scene.clone(true);o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.frustumCulled=false;m.material=m.material.clone();m.material.envMap=ENV();m.material.envMapIntensity=1.2;m.material.side=THREE.DoubleSide}});if(!w){const b=new THREE.Box3().setFromObject(o),sz=b.getSize(new THREE.Vector3());const k=1.7/sz.y;o.scale.setScalar(k);w={id,kind:'staff',size:[sz.x*k,1.7,sz.z*k],y0:b.min.y*k};const grp=new THREE.Group();o.position.y=-w.y0;grp.add(o);return[grp,w]}return[o,w]};
   inst.arms=[];
   const R=inst.meta.arms.right;if(R&&R.length){const fr=frame('Right');if(fr){const[o,w]=await load(R[k%R.length]);const s=scale/fr.ws;o.scale.setScalar(s);
-    const X=fr.f.clone().negate(),Y=fr.a.clone(),Z=new THREE.Vector3().crossVectors(X,Y);o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));
-    o.position.copy(fr.mid).multiplyScalar(.55).addScaledVector(fr.n,(Q.get('palm')??-0.25)*fr.mid.length()).addScaledVector(Y,-(GRIP[w.kind]??.15)*w.size[1]*s);fr.hb.add(o);inst.arms.push(w.id)}}
+    const grip=weaponGrip(w.id,w.kind,w.size[1],inst.meta.fittedGrip);
+    const X=(grip.edge?fr.n:fr.f).clone().negate(),Y=fr.a.clone(),Z=new THREE.Vector3().crossVectors(X,Y);o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));
+    o.position.copy(fr.mid).multiplyScalar(.55).addScaledVector(fr.n,(Q.get('palm')??-0.25)*fr.mid.length()).addScaledVector(Y,-grip.y*s)
+      .addScaledVector(X,-grip.x*s).addScaledVector(Z,-grip.z*s);fr.hb.add(o);inst.arms.push(w.id)}}
   const S=inst.meta.arms.left;if(S&&S.length){const fr=frame('Left');if(fr){const[o,w]=await load(S[(k*7+3)%S.length]);const s=scale/fr.ws;o.scale.setScalar(s);
     const sg=+(Q.get('sface')??1);const Z=fr.n.clone().multiplyScalar(sg).addScaledVector(fr.a,+(Q.get('sfwd')??.55)).normalize(),Y=fr.f.clone().multiplyScalar(-.8).addScaledVector(fr.a,.6).normalize(),X=new THREE.Vector3().crossVectors(Y,Z).normalize();Y.crossVectors(Z,X);o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z));
     o.position.copy(fr.mid).multiplyScalar(.1).addScaledVector(Z,.05/fr.ws*scale);fr.hb.add(o);inst.arms.push(w.id)}}
@@ -237,7 +240,7 @@ function tick(dt){
     if(i.meta.hover){const want=(i.meta.hover[i.clip]||0)*i.meta.height;i.hy=(i.hy||0)+(want-(i.hy||0))*Math.min(1,d*2.5);i.root.position.y=i.baseY+i.hy}
     i.t+=d;const dur=i.cur.getClip().duration;
     const bw=i.meta.breathWin||[.22,.8];if(i.meta.breath&&/^breath/.test(i.clip)&&i.cur.time>dur*bw[0]&&i.cur.time<dur*bw[1])emit(i,d);
-    if(i.hand&&CAST.test(i.clip)&&i.cur.time>dur*.3&&i.cur.time<dur*.8)emit(i,d,{bone:i.hand,kind:'necro'});
+    if(i.hand&&casts(i,i.clip)&&i.cur.time>dur*.3&&i.cur.time<dur*.8)emit(i,d,{bone:i.hand,kind:'necro'});
     if(mode!=='one'&&cycle&&ONCE(i.clip)&&i.t>dur+.6)play(i,'idle');}
   if(mode==='one'&&cycle&&playing){const i=insts[0];if(i?.cur){const dur=i.cur.getClip().duration;
     if(i.t>Math.max(dur,ONCE(i.clip)?0:4)+.4){const k=i.names.indexOf(i.clip);play(i,i.names[(k+1)%i.names.length]);buildClips();hud()}}}
@@ -258,7 +261,7 @@ if(Q.has('sheet')){
       for(let c=0;c<cols;c++){const tt=dur*c/(cols-1)*.999;a.reset();a.setEffectiveWeight(1);a.play();a.time=tt;i.mixer.update(0);i.root.position.y=i.baseY+((i.meta.hover||{})[n]||0)*i.meta.height;
         const hv=((i.meta.hover||{})[n]||0)*h,cy=h*.5+hv;ctl.target.set(0,cy,0);cam.position.set(view[0]*h,view[1]*h+hv,view[2]*h);cam.lookAt(0,cy,0);
         parts.splice(0).forEach(p=>scene.remove(p));const bw=i.meta.breathWin||[.22,.8];if(i.meta.breath&&/^breath/.test(n)&&tt>dur*bw[0]&&tt<dur*bw[1])for(let k=0;k<30;k++){emit(i,1/30);stepParts(1/30)}
-        if(i.hand&&CAST.test(n)&&tt>dur*.3&&tt<dur*.8)for(let k=0;k<20;k++){emit(i,1/30,{bone:i.hand,kind:'necro'});stepParts(1/30)}
+        if(i.hand&&casts(i,n)&&tt>dur*.3&&tt<dur*.8)for(let k=0;k<20;k++){emit(i,1/30,{bone:i.hand,kind:'necro'});stepParts(1/30)}
         R.render(scene,cam);x.drawImage(R.domElement,120+c*W,r*H);x.fillStyle='#ccc';x.font='11px monospace';x.fillText(tt.toFixed(2)+'s',124+c*W,r*H+12)}
       x.fillStyle='#fff';x.font='bold 14px sans-serif';x.fillText(LABEL[n]||n,6,r*H+H/2);x.font='11px monospace';x.fillText(dur.toFixed(2)+'s',6,r*H+H/2+16)});
     return C.toDataURL('image/png');

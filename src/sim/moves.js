@@ -263,8 +263,9 @@ export function dash(m, yaw, far, wait, secs, recover = .25) {
     k.yaw += clamp(wrapAngle(yaw - k.yaw), -dt * 8, dt * 8);
     const go = t > wait && t < wait + secs;
     k.vx = go ? Math.sin(yaw) * far / secs : 0; k.vz = go ? Math.cos(yaw) * far / secs : 0;
-    k.setClip(go ? run : k.idleClip);
-    k.t += dt * (go ? 1.8 : 1);
+    const brace = t <= wait && k.rig.clips.brace;
+    k.setClip(go ? run : brace ? 'brace' : k.idleClip);
+    k.t += dt * (go ? 1.8 : brace ? brace.dur / wait : 1);
     return true;
   };
 }
