@@ -31,7 +31,9 @@ export function analyse(S) {
     const step = Math.hypot(c[1] - S[i - 1][1], c[3] - S[i - 1][3]), sdt = c[0] - S[i - 1][0];
     if (sdt > 0 && step / sdt < 6) walked += step;
     // (Wanting to go and hardly going: its own word for what it's at is about walking somewhere, and a second's progress is under 0.3 m.)
-    if (c[4] && dt > 0 && d < 0.3 * dt && /^(go|talk|hire|quest|offer|warrens|loot|hunt|sell)/.test(c[4]) && !/Talking|Waiting|waiting|Hiring|Selling|Buying|Fighting|fight|Resting|Sleeping|Opening/.test(c[5])) { pressed += S[i][0] - S[i - 1][0]; pressedAt.push([c[1], c[3], c[4], c[5]]); }
+    // Older traces lack a reliable movement signal and the conversation flag.
+    const driving = c.length <= 8 || (c[6] > .1 && !c[8]);
+    if (driving && c[4] && dt > 0 && d < 0.3 * dt && /^(go|talk|hire|quest|offer|warrens|loot|hunt|sell)/.test(c[4]) && !/Talking|Waiting|waiting|Hiring|Selling|Buying|Fighting|fight|Resting|Sleeping|Opening/.test(c[5])) { pressed += S[i][0] - S[i - 1][0]; pressedAt.push([c[1], c[3], c[4], c[5]]); }
     // (Out in the land, walking somewhere, not fighting: on a road or path (inside its width and a couple of metres), or not.)
     if (step > 0.05 && step / sdt < 9 && cityIn(c[1], c[3]) > 1.05 && townDist(c[1], c[3]) > 30 && c[2] > -6 && /^(go|talk|warrens)/.test(c[4]) && !/^go:(via|seal)/.test(c[4]) && !FIGHT.test(c[5])) {
       if (offWay(c[1], c[3]) < 2) onRd += step; else { offRd += step; const k = `${Math.round(c[1] / 25) * 25},${Math.round(c[3] / 25) * 25} ${c[4]}`; offRdAt.set(k, (offRdAt.get(k) || 0) + step); }

@@ -919,8 +919,10 @@ function overRoads(a, b, seals, avoid) {
   avoid.forEach(([x, z, r], k) => around(x, z, r + 25, (i) => { if (hot[i] < 0) hot[i] = k; else { if (!more.has(i)) more.set(i, []); more.get(i).push(k); } }));
   const inside = (u, v, k) => { const [x, z, r] = avoid[k]; return segNear(px(u), pz(u), px(v), pz(v), x, z) < r; };
   const through = (u, v, c) => {
-    for (const n of [u, v]) {
-      if (n >= N || hot[n] < 0) continue;
+    if (hot[u] < 0 && hot[v] < 0) return c;
+    for (let side = 0; side < 2; side++) {
+      const n = side ? v : u;
+      if (hot[n] < 0) continue;
       if (inside(u, v, hot[n])) return c * (1 + KEEP);
       const l = more.get(n);
       if (l) for (const k of l) if (inside(u, v, k)) return c * (1 + KEEP);
@@ -928,7 +930,12 @@ function overRoads(a, b, seals, avoid) {
     return c;
   };
   const extra = new Map();
-  const join = (i, j, c) => { for (const [p, q] of [[i, j], [j, i]]) { if (!extra.has(p)) extra.set(p, []); extra.get(p).push(q, c); } };
+  const link = (p, q, cost) => {
+    const links = extra.get(p);
+    if (links) links.push(q, cost);
+    else extra.set(p, [q, cost]);
+  };
+  const join = (i, j, c) => { link(i, j, c); link(j, i, c); };
   for (let k = 0; k < E; k++) {
     const i = e0 + k, s = snaps[k];
     // Onto the road at its nearest point, and on along it either way from there.
@@ -966,14 +973,19 @@ function overRoads(a, b, seals, avoid) {
     }
     return n;
   };
-  const relax = (u, v, c) => { if (D[u] + c < D[v]) { D[v] = D[u] + c; prev[v] = u; push(v, D[v] + aim * dist(px(v), pz(v), b.x, b.z)); } };
+  const relax = (u, v, c) => { if (D[u] + c < D[v]) { D[v] = D[u] + c; prev[v] = u; push(v, aim ? D[v] + dist(px(v), pz(v), b.x, b.z) : D[v]); } };
   D[me] = 0; push(me, 0);
   while (heap.length) {
     const u = pop();
     if (done[u]) continue;
     done[u] = 1;
     if (u === there) break;
-    if (u < N) for (let q = start[u]; q < start[u + 1]; q++) relax(u, nbr[q], through(u, nbr[q], wt[q]));
+    // Risk can only increase the road cost. Skip the segment checks when
+    // even a safe road could not improve the best known route.
+    if (u < N) for (let q = start[u]; q < start[u + 1]; q++) {
+      const v = nbr[q];
+      if (D[u] + wt[q] < D[v]) relax(u, v, through(u, v, wt[q]));
+    }
     const e = extra.get(u);
     if (e) for (let i = 0; i < e.length; i += 2) relax(u, e[i], e[i + 1]);
   }
