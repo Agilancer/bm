@@ -259,25 +259,30 @@ export class Kit {
   // A round thing of sides faces: a drum from y to y + h, radius r (r2 at its top), with a lid unless open.
   drum(layer, x, y, z, r, h, sides = 12, o = {}) {
     const r2 = o.r2 ?? r, a0 = o.turn || 0;
+    if (o.collide !== false) this.collide(x, z, r * 0.8, r * 0.8, 0, y + h, 0, y);
+    if (!this.geometry) return;
     // (o.tile: its stone so many times its own size, for a shaft so tall its courses would be a moire from afar.)
     const [tw, th] = tileOf(layer).map((v) => v * (o.tile || 1));
-    const p = this.part(layer);
+    // Adjacent faces share their rim vertices. Restart at doorways, and
+    // keep two copies at the texture seam where U wraps to zero.
+    const p = this.part(layer), slope = (r - r2) / h;
+    const step = Math.max(1, Math.round(TAU * r / tw)) / sides;
+    const edge = (i) => {
+      const a = a0 + i / sides * TAU, c = Math.cos(a), s = Math.sin(a);
+      const base = p.pos.length / 3, l = Math.hypot(c, slope, s);
+      p.pos.push(x + c * r, y, z + s * r, x + c * r2, y + h, z + s * r2);
+      p.nrm.push(c / l, slope / l, s / l, c / l, slope / l, s / l);
+      p.uv.push(i * step, -y / th, i * step, -(y + h) / th);
+      return base;
+    };
+    let prev = -1;
     for (let i = 0; i < sides; i++) {
-      // (skip: a side left out, where a doorway goes through it.)
-      if (o.skip?.(i)) continue;
-      const a = a0 + i / sides * TAU, b = a0 + (i + 1) / sides * TAU;
-      const base = p.pos.length / 3, arc = TAU * r / sides;
-      const pts = [[x + Math.cos(a) * r, y, z + Math.sin(a) * r], [x + Math.cos(b) * r, y, z + Math.sin(b) * r], [x + Math.cos(b) * r2, y + h, z + Math.sin(b) * r2], [x + Math.cos(a) * r2, y + h, z + Math.sin(a) * r2]];
-      const nn = [[Math.cos(a), (r - r2) / h, Math.sin(a)], [Math.cos(b), (r - r2) / h, Math.sin(b)], [Math.cos(b), (r - r2) / h, Math.sin(b)], [Math.cos(a), (r - r2) / h, Math.sin(a)]];
-      for (const q of pts) p.pos.push(...q);
-      for (const q of nn) { const l = Math.hypot(...q); p.nrm.push(q[0] / l, q[1] / l, q[2] / l); }
-      // (A whole number of repeats round, so the stone meets itself where the drum closes: one seam down every tower.)
-      const ua = arc / tw * Math.max(1, Math.round(sides * arc / tw)) / (sides * arc / tw), u = i * ua;
-      p.uv.push(u, -y / th, u + ua, -y / th, u + ua, -(y + h) / th, u, -(y + h) / th);
-      // (Wound to agree with its normals, which point out: wound the other way, the shader took every side for its back
-      // seen and turned the normal round, and every drum and cone in the game was lit from its far side. A tower in the
-      // sun stood dark beside a lit wall, and one in shade pale beside a dark one.)
-      p.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+      if (o.skip?.(i)) { prev = -1; continue; }
+      if (prev < 0) prev = edge(i);
+      const next = edge(i + 1);
+      // Wound outward so the shader lights the front of the wall.
+      p.idx.push(prev, next + 1, next, prev, prev + 1, next + 1);
+      prev = next;
     }
     if (!o.open && r2 > 0.01) {
       const lid = o.lid || layer;
@@ -286,7 +291,6 @@ export class Kit {
         this.tri(lid, [x, y + h, z], [x + Math.cos(b) * r2, y + h, z + Math.sin(b) * r2], [x + Math.cos(a) * r2, y + h, z + Math.sin(a) * r2]);
       }
     }
-    if (o.collide !== false) this.collide(x, z, r * 0.8, r * 0.8, 0, y + h, 0, y);
   }
 
   cone(layer, x, y, z, r, h, sides = 12, turn = 0) { this.drum(layer, x, y, z, r, h, sides, { r2: 0.001, open: true, collide: false, turn }); }

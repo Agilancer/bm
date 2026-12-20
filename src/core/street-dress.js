@@ -10,7 +10,8 @@ const decor = { collide: false };
 export const streetLift = id => stonework.has(id) ? .43 : shade.has(id) ? .085 : -.05;
 
 export function dressStreets(K) {
-  if (!K.geometry) return;
+  // A simulation-only build still needs the six votive flames in order.
+  // The kit skips their geometry when no mesh was requested.
   for (const [id, x, z, size, face] of STREET_PIECES) {
     const y = terrainHeight(x,z);
     const cs = Math.cos(face), sn = Math.sin(face);
