@@ -94,3 +94,24 @@ test('a kit that builds no corners takes every shape without complaint', () => {
   assert.equal(K.colliders.length, 2);
   assert.deepEqual(K.groups.get('g').ranges, []);
 });
+
+test('round walls share edges except across a doorway or texture seam', () => {
+  const K = new Kit(true);
+  K.drum('stone', 0, 1, 0, 3, 4, 8, { open: true, r2: 2, skip: i => i === 3 });
+  const p = K.finish().parts.get('stone');
+  assert.ok(whole(p));
+  assert.equal(p.pos.length / 3, 18); // two runs of four and five vertical edges
+  assert.equal(p.idx.length, 7 * 6);
+  assert.equal(p.uv[0], 0);
+  assert.ok(Number.isInteger(p.uv.at(-4)) && p.uv.at(-4) > 0);
+  for (let i = 0; i < p.idx.length; i += 3) {
+    const idx = p.idx.slice(i, i + 3);
+    const [a, b, c] = Array.from(idx, j => p.pos.slice(j * 3, j * 3 + 3));
+    const sub = q => q.map((x, k) => x - a[k]);
+    const u = sub(b), v = sub(c);
+    const normal = p.nrm.slice(3 * idx[0], 3 * idx[0] + 3);
+    const cross = [u[1]*v[2] - u[2]*v[1], u[2]*v[0] - u[0]*v[2], u[0]*v[1] - u[1]*v[0]];
+    assert.ok(normal.reduce((n, x, k) => n + x * cross[k], 0) > 0, 'front faces out');
+    assert.ok(idx.every(j => j < 8) || idx.every(j => j >= 8), 'door left open');
+  }
+});

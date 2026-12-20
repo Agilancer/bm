@@ -4030,5 +4030,341 @@
    0.282
   ],
   "tris": 19716
+ },
+ "relic_rasp": {
+  "id": "relic_rasp",
+  "name": "Ore Saw",
+  "kind": "sword",
+  "hands": 1,
+  "tier": 0,
+  "note": "Carried by dawn_skrit",
+  "file": "assets/game/weapons/relics/relic_rasp.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.0828,
+   1,
+   0.2262
+  ],
+  "tris": 3374
+ },
+ "relic_rivet": {
+  "id": "relic_rivet",
+  "name": "Nail Splitter",
+  "kind": "sword",
+  "hands": 1,
+  "tier": 0,
+  "note": "Carried by dawn_skrat",
+  "file": "assets/game/weapons/relics/relic_rivet.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.1236,
+   1.02,
+   0.2346
+  ],
+  "tris": 3468
+ },
+ "relic_oath": {
+  "id": "relic_oath",
+  "name": "Hollow Oath",
+  "kind": "sword",
+  "hands": 1,
+  "tier": 0,
+  "note": "Carried by dawn_maldrec",
+  "file": "assets/game/weapons/relics/relic_oath.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.1682,
+   1.15,
+   0.2637
+  ],
+  "tris": 3388
+ },
+ "relic_astrolabe": {
+  "id": "relic_astrolabe",
+  "name": "Orbit of Sorvane",
+  "kind": "staff",
+  "hands": 1,
+  "tier": 0,
+  "note": "Carried by dawn_sorvane",
+  "file": "assets/game/weapons/relics/relic_astrolabe.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.4365,
+   1.83,
+   0.4795
+  ],
+  "tris": 3488
+ },
+ "relic_pride": {
+  "id": "relic_pride",
+  "name": "Serpent\u2019s Pride",
+  "kind": "sword",
+  "hands": 1,
+  "tier": 0,
+  "note": "Carried by dawn_garrow",
+  "file": "assets/game/weapons/relics/relic_pride.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.1176,
+   1.1,
+   0.3151
+  ],
+  "tris": 3252
+ },
+ "relic_pinion": {
+  "id": "relic_pinion",
+  "name": "Winterflight",
+  "kind": "lance",
+  "hands": 1,
+  "tier": 0,
+  "note": "Carried by dawn_gault",
+  "file": "assets/game/weapons/relics/relic_pinion.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.2049,
+   2.62,
+   0.5348
+  ],
+  "tris": 3310
+ },
+ "relic_hail": {
+  "id": "relic_hail",
+  "name": "Hailstone",
+  "kind": "great_mace",
+  "hands": 1,
+  "tier": 0,
+  "note": "Carried by dawn_hrymgar",
+  "file": "assets/game/weapons/relics/relic_hail.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.4063,
+   1.48,
+   0.6781
+  ],
+  "tris": 3412
+ },
+ "relic_morel": {
+  "id": "relic_morel",
+  "name": "Mycelium Crook",
+  "kind": "staff",
+  "hands": 1,
+  "tier": 0,
+  "note": "Carried by dawn_morel",
+  "file": "assets/game/weapons/relics/relic_morel.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.2153,
+   1.72,
+   0.2227
+  ],
+  "tris": 3410
+ },
+ "relic_strings": {
+  "id": "relic_strings",
+  "name": "Marionette Rod",
+  "kind": "staff",
+  "hands": 1,
+  "tier": 0,
+  "note": "Carried by dawn_dollmaker",
+  "file": "assets/game/weapons/relics/relic_strings.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.2111,
+   1.68,
+   0.3113
+  ],
+  "tris": 3480
+ },
+ "relic_knuckle": {
+  "id": "relic_knuckle",
+  "name": "Catacomb Maul",
+  "kind": "great_mace",
+  "hands": 1,
+  "tier": 0,
+  "note": "Carried by dawn_ossuary",
+  "file": "assets/game/weapons/relics/relic_knuckle.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.2966,
+   1.5,
+   0.7077
+  ],
+  "tris": 3432
+ },
+ "relic_courser": {
+  "id": "relic_courser",
+  "name": "Red Courser",
+  "kind": "lance",
+  "hands": 1,
+  "tier": 0,
+  "note": "Carried by dawn_oswin",
+  "file": "assets/game/weapons/relics/relic_courser.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.3951,
+   2.68,
+   0.4336
+  ],
+  "tris": 3392
+ },
+ "relic_sceptre": {
+  "id": "relic_sceptre",
+  "name": "Graveking\u2019s Edge",
+  "kind": "sword",
+  "hands": 1,
+  "tier": 0,
+  "note": "Carried by dawn_boneking",
+  "file": "assets/game/weapons/relics/relic_sceptre.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.1611,
+   1.26,
+   0.342
+  ],
+  "tris": 3274
+ },
+ "relic_decree": {
+  "id": "relic_decree",
+  "name": "Toll Decree",
+  "kind": "sword",
+  "hands": 1,
+  "tier": 0,
+  "note": "Carried by dawn_bridge",
+  "file": "assets/game/weapons/relics/relic_decree.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.0939,
+   1.08,
+   0.2933
+  ],
+  "tris": 3362
+ },
+ "relic_plume": {
+  "id": "relic_plume",
+  "name": "Civic Spine",
+  "kind": "lance",
+  "hands": 1,
+  "tier": 0,
+  "note": "Carried by dawn_warrant",
+  "file": "assets/game/weapons/relics/relic_plume.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.2995,
+   2.54,
+   0.3619
+  ],
+  "tris": 3268
+ },
+ "relic_bat": {
+  "id": "relic_bat",
+  "name": "Bloodwing",
+  "kind": "sword",
+  "hands": 1,
+  "tier": 0,
+  "note": "Carried by dawn_sortie",
+  "file": "assets/game/weapons/relics/relic_bat.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.1397,
+   1.12,
+   0.3163
+  ],
+  "tris": 3404
+ },
+ "relic_buckler": {
+  "id": "relic_buckler",
+  "name": "Scrap Guard",
+  "kind": "kite",
+  "hands": 0,
+  "tier": 0,
+  "note": "Carried by dawn_skrit",
+  "file": "assets/game/weapons/relics/relic_buckler.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.5524,
+   0.73,
+   0.1575
+  ],
+  "tris": 3436
+ },
+ "relic_scrap": {
+  "id": "relic_scrap",
+  "name": "Brass Grin",
+  "kind": "kite",
+  "hands": 0,
+  "tier": 0,
+  "note": "Carried by dawn_skrat",
+  "file": "assets/game/weapons/relics/relic_scrap.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.5884,
+   0.77,
+   0.1696
+  ],
+  "tris": 3394
+ },
+ "relic_port": {
+  "id": "relic_port",
+  "name": "Black Gate",
+  "kind": "kite",
+  "hands": 0,
+  "tier": 0,
+  "note": "Carried by dawn_maldrec",
+  "file": "assets/game/weapons/relics/relic_port.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.5931,
+   0.93,
+   0.1342
+  ],
+  "tris": 3372
+ },
+ "relic_mane": {
+  "id": "relic_mane",
+  "name": "Viper Rampant",
+  "kind": "kite",
+  "hands": 0,
+  "tier": 0,
+  "note": "Carried by dawn_garrow",
+  "file": "assets/game/weapons/relics/relic_mane.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.6679,
+   0.87,
+   0.1744
+  ],
+  "tris": 3416
+ },
+ "relic_wing": {
+  "id": "relic_wing",
+  "name": "Pale Wing",
+  "kind": "kite",
+  "hands": 0,
+  "tier": 0,
+  "note": "Carried by dawn_gault",
+  "file": "assets/game/weapons/relics/relic_wing.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.6732,
+   0.88,
+   0.2261
+  ],
+  "tris": 3336
+ },
+ "relic_mare": {
+  "id": "relic_mare",
+  "name": "Harness Guard",
+  "kind": "kite",
+  "hands": 0,
+  "tier": 0,
+  "note": "Carried by dawn_oswin",
+  "file": "assets/game/weapons/relics/relic_mare.glb",
+  "source": "Tripo Studio",
+  "size": [
+   0.6883,
+   0.92,
+   0.3846
+  ],
+  "tris": 3440
  }
 }

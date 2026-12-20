@@ -6,6 +6,7 @@
 // on the sim thread, src/gfx/tripo-slots.js on the render thread). Each one wears a palette from palettes.json, baked into its
 // colour map when it's built.
 
+import { BOSS_BODIES, LAIR_CHAMPIONS, SIGNATURES } from './encounter-cast.js';
 import { WILD_VARIANTS, battleLairs, outpostLair } from './wilds.js';
 import { BATTLES, OUTPOSTS } from './wilds-data.js';
 import { HAUNTS } from './east.js';
@@ -197,9 +198,19 @@ Object.assign(VARIANTS, WILD_VARIANTS);
 Object.assign(VARIANTS, VARIANTS_H, VARIANTS_A, VARIANTS_B);
 // And the land's set pieces' (src/core/setpieces.js): the named ones at twenty of the lairs below.
 Object.assign(VARIANTS, SET_VARIANTS);
+for (const [id, template, name] of SIGNATURES) {
+  MODEL_STATS[id] = { ...MODEL_STATS[template], name, pal: 'Base' };
+}
+// These specialists animate on sight, including the two melee-only
+// mannequin rooms. The maze's Prism Stalker still waits for a turned back.
+for (const id of ['dawn_lichen', 'dawn_jack', 'dawn_rift', 'dawn_thorn', 'dawn_maskduke']) {
+  MODEL_STATS[id].ai = 'melee';
+}
+
 export function withVariants(roster) {
   for (const [id, v] of Object.entries(VARIANTS)) {
-    const src = roster[v.src] ? v.src : v.alt;
+    const body = BOSS_BODIES[id];
+    const src = body && roster[body] ? body : roster[v.src] ? v.src : v.alt;
     if (roster[src] && !roster[id]) roster[id] = { ...roster[src], ...v, src, id };
   }
   return roster;
@@ -559,7 +570,9 @@ export function lairFor(l, roster) {
   const have = (ids) => (ids || []).filter((id) => roster[id]);
   // The locals fill ordinary slots. With an older roster the normal roll
   // fills each missing slot and the quest still has enough targets.
-  const boss = have(l.boss), pick = have(l.pick);
+  const champion = LAIR_CHAMPIONS[l.key]?.[0];
+  const boss = champion && roster[champion] ? [champion] : have(l.boss);
+  const pick = have(l.pick);
   // (all: every body by name, one of each, the first its chief: a set piece's, src/core/setpieces.js.)
   return { ...l, locals: l.locals && have(l.locals), boss: boss.length ? boss : undefined, pick, n: pick.length ? l.n : 0, all: l.all ? have(l.all) : undefined };
 }

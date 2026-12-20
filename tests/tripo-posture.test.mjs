@@ -8,7 +8,7 @@ import { LAIRS, PACK_CREATURES } from '../src/core/tripo-monsters.js';
 const dir = new URL('../assets/monsters/tripo/', import.meta.url);
 const roster = JSON.parse(readFileSync(new URL('roster.json', dir)));
 const models = new Set([
-  ...Object.keys(roster).filter(id => /^(court_|legend_)/.test(id)),
+  ...Object.keys(roster).filter(id => /^(court_|legend_|dawn_)/.test(id)),
   ...LAIRS.flatMap(l => l.locals || []),
   ...Object.values(PACK_CREATURES),
   'drowned_abbot', 'lamplighter',
