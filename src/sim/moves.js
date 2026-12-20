@@ -12,7 +12,7 @@
 // The bosses' fights (src/sim/dungeon.js) call the same moves by name on their own clocks.
 import { clamp, quatMul, wrapAngle } from '../core/math.js';
 import { EV } from '../core/layout.js';
-import { ELEM } from './spells.js';
+import { ELEM, FX } from './spells.js';
 
 const { FIRE, FROST, ARCANE, STORM, DRAIN, BONE, VOID, POISON, SPIRIT, STONE } = ELEM;
 const TAU = Math.PI * 2;
@@ -26,6 +26,58 @@ const hand = (m, up = 0.7, out = 0.5) => [m.x + Math.sin(m.yaw) * out * tall(m) 
 const from = (m, up, out) => { const h = hand(m, up, out); return { x: h[0], y: h[1], z: h[2], from: m }; };
 
 export const MOVES = {
+  // The three beats are visible even when the player has sound muted. Damage
+  // breaks the call. Only living companions in the same pack answer it.
+  rally(P, m) {
+    const hp = m.hp;
+    const stillCalling = () => !m.dead && m.hp >= hp && m.lair?.state === 'awake' && P.sim.knights?.includes(m);
+    for (const at of [0, .45, .9]) P.later(at, () => {
+      if (stillCalling()) P.sim.casting?.burst(FX.RING, SPIRIT, m.x, m.y + 1, m.z, .2, 1.6 + at, .45);
+    });
+    P.later(1.35, () => {
+      if (!stillCalling()) return;
+      for (const ally of P.sim.knights) {
+        if (ally === m || ally.lair !== m.lair || ally.dead || gap(m, ally) > 12) continue;
+        ally.aggro = true;
+        ally.trickCd = Math.min(ally.trickCd, .35);
+        P.sim.casting?.burst(FX.RING, SPIRIT, ally.x, ally.y + .2, ally.z, .1, 1.15, .4);
+      }
+    });
+  },
+  // Cross the first cut to reach the safe side of the return stroke.
+  sickles(P, m, t, k) {
+    const yaw = yawTo(m, t);
+    for (const side of [-1, 1]) P.mark({ shape: 'cone', x: m.x, z: m.z, yaw: yaw + side * .63,
+      r: 5.3, half: .72, fuse: side < 0 ? .85 : 1.6, dmg: k * 1.1, knock: 1, elem: FIRE, from: m, tag: 'sickle' });
+  },
+  puff(P, m, t, k) {
+    const burst = P.sim.time + 1.45;
+    m.take = sim => sim.time < burst ? 1.5 : 1;
+    P.mark({ x: m.x, z: m.z, r: 3.6, fuse: 1.45, dmg: k, elem: POISON, from: m, tag: 'spores',
+      then: q => P.nova({ x: q.x, y: q.y + .8, z: q.z, speed: 5, dmg: k * .55, look: 'rock', elem: POISON, size: .2, life: 1.35, from: m, tag: 'spore' }, 6, m.yaw) });
+  },
+  pendulum(P, m, t, k) {
+    const yaw = yawTo(m, t);
+    P.mark({ shape: 'line', x: m.x, z: m.z, yaw, r: 7, w: 1.6, fuse: 1.4, dmg: k * 1.8, knock: 4, elem: FIRE, from: m, tag: 'pendulum' });
+    const strike = P.sim.time + 1.4;
+    m.take = sim => sim.time >= strike && sim.time < strike + 1.2 ? 1.65 : 1;
+    for (const delay of [0, .55]) P.later(delay, () => {
+      if (!m.dead) P.sim.casting?.burst(FX.RING, FIRE, m.x, m.y + 1.6, m.z, .1, 1.1, .35);
+    });
+  },
+  saltPearl(P, m, t, k) {
+    const hp = m.hp;
+    P.later(.65, () => {
+      if (!m.dead && !t.dead && m.hp >= hp && P.sim.knights?.includes(m)) MOVES.boulder(P, m, t, k);
+    });
+  },
+  mirrorGuard(P, m, t, k) {
+    const end = P.sim.time + 1.15;
+    m.guardYaw = yawTo(m, t);
+    m.take = (sim, x, z) => sim.time < end && Math.cos(Math.atan2(x - m.x, z - m.z) - m.guardYaw) > Math.cos(1) ? .2 : 1;
+    P.mark({ shape: 'cone', x: m.x, z: m.z, yaw: m.guardYaw, r: 6, half: 1, fuse: 1.15, dmg: k * 1.1, elem: ARCANE, from: m, tag: 'glass',
+      then: () => { if (!m.dead) P.fan({ ...from(m), yaw: m.guardYaw, speed: 10, dmg: k * .7, look: 'blade', elem: ARCANE, size: .18, life: 1.3, tag: 'shards' }, 5, 1.65); } });
+  },
   // Two parallel cuts with a safe seam between them. The stitch through
   // the seam lands last. All three lanes lock in when the arms come up.
   suture(P, m, t, k) {
@@ -186,7 +238,7 @@ export const MOVES = {
   ram(P, m, t, k, o = {}) {
     const yaw = yawTo(m, t), r = Math.min(o.r || 14, gap(m, t) + 5);
     P.mark({ shape: 'line', x: m.x, z: m.z, yaw, r, w: o.w || 1.3, fuse: o.fuse || 1, dmg: k * 2.2, knock: 5, elem: o.elem ?? STONE, from: m, tag: 'ram' });
-    dash(m, yaw, r - 1, o.fuse || 1, 0.4);
+    dash(m, yaw, r - 1, o.fuse || 1, 0.4, o.recover);
   },
   /** The tail, swung right round behind it; and the ground rings with it: jump that. Only for what has a tail. */
   tailWhip(P, m, t, k, o = {}) {
@@ -200,13 +252,13 @@ export const MOVES = {
 // ---- the body's part in them ------------------------------------------------------------------------------------------
 
 // Along a line after a wait: the body is carried down it, whatever it was doing (its script: src/sim/tripo.js).
-export function dash(m, yaw, far, wait, secs) {
+export function dash(m, yaw, far, wait, secs, recover = .25) {
   if (!m.rig?.clips) return;
   let t = 0;
   const run = m.rig.clips.run ? 'run' : 'walk';
   m.script = (k, dt) => {
     t += dt;
-    if (k.dead || t > wait + secs + 0.25) { k.script = null; k.setClip(k.idleClip); return false; }
+    if (k.dead || t > wait + secs + recover) { k.script = null; k.setClip(k.idleClip); return false; }
     k.yaw += clamp(wrapAngle(yaw - k.yaw), -dt * 8, dt * 8);
     const go = t > wait && t < wait + secs;
     k.vx = go ? Math.sin(yaw) * far / secs : 0; k.vz = go ? Math.cos(yaw) * far / secs : 0;
@@ -302,7 +354,20 @@ function whip(m, wind, swing = 0.5, settle = 0.55) {
 // Only these two residents in a street pack use special attacks. The
 // remaining patrol stays on ordinary attacks, even in the narrow alleys.
 const localMove = (move, near, far, clip = 'atk1', o) => ({ move, near, far, clip, cd: [10, 15], o });
+const opener = (...args) => [{ ...localMove(...args), opening: true }];
 export const LOCAL_TRICKS = {
+  fen_bellmaw: opener('quakeWave', 0, 9, 'roar', { reach: 12, elem: STORM }),
+  quill_hound: opener('knifeFan', 3, 15, 'atk2', { n: 5 }),
+  lanternjaw: opener('ram', 2, 8, 'atk1', { r: 8, w: 1, fuse: .8, elem: DRAIN }),
+  rime_charger: opener('ram', 3, 13, 'roar', { elem: FROST, recover: 1.2 }),
+  sporeback: opener('puff', 0, 5, 'roar'),
+  barrow_wheel: opener('ram', 3, 13, 'atk2', { elem: BONE, recover: 1 }),
+  cinder_mantis: opener('sickles', 0, 5, 'atk2'),
+  husk_piper: opener('rally', 0, 14, 'roar'),
+  chain_mastiff: opener('sweep', 0, 4, 'atk2', { r: 4.5, half: 1.25, elem: STONE }),
+  glass_widow: opener('mirrorGuard', 1, 10, 'roar'),
+  brass_strider: opener('pendulum', 0, 7, 'atk2'),
+  salt_lobber: opener('saltPearl', 4, 18, 'atk1'),
   grave_stitcher: [localMove('suture', 3, 12)],
   coffin_bearer: [localMove('quakeWave', 0, 7, 'jump', { reach: 11, elem: BONE })],
   cinder_widow: [localMove('firepot', 4, 17)],

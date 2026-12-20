@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { LAIRS, MODEL_STATS, armIds, lairFor, withVariants } from '../src/core/tripo-monsters.js';
+import { LAIRS, PACK_CREATURES, MODEL_STATS, armIds, lairFor, withVariants } from '../src/core/tripo-monsters.js';
 import { TripoWorld, prepareRig } from '../src/sim/tripo.js';
 import { LOCAL_TRICKS, MOVES, tryTrick } from '../src/sim/moves.js';
 import { Perils } from '../src/sim/perils.js';
@@ -11,8 +11,8 @@ const roster = withVariants(JSON.parse(file('roster.json')));
 const land = { roster, ids: Object.keys(roster), palNames: Object.keys(JSON.parse(file('palettes.json'))), arms: armIds(roster) };
 const packs = LAIRS.filter(p => p.locals);
 test('new enemies have a home and take ordinary slots without displacing the leader', () => {
-  const ids = packs.flatMap(p => p.locals);
-  assert.equal(new Set(ids).size, 24);
+  const ids = [...new Set([...packs.flatMap(p => p.locals), ...Object.values(PACK_CREATURES)])];
+  assert.equal(ids.length, 36);
   assert.deepEqual(ids.sort(), Object.keys(LOCAL_TRICKS).sort());
   const old = Object.fromEntries(Object.entries(roster).filter(([id]) => !ids.includes(id)));
   for (const p of packs) {
