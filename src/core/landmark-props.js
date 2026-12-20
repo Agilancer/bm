@@ -1,6 +1,9 @@
 // Positions for individual props, in metres. Ground scenery lives at the
 // edges of paths, like the small non-blocking props in the streamed city.
-import { roomOf } from './dungeon.js';
+import { ROAD_PIECES, ROOM_PIECES, STREET_PIECES } from './scenery.js';
+import { streetLift } from './street-dress.js';
+import { ACCENTS } from './scenery-accents.js';
+import { caveFloorY, roomOf } from './dungeon.js';
 import { terrainHeight } from './terrain.js';
 
 const half = Math.PI / 2;
@@ -58,5 +61,25 @@ export function landmarkProps() {
   inside('au_cupboard', 'press', 2, 3.6, 0, 2, Math.PI);
   inside('au_still', 'orrery', -10.8, 12.7, 0, 3.7, 1.7);
   inside('au_jars', 'vials', 1, 8, .85, 1.14, Math.PI);
+  // Most of the sculptures face +X. Broad displays and carts read best
+  // from the long side. The heading in the layout points into the room.
+  const turn = { oretruck: 0, bonecart: 0, portwinch: 0, roaster: 0, dogcage: 0, starscope: 0, lectern: 0, voltaic: 0, arclamp: 0,
+    beasttrap: 0, reliquary: 0, diffgear: .85, apiary: 0, loom: 0, cooper: 0, flowers: 0,
+    tannery: -2.65, coach: 0, haywain: 0, reedboat: 0, gargoyle: -1.1, siegebeast: -.83, pledge: -1.24 };
+  const facing = (id, heading) => heading + (turn[id] ?? -half);
+  for (const [room, id, u, v, size, face] of ROOM_PIECES) {
+    const d = roomOf(room).delve, x = d.x + u, z = d.z + v;
+    places.push({ room, id, x, z, size, face, y: caveFloorY(x,z) + .2, yaw: facing(id,face),
+      light: ACCENTS[d.key][1], range: 65 });
+  }
+  for (const [id, x, z, size, face] of STREET_PIECES) {
+    places.push({ id, x, z, size, face, y: terrainHeight(x,z) + streetLift(id), yaw: facing(id,face),
+      light: id === 'cresset' ? [1,.41,.14] : [1,.76,.52], range: 88 });
+  }
+  for (const [country, id, size, verges] of ROAD_PIECES) {
+    for (const [x,z,face,sink] of verges) {
+      places.push({ id, x, z, country, size, yaw: facing(id,face), y: terrainHeight(x,z) - sink });
+    }
+  }
   return places;
 }

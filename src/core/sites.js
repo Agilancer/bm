@@ -9,6 +9,7 @@
 // The two letters: the keep, the obelisks and the bone field are Velscour's and carry his red; the bell tower, the abbey, the
 // chapel and the frozen shrine are Tessariel's and carry his T. tools/lands/check.mjs keeps them 1.5 km apart.
 
+import { dressStreets } from './street-dress.js';
 import { groundBase, portalFloor, terrainHeight } from './terrain.js';
 import { BARROWS, CLIFF, MOUNT, POOL, PORTAL_BANKS, SITES, WATERS, routeDist, waterLevel } from './lands.js';
 import { hash2, vnoise } from './terrain-noise.js';
@@ -1785,6 +1786,7 @@ export function buildSites(geometry = false, lean = false) {
   marches(K);   // (the east's keeps and towers, and the way to Phobos: src/core/marches.js)
   sillCorner(K);   // (Wenna Coyle's corner by the gate, and where Lisandra's door sets you down: src/folk/first-visit.js)
   phobos(K);    // (City State Phobos, Castle Velscour and the Keep, blocked out: src/core/phobos-build.js)
+  dressStreets(K);
   warrensMouth(K);
   smithYard(K);   // (what's built in the smith's yard in Bellmourn: src/core/smithyard.js)
   // (The delves, and the Test Dungeon's white hall, out past the world's west edge: src/core/testhall.js. What stops a

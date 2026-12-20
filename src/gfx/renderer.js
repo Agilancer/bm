@@ -667,6 +667,14 @@ export class Renderer {
         if (p.kind === 'rime' && p.claw) warrens.push({ p: [x, y + 2.5, z], c: [0.5, 0.75, 1], r: 12, i: 4, flicker: 0.15 });
       }
     }
+    // Rake light across relief from above and slightly to one side.
+    // Use the existing light budget and leave room for combat effects.
+    for (const p of this.landmarkProps.places) {
+      if (!p.light) continue;
+      const a = p.face + .52, k = p.size;
+      warrens.push({ p: [p.x + Math.sin(a)*k*.72, p.y + k*.86, p.z + Math.cos(a)*k*.72],
+        c: p.light, r: k*2.9, i: k*k*(p.room ? 1.8 : 1.1), flicker: 0, prio: p.room ? 10 : 4 });
+    }
     // (The portals' swirl, a cold blue that breathes: in front of the Warrens' doorways, and over every seal: portalModel.)
     // (A delve's way out, past its last boss, is dark till that boss is dead: portalOpen. Its light goes with it.)
     const portalSpots = buildSites().spots;
@@ -827,6 +835,10 @@ export class Renderer {
   // threads; the old ones are drawn till the new are ready. Near the town both stay as they were laid at the start.
   // Everywhere, the fine ground round you goes with you.
   followLand(cam) {
+    // Delves are separate meshes, kilometres off the surface map. Keep
+    // the entrance terrain around for the return trip. Rebuilding the
+    // unseen forest and ground competes with loading each new ward.
+    if (inDungeon(cam.x, cam.z) || inHall(cam.x, cam.z)) return;
     const pool = this.landPool || this.pool;
     if (this.landBusy || !pool) return;
     const near = Math.abs(cam.x) < 700 && Math.abs(cam.z) < 700;

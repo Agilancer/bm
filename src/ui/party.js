@@ -625,6 +625,12 @@ export class PartyUI {
   // EV.DELVE from the sim.
   onDelve(code, a, b, c) {
     // (Which delve, for its coming in, going out, clearing and wipe: the sim says. src/sim/dungeon.js)
+    // Boss opening calls are sent after BOSS. BARS is only a health update.
+    if (code === DELVE.ENTER) this.activeDelve = b | 0;
+    if (code === DELVE.LEAVE || code === DELVE.CLEAR) this.activeDelve = null;
+    // An abandoned delve may reset while the party fights somewhere else.
+    if (code === DELVE.ENTER || code === DELVE.BOSS || code === DELVE.BOSS_DOWN || code === DELVE.CLEAR ||
+        (code === DELVE.RESET && (a === -1 || a === this.activeDelve))) this.ticker.clear();
     const d = DELVES[b | 0] || DELVES[0];
     switch (code | 0) {
       case DELVE.NEED: {

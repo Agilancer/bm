@@ -2,7 +2,7 @@
 // src/sim/dungeon.js): hiring a party at a quartermaster's post, walking the caves room by room with the party gathered, and
 // fighting the bosses by their calls: out of the circles and the fire, at the dragon's side, behind a pillar when she flies,
 // the adds first, the twins kept even. src/ui/autobrain.js calls in here; this keeps the Warrens' rules in one place.
-import { ALL_PACKS, BOSSES, BOSS_KEYS, BROKER_SPOTS, CaveNav, DELVES, PARTY, PERCH, PILLARS, POSTS, caveClear, caveFloorY, caveRoom, delveByKey, delveOf, inDungeon, roleOf, roomOf, roomSpot, toWorld } from '../core/dungeon.js';
+import { ALL_PACKS, BOSSES, BOSS_KEYS, BROKER_SPOTS, bossPullRadius, cachedCaveNav, DELVES, PARTY, PERCH, PILLARS, POSTS, caveClear, caveFloorY, caveRoom, delveByKey, delveOf, inDungeon, roleOf, roomOf, roomSpot, toWorld } from '../core/dungeon.js';
 import { hirePrice } from './party.js';
 import { edge, wayOut, wheelSpot } from '../core/perils.js';
 import { REACH } from '../sim/spells.js';
@@ -126,7 +126,13 @@ const dist = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
 export function delveWay(here, d, open = () => true) {
   if (!d || here?.key === d.key) return null;
   // (Out on the land: to its door, or to the door of the ward it's gone into from; nowhere, if that door's locked.)
-  if (!here) return d.shutBy && !open(d.shutBy) ? null : [d.portal.x, d.portal.z];
+  if (!here) {
+    let entry = d;
+    while (entry.within) entry = delveByKey(entry.within);
+    if (entry.shutBy && !open(entry.shutBy)) return null;
+    if (entry !== d && !delveWay(entry, d, open)) return null;
+    return [entry.portal.x, entry.portal.z];
+  }
   // The gates between delves, as far as they go: the first of the way through them to it, every one of them open.
   const from = new Map([[here.key, null]]), q = [here];
   while (q.length && !from.has(d.key)) {
@@ -138,9 +144,8 @@ export function delveWay(here, d, open = () => true) {
   // (No way through from here: a ward gone into only from another can't be reached; anything else, out and round.)
   return d.within ? null : toWorld(here.exitIn.x, here.exitIn.z, here);
 }
-// (A flow field for each dungeon, made when it first walks there.)
 const navs = new Map();
-const caveNav = (x, z) => { const d = delveOf(x, z) || DELVES[0]; let n = navs.get(d.key); if (!n) navs.set(d.key, n = new CaveNav(d)); return n; };
+const caveNav = (x, z) => cachedCaveNav(navs, delveOf(x, z) || DELVES[0]);
 
 // ---- hiring ----------------------------------------------------------------------------------------------------------------
 
@@ -227,7 +232,7 @@ export function warrensJob(b, m, want = null, owed = null) {
   // (A party fit to go: a tank and a healer among them. Not for one gone into alone or not, party: false, like the Redoubt under the
   // Sill on the first visit: it used to go home to Bellmourn to hire one first, and they wait at the door.)
   const ready = P.fit();
-  const fit = (d) => (ready || d.party === false) && WAYS[d.key] && m.lvl >= d.level + (b.bump[whyOf(d.key)] || 0) && !b.skipping(whyOf(d.key));
+  const fit = (d) => (ready || d.party === false) && delveWay(null, d, b.gateOpen) && WAYS[d.key] && m.lvl >= d.level + (b.bump[whyOf(d.key)] || 0) && !b.skipping(whyOf(d.key));
   const byLevel = DELVES.filter(fit).sort((a, c) => a.level - c.level);
   // (owed: the ones a quest not yet done has work down. Those wait for their quest: src/ui/autobrain.js delveOwed.)
   const d = byLevel.find((q) => want?.includes(q.key)) || (want?.length ? null : byLevel.find((q) => !owed?.has(q.key)));
@@ -242,6 +247,15 @@ const GATHER_MOST = 10, PARTY_WAIT = 8;
 export function doWarrens(b, m, foes) {
   const P = b.o.game.party, W = P?.warrens;
   const here = delveOf(m.x, m.z);
+  // Linked doors don't pass through the outdoors. Never apply the previous
+  // ward's route cursor or party timeout to the new ward.
+  if (b.roomDelve !== here?.key) {
+    b.roomDelve = here?.key;
+    b.room = 0;
+    b.roomT = b.t;
+    b.gatherFor = null;
+    b.gatherT = b.partyWait = 0;
+  }
   // Down one on its way to another gone into from it (the Middle Ward, up from the Lower): to the gate, and through.
   if (here && b.job?.delve && b.job.delve !== here.key) {
     const to = delveByKey(b.job.delve), at = delveWay(here, to, b.gateOpen);
@@ -281,7 +295,10 @@ export function doWarrens(b, m, foes) {
   const D = here, way = WAYS[D.key] || [];
   const down = new Set(W?.down || []);
   b.room ??= 0;
-  if (down.has(D.last) || !way.length) {
+  // The Gate Captain stands in the yard before the kitchen, cells and
+  // forge. Keep walking while a quest still needs a room in this ward.
+  const roomsLeft = b.room < way.length && down.has(D.last) && b.delveWants?.(m).includes(D.key);
+  if ((down.has(D.last) && !roomsLeft) || !way.length) {
     const [x, z] = toWorld(D.exitOut.x, D.exitOut.z, D);
     // (The far portal opens two seconds after the last boss falls, with a word: stood on it, auto-play goes as it opens.
     // src/sim/dungeon.js OUT_ARM.)
@@ -343,7 +360,8 @@ export function doWarrens(b, m, foes) {
   if (lagging && (b.partyWait = (b.partyWait || 0) + 0.12) < PARTY_WAIT) { b.halt(); b.face = null; b.say('Waiting for the party.'); return; }
   if (!lagging) b.partyWait = 0;
   b.say(boss && !down.has(boss.key) ? `In to ${boss.name}.` : `Through ${r.name}.`);
-  b.goTo(rx, rz, boss ? R * 0.35 : R * 0.4, !hostile);
+  const near = boss ? Math.max(.4, Math.min(R * .35, bossPullRadius(boss, r) - .5)) : R * .4;
+  b.goTo(rx, rz, near, !hostile);
 }
 
 // The way to go, inside: straight where it's open, else down the caves' own field (the nav thread's grid stops at the edge
