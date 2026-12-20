@@ -110,7 +110,7 @@ window.bmTitle = title;
 // (From 11 on, the Tripo monsters' groups: src/core/tripo-monsters.js.)
 // How far off a death still pays you its experience: your spells, your party and your dead all fight well inside it.
 const KILL_REACH = 90;
-// The hour it is on the Sill the first time Lisandra's door sets you down there (the door, below).
+// The hour it is at the Drawbridge Gate the first time Lisandra's door sets you down there (the door, below).
 const PHOBOS_FIRST_HOUR = 8;
 const XP_LAIRS = LAIRS.filter((l) => l.xpScale);
 const FOE_NAMES = ['KNIGHT OF VELSCOUR', 'KNIGHT OF TESSARIEL', 'GREAT CRAB', 'GRAVEHART', 'BONE HYDRA', 'THE RISEN', 'OGRE', '', '', 'WEREWOLF', 'ABYSSAL MOUTH',
@@ -845,7 +845,7 @@ async function boot(plan, poolSize) {
       // (Whether the land's laid round you: Lisandra's door holds its fade till it is. renderer.landReady)
       landReady: () => { const s = game.currentSnap(); return !s || renderer.landReady(s[H.PX], s[H.PZ]); },
       // Lisandra's door of candles (src/ui/folk.js lisDoor): you and your party set down at `to` (out of any delve), or, with
-      // nowhere given, home by Bellmourn's seal. Through it to the Sill, and the Sill's seal knows you: you can travel back.
+      // nowhere given, home by Bellmourn's seal. Through it to the gate, and the Sill's seal knows you: you can travel back.
       door: (to, morning = false) => {
         const at = to || BEACON_HOME;
         lands.o.cmd(28, at.yaw, at.x, at.z);
@@ -853,8 +853,8 @@ async function boot(plan, poolSize) {
         // lit one. As a night's sleep turns the day. src/ui/folk.js lisDoor.)
         // The first time through, whatever the hour, it's eight in the morning there (the next morning, if it's past eight
         // here): the owner's ask, so his streets are full when you first walk down into them, not shut up for the night.
-        const sill = to && Math.hypot(to.x - 8931, to.z - 19) < 40, first = sill && !lands.awake.has('sill');
-        if (morning && first) { if (renderer.hour > 8) { town.day++; town.lastHour = -1; } renderer.setHour(PHOBOS_FIRST_HOUR); }
+        const first = morning && !lands.awake.has('sill');
+        if (first) { if (renderer.hour > 8) { town.day++; town.lastHour = -1; } renderer.setHour(PHOBOS_FIRST_HOUR); }
         else if (morning && (renderer.hour < 6.5 || renderer.hour > 16.5)) { if (renderer.hour > 6.1) { town.day++; town.lastHour = -1; } renderer.setHour(7.5); }
         if (first) { lands.awake.add('sill'); lands.showPortals(); }
       },

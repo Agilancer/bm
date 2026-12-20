@@ -4,6 +4,18 @@ How auto-play walks the east: City State Phobos, its wall-walk, its houses, the 
 Velscour's Keep, spires, rim towers, Needles, turrets and the bridges between them. The tools also check that
 every one of those places can be walked to from the road before the Drawbridge Gate, and walked back from.
 
+## Water crossings
+
+The Drawbridge Gate has a continuous deck from the outer bank into the gate. The other three gates
+have dry causeways. The two Slough footbridges and two Leat bridges follow their banks' heights.
+The east navigator checks the local water level at a body's feet when selecting nodes and when testing
+shortcuts. That keeps the drawbridge usable while ruling out the ditch beneath it. Auto-play waits for
+a route while the map loads.
+
+Run `node --test tests/east-paths.test.mjs` to check each crossing in both directions and trace the first
+visit from the candle door through the three yards and back. The test uses the game's collision and
+navigation code and supplies the dialogue and kills.
+
 ## The walking map
 
 The east has places stacked one over another: a bridge over a street, a gallery over a stair, a house's upstairs
@@ -11,7 +23,7 @@ over its downstairs, 20 turns of a tower stair over the same spot. A flat grid c
 layered:
 
 - **tools/paths/bake.mjs** (on 14 threads, about 10 minutes for the whole east) checks every half-metre cell
-  from x 9000 to 11720 and z -860 to 860. For each cell it records every height a body stays at once it's stood
+  from x 9000 to 11720 and z -920 to 920. For each cell it records every height a body stays at once it's stood
   there, whether a body fits, and where one step in each direction takes it. It uses the sim's own rules:
   `World.heightFor` / `topUnder` / `resolve`, the 0.36 m body, steps up to 3 m (the land has no slope limit),
   drops down to 1.1 m, and every Phobos door open. A box: `node tools/paths/bake.mjs 14 x0 z0 x1 z1` re-bakes

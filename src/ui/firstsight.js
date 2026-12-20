@@ -8,6 +8,7 @@
 // The camera is the game's own override (game.overrideCam, as the opening's and bm.setCam's): { x, y, z, fx, fy, fz, ux, uy, uz }.
 // While it runs auto-play is held (src/ui/autoplay.js asks `active`), the hands and the HUD are hidden (body.cinematic).
 
+import { SILL_DOOR } from '../folk/first-visit.js';
 import { H } from '../core/layout.js';
 import { terrainHeight } from '../core/terrain.js';
 import { CRAG, PLAIN, SILL, WARDS } from '../core/east.js';
@@ -50,7 +51,7 @@ function shot(beat, u, e, hx, hy, hz) {
   const gate = [9350, PLAIN + 9, 0];
   if (beat === 0) {
     // At his boots, then craning up and back over his head till the whole plain is under him and the gate's in the middle.
-    return { eye: over([hx - 2.6 - e * 9, hy + 0.35 + e * e * 11, hz + 1.3 - e * 1.3], 0.3), at: [lerp(hx + 30, gate[0], e), lerp(hy + 1, gate[1], e), lerp(hz, gate[2], e)], line: u < 0.45 ? 'The Sill' : 'The Drawbridge Gate, raised' };
+    return { eye: over([hx - 2.6 - e * 9, hy + 0.35 + e * e * 11, hz + 1.3 - e * 1.3], 0.3), at: [lerp(hx + 30, gate[0], e), lerp(hy + 1, gate[1], e), lerp(hz, gate[2], e)], line: u < 0.45 ? 'City State Phobos' : 'The Drawbridge Gate' };
   }
   if (beat === 1) {
     // Down off the Sill and along the wall, outside it, one way: from the Barbican south to the Drowned Wharf.
@@ -129,7 +130,8 @@ body.firstsight :is(#autoBtn, #autoStatus, #autoLog, #vskull, #vskullTag, #wildT
     if (!this.active) {
       if (this.seen) return;
       const x = snap[H.PX], z = snap[H.PZ];
-      if (x < SILL.x - 20 || Math.hypot(x - SILL.x, z - SILL.z) > SILL.r || Math.abs(snap[H.PY] - SILL.y) > 6) { this.waitT = 0; return; }
+      const atDoor = Math.hypot(x - SILL_DOOR.x, z - SILL_DOOR.z) < 10;
+      if (!atDoor && (x < SILL.x - 20 || Math.hypot(x - SILL.x, z - SILL.z) > SILL.r || Math.abs(snap[H.PY] - SILL.y) > 6)) { this.waitT = 0; return; }
       // (Not till the land's laid round him: through Lisandra's door it opened on white ground and candles floating on it,
       // for the first ten seconds. A while at most: on a slow device it goes ahead.)
       if (this.o.renderer.landReady && !this.o.renderer.landReady(x, z) && (this.waitT = (this.waitT || 0) + dt) < 25) return;

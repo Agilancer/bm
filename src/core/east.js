@@ -77,7 +77,7 @@ function streetOver(x, z) {
 }
 // Whether (x, z) is on the line of one of the four gates, where the moat is left uncut for the way in.
 // (Not at the Drawbridge Gate: the moat runs under its bridge, src/core/phobos-build.js wall.)
-const gateWay = (x, z) => (Math.abs(z) < 16 && x - CITY.x > 600) || (Math.abs(x - 9900) < 16 && z < -700) || (Math.abs(x - 9950) < 16 && z > 700);
+export const gateWay = (x, z) => (Math.abs(z) < 16 && x - CITY.x > 600) || (Math.abs(x - 9900) < 16 && z < -700) || (Math.abs(x - 9950) < 16 && z > 700);
 // The basin Phobos stands in: not round. How far its cliffs' feet stand north and south of the drawbridge's line, at each x
 // (the two sides differ, and both wander): a point at the Sill, bays either side of the plain, pinched in to 40 m outside
 // the wall at the Charnel Gate (north) and the Tanners' Water Gate (south), wide again behind the city, then drawn in hard against the castle's crag, north and south, so the castle fills the

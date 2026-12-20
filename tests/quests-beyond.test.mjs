@@ -23,6 +23,7 @@ import { WORLD_BOSSES, groundOf } from '../src/core/wilds.js';
 import { churchAt } from '../src/core/church.js';
 
 const churchSpot = churchAt(186, 0);   // (the Bell Crypt, down among the dead)
+const OUTWALL = new Set(['out_nell', 'out_agna', 'out_reeve', 'out_tanner']);
 const IDS = Object.keys(LAND_RULES);
 const WHO = new Set([...FOLK, ...BEYOND].map((p) => p.id));
 const book = () => new QuestBook({ change() {}, toast() {}, done() {} });
@@ -240,8 +241,12 @@ test('the people posted in the land: room for them, somewhere sound to stand, an
     // And none stands among monsters (a camp's own are further off than anything there can see: a lair's sight is 34 m).
     for (const l of LAIRS) assert.ok(Math.hypot(l.x - x, l.z - z) > (p.camp ? 85 : 150), `${p.id} is ${Math.hypot(l.x - x, l.z - z) | 0} m from ${l.key}`);
   }
-  // Every one of them gives work, or buys and sells (a camp's sutler).
-  for (const p of [...POSTED.filter((q) => !q.hub && !q.sewer && !q.delve && !q.firstVisit), BEYOND.find((b) => b.id === 'hale')]) assert.ok(p.trade || Object.keys(RULES).some((id) => QUESTS[id].giver === p.id), `${p.id} gives nothing`);
+  // Outwall locals still talk and trade, but have no jobs on the far bank.
+  for (const p of [...POSTED.filter((q) => !q.hub && !q.sewer && !q.delve && !q.firstVisit), BEYOND.find((b) => b.id === 'hale')]) {
+    const gives = Object.keys(RULES).some((id) => QUESTS[id].giver === p.id);
+    if (OUTWALL.has(p.id)) assert.ok(!gives, `${p.id} still gives work`);
+    else assert.ok(p.trade || gives, `${p.id} gives nothing`);
+  }
 });
 
 test('the lairs: none in a place, on a road or in water, and no more near any one than the slots can stand up', () => {
@@ -368,6 +373,10 @@ test('every hub is led to: a quest from somewhere you already are sends you to e
   const hubOf = (p) => (p.post ? Object.entries(SITES).find(([, q]) => Math.hypot(p.post[0] - q.x, p.post[1] - q.z) < q.r + 40)?.[0] : null);
   const ledTo = new Set(steps.map(([, st]) => st.talk).filter(Boolean));
   for (const p of [...POSTED.filter((q) => !q.firstVisit || q.id === 'fv_wenna'), ...BEYOND]) {
+    if (OUTWALL.has(p.id)) {
+      assert.ok(!ledTo.has(p.id), `a quest still leads to ${p.id}`);
+      continue;
+    }
     const mates = POSTED.filter((q) => q !== p && hubOf(q) && hubOf(q) === hubOf(p));
     assert.ok(ledTo.has(p.id) || mates.some((q) => ledTo.has(q.id)) || p.delve || p.sewer || p.hub || awaited(p.id), `no quest leads to ${p.id}`);
   }

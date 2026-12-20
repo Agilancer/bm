@@ -1092,9 +1092,11 @@ function wall(K) {
   // The Drawbridge: a deck of planks on stone over the moat (which runs under it: src/core/east.js gateWay), from the far
   // bank to the gate. An abutment of dressed stone at each end and a pier in the water between; the near twenty metres
   // are the leaf that lifts (lighter planks, two iron straps, and the chains from its far end up into the gate's head); a
-  // rail of posts down both sides, which stops you. Walked: a deck at its own height, rising gently from bank to gate.
-  { const g = GATE_FACE.find((q) => Math.abs(q.z) < 30 && q.x < CITY.x), x0 = g.x + g.nx * 10 + 1.5, xa = CITY.x - CITY.a * 1.09 - 3, x1 = x0 - 21.5;
-    const yA = Y(xa - 1, 0) + 0.1, yB = Math.max(Y(x0 + 1, 0), Y(x0 + 4, 0), Y(x0 + 8, 0)) + 0.1, dy = (x) => yA + (yB - yA) * Math.max(0, Math.min(1, (x - xa) / (x0 - xa)));
+  // rail of posts down both sides, which stops you. Walked: a deck at its own height, sloping gently from bank to gate.
+  { const g = GATE_FACE.find((q) => Math.abs(q.z) < 30 && q.x < CITY.x), x0 = g.x + g.nx * 3, xa = CITY.x - CITY.a * 1.09 - 3, x1 = x0 - 21.5;
+    // Continue into the gate over the dip at the bank. The former end hung 1.3 m over
+    // the road, so feet coming out of the city walked underneath the planks.
+    const yA = Y(xa, 0) + 0.15, yB = Y(x0, 0) + 0.1, dy = (x) => yA + (yB - yA) * Math.max(0, Math.min(1, (x - xa) / (x0 - xa)));
     const rects = [];
     for (let x = xa; x < x0 - 0.01; x += 4) { const e = Math.min(x + 4, x0); rects.push([(x + e) / 2, 0, (e - x) / 2 + 0.02, 4.85, 0, dy((x + e) / 2)]); }
     walk(K, rects);
@@ -1107,7 +1109,7 @@ function wall(K) {
     for (const [cx, hx] of [[xa + 2.5, 2.6], [x0 - 2.2, 2.3], [(xa + x1) / 2, 1.3]]) K.box('ph_basalt', cx, fl, 0, hx, dy(cx) - 0.3 - fl, 5.3, 0, { collide: false });
     for (let x = xa + 1; x < x1 - 1; x += 2.5) for (const s of [-4.9, 4.9]) K.box('dark:wood', x, dy(x) - 0.3, s, 0.12, 1.45, 0.12, 0, { collide: false });
     for (const s of [-4.9, 4.9]) { K.beam('dark:wood', [xa + 1, dy(xa) + 1.05, s], [x1 - 1, dy(x1) + 1.05, s], 0.07); K.beam('dark:wood', [xa + 1, dy(xa) + 0.55, s], [x1 - 1, dy(x1) + 0.55, s], 0.05);
-      K.collide((xa + x0) / 2, s * 1.03, (x0 - xa) / 2, 0.15, 0, yB + 1.2); } }
+      K.collide((xa + x0) / 2, s * 1.03, (x0 - xa) / 2, 0.15, 0, Math.max(yA, yB) + 1.2); } }
   waters(K);
 }
 const GATE_FACE = [];
@@ -1212,14 +1214,12 @@ function waters(K) {
   }
   // Two footbridges over the Slough where no street crosses it: a deck of planks on two stone piers, a low kerb each side
   // (no posts, no rails across). Walked: a deck over the water (walk).
-  for (const zc of [-390, 180]) {
-    const r0 = sloughRun().find((q) => !q.skip && q.lv !== null && Math.abs((q.p[1] + q.q[1]) / 2 - zc) < 5);
-    if (!r0) continue;
-    const mx = (r0.p[0] + r0.q[0]) / 2, mz = (r0.p[1] + r0.q[1]) / 2, { ux, uz } = r0, th = Math.atan2(-uz, ux), half = 16.5;
-    const y = Math.min(Y(mx - uz * 15.5, mz + ux * 15.5), Y(mx + uz * 15.5, mz - ux * 15.5)) + 0.3;
-    K.box('dark:wood', mx, y - 0.35, mz, 1.4, 0.35, half, th, { collide: false });
-    for (const e of [-1, 1]) { K.box('dark:wood', mx + ux * e * 1.4, y, mz + uz * e * 1.4, 0.1, 0.35, half, th, { collide: false }); K.box('soot:ph_basalt', mx - uz * e * 6, r0.lv - 1.5, mz + ux * e * 6, 1.4, y - 0.35 - r0.lv + 1.5, 0.7, th, { collide: false }); }
-    walk(K, [[mx, mz, 1.4, half, th, y]]);
+  for (const { x, z, th, ux, uz, a, b, lv, half } of footbridges()) {
+    K.plankWalk(x, z, th, half, 1.4, a, b, true);
+    for (const d of [-6, 6]) {
+      const y = (a + b) / 2 + (b - a) * d / (2 * half);
+      K.box('soot:ph_basalt', x - uz * d, lv - 1.5, z + ux * d, 1.4, y - 0.35 - lv + 1.5, 0.7, th, { collide: false });
+    }
   }
   // The Slough: its reaches (sloughRun), a weir at each step, none under the streets that cross it.
   const run = sloughRun(), w = SLOUGH_W;
@@ -1349,14 +1349,15 @@ function districts(K) {
 }
 // Where the Slough's two footbridges are (waters, above, builds them): { x, z, y (the deck), th (its yaw), ux, uz }.
 let FOOT = null;
-function footbridges() {
+export function footbridges() {
   if (FOOT) return FOOT;
   FOOT = [];
   for (const zc of [-390, 180]) {
     const r0 = sloughRun().find((q) => !q.skip && q.lv !== null && Math.abs((q.p[1] + q.q[1]) / 2 - zc) < 5);
     if (!r0) continue;
     const mx = (r0.p[0] + r0.q[0]) / 2, mz = (r0.p[1] + r0.q[1]) / 2, { ux, uz } = r0;
-    FOOT.push({ x: mx, z: mz, y: Math.min(Y(mx - uz * 15.5, mz + ux * 15.5), Y(mx + uz * 15.5, mz - ux * 15.5)) + 0.3, th: Math.atan2(-uz, ux), ux, uz });
+    const half = 16.5, a = Y(mx + uz * half, mz - ux * half) + 0.15, b = Y(mx - uz * half, mz + ux * half) + 0.15;
+    FOOT.push({ x: mx, z: mz, y: (a + b) / 2, th: Math.atan2(-uz, ux), ux, uz, a, b, half, lv: r0.lv });
   }
   return FOOT;
 }

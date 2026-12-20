@@ -446,6 +446,15 @@ function fields(K) {
   { const [x, z] = at(-102, -20); put(K, x, z, () => { for (const [a, b] of [[[-5, -3.5], [5, -3.5]], [[5, -3.5], [5, 3.5]], [[5, 3.5], [1, 3.5]], [[-1.6, 3.5], [-5, 3.5]], [[-5, 3.5], [-5, -3.5]]]) { const [ax, az] = unframe({ x, z, yaw: p.yaw }, ...a), [bx, bz] = unframe({ x, z, yaw: p.yaw }, ...b); K.wall('rubble', ax, az, bx, bz, 0.5, 3.2, { ruin: true }); } }); }
 }
 
+// Across the channel, with both ends on land. A deck's long axis is local z.
+let LEAT_BRIDGES = null;
+export function leatBridges() {
+  return LEAT_BRIDGES ??= [[9562, 870.9, -0.43], [9911, 890.6, 0.25]].map(([x, z, th]) => {
+    const half = 10, ux = Math.cos(th), uz = -Math.sin(th);
+    const bank = (d) => Y(x - uz * d, z + ux * d) + 0.15;
+    return { x, z, th, ux, uz, half, a: bank(-half), b: bank(half) };
+  });
+}
 function leatAndSump(K) {
   // The water: the Sump's still face and the Leat running down to it, a hand under its banks (from far too: it's seen).
   const s = OUT.sump, sy = Y(s.x, s.z) + 1.25;
@@ -479,7 +488,7 @@ function leatAndSump(K) {
   for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + 0.3, r = s.r * 0.6; reeds(K, s.x + Math.cos(a) * r * 1.1, s.z + Math.sin(a) * r, 5); }
   near(K, s.x + 34, s.z - 6, () => { K.boat(s.x + 34, Y(s.x + 34, s.z - 6) + 0.1, s.z - 6, 0.6, 4.2, { roll: 0.2 }); for (let i = 0; i < 3; i++) K.drum('bark', s.x + 30 + i * 0.9, Y(s.x + 30 + i, s.z - 12) - 0.1, s.z - 12, 0.3, 0.7, 7, { r2: 0.18, collide: false }); });
   // Plank bridges where the paths cross it: by the Hithe, and under the gate.
-  for (const [x, z, yaw] of [[9562, 862, 1.2], [9905, 893, 1.33]]) put(K, x, z, () => { const y = Math.max(Y(x, z) + 1.0, Y(x + Math.cos(yaw) * 4, z - Math.sin(yaw) * 4), Y(x - Math.cos(yaw) * 4, z + Math.sin(yaw) * 4)); K.box('dark:wood', x, y - 0.25, z, 1.0, 0.25, 4.6, yaw, { collide: false }); K.deck?.([[x, z, 1.0, 4.6, yaw, y]]); });
+  for (const { x, z, th, half, a, b } of leatBridges()) put(K, x, z, () => K.plankWalk(x, z, th, half, 1.4, a, b));
 }
 
 function tanPits(K) {

@@ -364,6 +364,23 @@ export const PIECES = {
   // A ring of it (or of anything a callback builds): the corner points of an n-gon, radius r, about (x, z).
   ring(x, z, r, n, turn = 0) { const out = []; for (let i = 0; i <= n; i++) { const a = turn + i / n * TAU; out.push([x + Math.cos(a) * r, z + Math.sin(a) * r]); } return out; },
 
+  // A plank walk between uneven banks, along local z. Use the same short sections for the
+  // visible boards and the floor so neither end has a lip higher than a walking step.
+  plankWalk(x, z, yaw, half, width, a, b, kerb = false) {
+    const P = this.frame(x, z, yaw), n = Math.ceil(2 * half), h = half / n, rects = [];
+    for (let i = 0; i < n; i++) {
+      const d = (2 * i + 1) * h - half, [px, pz] = P(0, d), y = a + (b - a) * (i + 0.5) / n;
+      this.box('dark:wood', px, y - 0.35, pz, width, 0.35, h + 0.01, yaw, { collide: false });
+      rects.push([px, pz, width, h + 0.01, yaw, y]);
+    }
+    if (kerb) for (const side of [-width, width]) {
+      const [x0, z0] = P(side, -half), [x1, z1] = P(side, half);
+      this.beam('dark:wood', [x0, a + 0.13, z0], [x1, b + 0.13, z1], 0.2, 0.45);
+    }
+    this.deck(rects);
+    const floor = this.floors.at(-1); floor.stack = true; floor.over = true;
+  },
+
   // A plank bridge from a to b, hw half wide, its deck up above the land at its ends: piles under it, a rail each side.
   // You walk over it (a floor), up a step at each end.
   bridge(ax, az, bx, bz, hw = 1.3, o = {}) {

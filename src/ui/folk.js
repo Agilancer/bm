@@ -528,7 +528,7 @@ export class TownUI {
     if (about.length) out.push({ label: 'Who are you?', run: () => this.show(pick(about, this.count(id, 'about')), id, this.root()) });
     if (p.trade && TRADES[p.trade]) out.push({ label: TRADES[p.trade].label, run: () => this.shop() });
     if (id === PACK_MAKER && this.pack.extra < MAX_EXTRA) out.push({ label: LET_OUT, run: () => this.letOut() });
-    // (Lisandra's door again, should you find yourself the wrong side of it: hers to the Sill while her errand's under way,
+    // (Lisandra's door again, should you find yourself the wrong side of it: hers to the gate while her errand's under way,
     // Wenna's home while hers is.)
     for (const qid of Object.keys(RULES)) {
       const R = RULES[qid], st = Q.step(qid);
@@ -637,13 +637,13 @@ export class TownUI {
   }
 
   // Lisandra's door of candles (src/folk/first-visit.js): the violet comes up, the candles gutter all at once, and you're
-  // stood somewhere else: on the Sill above Phobos ('sill'), or ('home') on her doorstep where the Long Road comes into
+  // stood somewhere else: at the Drawbridge Gate ('sill'), or ('home') on her doorstep where the Long Road comes into
   // Bellmourn, facing her. Your party comes with you (the sim's home(): src/sim/dungeon.js).
   lisDoor(kind) {
     this.close(false);
     let to = SILL_DOOR;
     if (kind === 'home') {
-      // (A couple of strides off her toward the town's middle, facing her. From the Sill she isn't in the snapshot, nine
+      // (A couple of strides off her toward the town's middle, facing her. From the gate she isn't in the snapshot, nine
       // kilometres off: then where she waits, the Long Road's end (src/sim/opening.js keeps her there once she's arrived).)
       const L = this.lisandra(), [ex, ez] = routeAt(ESCORT_LEN), lx = L ? L.x : ex, lz = L ? L.z : ez, d = Math.hypot(lx, lz) || 1;
       to = { x: lx - lx / d * 2.2, z: lz - lz / d * 2.2, yaw: Math.atan2(lx, lz) };
@@ -656,8 +656,8 @@ export class TownUI {
     this.act.sound?.('unlock');
     setTimeout(() => {
       f.textContent = kind === 'home' ? 'The candles gutter, all at once. Burnt hair, and Bellmourn.'
-        : night ? 'The candles burn down all night long, and gutter all at once. Burnt hair, and a cold dawn wind off a long drop.'
-          : 'The candles gutter, all at once. Burnt hair, and a cold wind off a long drop.';
+        : night ? 'The candles burn down all night long, and gutter all at once. Burnt hair, and a cold dawn wind off the moat.'
+          : 'The candles gutter, all at once. Burnt hair, and a cold wind off the moat.';
       // (And shut whatever was opened in the fade: auto-play, still at her elbow for that second, spoke to her again, and her
       // menu rode through the door and stood over all five minutes of Phobos's first sight. The critics.)
       this.close(false);
@@ -667,7 +667,7 @@ export class TownUI {
     // white ground with the candles floating on it. Twelve seconds more at most.)
     const lift = (tries = 0) => {
       if (tries < 60 && this.act.landReady && !this.act.landReady()) { setTimeout(() => lift(tries + 1), 200); return; }
-      f.textContent = ''; f.style.opacity = 0; this.note(kind === 'home' ? "Bellmourn. Lisandra's waiting." : 'The Sill, above City State Phobos.', 'hint');
+      f.textContent = ''; f.style.opacity = 0; this.note(kind === 'home' ? "Bellmourn. Lisandra's waiting." : 'The Drawbridge Gate, City State Phobos.', 'hint');
       setTimeout(() => { if (f.style.opacity === '0') { f.style.visibility = ''; f.style.background = ''; } }, 1250);
     };
     setTimeout(lift, 3400);

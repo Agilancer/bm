@@ -1,6 +1,6 @@
 // Your first visit to City State Phobos (src/folk/first-visit.js, words in src/folk/lines/first-visit.js, the Redoubt in
 // src/core/delve-redoubt.js; docs/FIRST-VISIT.md): it comes straight after Bram's first errand, at a level a new player has;
-// Wenna stands on the Sill, clear of the city's lairs and in reach of Lisandra's door; every quest has its words and
+// Wenna stands by the drawbridge, clear of the city's lairs and in reach of Lisandra's door; every quest has its words and
 // somewhere to go that's there; nothing of Tessariel's is said inside his walls or down his Redoubt; and each quest can
 // be walked through to the end.
 import test from 'node:test';
@@ -18,7 +18,7 @@ import { REDOUBT } from '../src/core/delve-redoubt.js';
 import { WARNINGS, delveByKey, toWorld } from '../src/core/dungeon.js';
 import { REDOUBT_FIGHTS } from '../src/sim/redoubt-fights.js';
 import { FIGHTS } from '../src/sim/delve-fights.js';
-import { questLevel } from '../src/ui/autobrain.js';
+import { Brain, questLevel } from '../src/ui/autobrain.js';
 import { describe as describeWho } from '../src/ui/questlog.js';
 import { terrainHeight } from '../src/core/terrain.js';
 
@@ -37,8 +37,8 @@ test('the first visit follows Bram\'s first errand, and stays at a new player\'s
   assert.equal(FIRST_VISIT_RULES.fv_home.door, 'home');
   assert.deepEqual(FIRST_VISIT, FIRST_VISIT_LEVELS.map(([id]) => id));
   for (const id of IDS) { assert.equal(RULES[id], FIRST_VISIT_RULES[id], id); assert.ok(questLevel(id) <= 5, `${id}: level ${questLevel(id)}`); }
-  // (The two lairs it sends you to are of its levels: the city's own are of twenty and more.)
-  for (const k of ['sill_gibbets', 'sill_carrion', 'ph_toll_runners', 'ph_chain_thieves', 'ph_gutter_nest']) { const l = LAIRS.find((q) => q.key === k); assert.ok(l && l.lvl <= 5, `${k}: level ${l?.lvl}`); }
+  // (The three lairs it sends you to are of its levels: the city's own are of twenty and more.)
+  for (const k of ['ph_toll_runners', 'ph_chain_thieves', 'ph_gutter_nest']) { const l = LAIRS.find((q) => q.key === k); assert.ok(l && l.lvl <= 5, `${k}: level ${l?.lvl}`); }
   assert.ok(REDOUBT.level <= 6 && REDOUBT.party === false);
   assert.equal(DOOR_STEP.length > 0, true);
 });
@@ -54,11 +54,11 @@ test("Lisandra's door is due at twelve minutes played, Bram's errand done or not
   assert.equal(b.followed(), 'door');
 });
 
-test('Wenna stands on the Sill by the door, clear of the city\'s lairs, with all her words', () => {
+test('Wenna stands by the drawbridge by the door, clear of the city\'s lairs, with all her words', () => {
   assert.ok(FOLK.length <= FOLK_MAX, `${FOLK.length} bodies for ${FOLK_MAX} places`);
   assert.ok(WENNA, 'no Wenna');
   assert.ok(Math.hypot(WENNA.post[0] - SILL_DOOR.x, WENNA.post[1] - SILL_DOOR.z) < 12, 'Wenna is far from the door');
-  // (On the shelf, not down the drop.)
+  assert.ok(Math.hypot(WENNA.post[0] - 9350, WENNA.post[1]) < 100);
   assert.ok(Math.abs(terrainHeight(WENNA.post[0], WENNA.post[1]) - terrainHeight(SILL_DOOR.x, SILL_DOOR.z)) < 3);
   for (const l of LAIRS) if (l.lvl > 5) assert.ok(Math.hypot(l.x - WENNA.post[0], l.z - WENNA.post[1]) > 150, `Wenna is ${Math.hypot(l.x - WENNA.post[0], l.z - WENNA.post[1]) | 0} m from ${l.key} (level ${l.lvl})`);
   const L = LINES.fv_wenna;
@@ -134,7 +134,7 @@ test("the visit's kills don't count as Bellmourn's woods, so Corran's pines are 
   for (const l of LAIRS.filter((q) => ['sill_gibbets', 'sill_carrion', 'redoubt_gate'].includes(q.key))) {
     assert.ok(!areaAt('woods', l.x, terrainHeight(l.x, l.z), l.z), `${l.key} is not the woods`);
   }
-  assert.ok(!areaAt('woods', SILL_DOOR.x, terrainHeight(SILL_DOOR.x, SILL_DOOR.z), SILL_DOOR.z), 'the Sill is not the woods');
+  assert.ok(!areaAt('woods', SILL_DOOR.x, terrainHeight(SILL_DOOR.x, SILL_DOOR.z), SILL_DOOR.z), 'the gate is not the woods');
   // (The woods the pines quest and auto-play's grinding mean, outside Bellmourn: still the woods.)
   assert.ok(areaAt('woods', -45, terrainHeight(-45, 150), 150), 'the pines by Bellmourn are the woods');
   const q = book();
@@ -164,10 +164,62 @@ test("Fennick's three yards: inside the wall, in the districts on the way in, cl
     assert.ok(l.xpScale && l.lvl <= 5, l.key);
   }
   const b = book();
-  for (const id of ['the_door_east', 'fv_gibbet_field', 'fv_carrion', 'fv_the_redoubt']) b.q[id] = { stage: 'done' };
+  b.q.the_door_east = { stage: 'done' };
   assert.ok(!b.offers('fv_wenna').includes('fv_home'), 'home offered before the way down and Fennick\'s yards');
   b.q.fv_the_way_down = { stage: 'done' };
   assert.deepEqual(b.offers('ph_penny').sort(), Object.keys(want).sort());
   for (const id of Object.keys(want)) b.q[id] = { stage: 'done' };
   assert.ok(b.offers('fv_wenna').includes('fv_home'), 'home not offered with all done');
+});
+
+test('old journals retire the outside errands and keep the city visit in progress', () => {
+  const Q = book();
+  Q.load({
+    q: {
+      the_door_east: { stage: 'done' }, fv_gibbet_field: { stage: 'active', step: 0 },
+      fv_the_redoubt: { stage: 'active', step: 1 }, white_ash: { stage: 'active', step: 0 },
+      fv_the_way_down: { stage: 'active', step: 0, seen: ['ph:barbican'] },
+    },
+    follow: 'fv_gibbet_field', watch: ['fv_the_redoubt', 'fv_the_way_down', 'white_ash'],
+    flags: ['quest:fv_gibbet_field', 'quest:the_door_east:done'], dropped: { fv_carrion: Date.now() },
+  });
+  assert.deepEqual(Q.active(), ['fv_the_way_down']);
+  assert.deepEqual(Q.watch, Q.active());
+  assert.equal(Q.followed(), 'fv_the_way_down');
+  assert.deepEqual([...Q.flags], ['quest:the_door_east:done']);
+  assert.deepEqual(Q.dropped, {});
+  const market = placeSpot('ph:market');
+  Q.where(market.x, 30, market.z, 12);
+  assert.equal(Q.step('fv_the_way_down').talk, 'ph_penny');
+});
+
+test('Phobos has no Sill or Outwall fetches or hunts, and the visit stays in the city', () => {
+  for (const [id, r] of Object.entries(RULES)) for (const st of r.steps) {
+    assert.doesNotMatch(st.gather || st.kill || '', /^lair:(out_|sill_|redoubt_gate)/, id);
+    if (IDS.includes(id)) {
+      assert.ok(!st.gather && !st.boss && !st.enter, id);
+      if (st.kill) assert.match(st.kill, /^lair:ph_/, id);
+    }
+  }
+});
+
+test('an interrupted visit takes the missing offer and finishes the last yard before any payment', () => {
+  const Q = book();
+  const m = { x: 9614, z: -289, lvl: 1 };
+  const whereOf = (i) => { const [x, z] = FOLK[i].post; return { x, z, beyond: true }; };
+  const b = Object.assign(Object.create(Brain.prototype), {
+    t: 0, mode: 'quests', skip: new Map(), o: { townUI: { quests: Q, people: FOLK, whereOf } },
+  });
+  Q.q.the_door_east = Q.q.fv_the_way_down = { stage: 'done' };
+  Q.begin('fv_chain_thieves');
+  Q.begin('fv_toll_runners');
+  assert.equal(b.choose(m).offer, 'fv_gutter_nest');
+  Q.begin('fv_gutter_nest');
+  Q.advance('fv_chain_thieves');
+  Q.advance('fv_gutter_nest');
+  b.giveUp('q:fv_toll_runners', 30);
+  assert.equal(b.choose(m).kind, 'hunt');
+  assert.equal(b.choose(m).quest, 'fv_toll_runners');
+  Q.advance('fv_toll_runners');
+  assert.equal(FOLK[b.choose(m).who].id, 'fv_wenna');
 });
