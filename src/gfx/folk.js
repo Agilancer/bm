@@ -138,7 +138,9 @@ export class FolkBodies {
       lookedAt = now;
       const px = this.map.inbox[FIN.PX], pz = this.map.inbox[FIN.PZ];
       for (const i of this.made.keys()) {
-        if ((stream && this.slot && !nearFolk(this.where(i), px, pz, true)) ||
+        const w = this.where(i);
+        if ((stream && this.slot && !nearFolk(w, px, pz, true)) ||
+            (r.gpu.memory?.tight && w && Math.hypot(w.x - px, w.z - pz) > 110) ||
             (asked(i) && !questUp(PEOPLE[i], px, pz, QUEST_LET_GO))) unload(i);
       }
     };
@@ -149,6 +151,9 @@ export class FolkBodies {
         if (!open(k)) continue;
         const w = this.where(k);
         if (stream && !nearFolk(w, px, pz)) continue;
+        // Leave room for the fight. Nearby people and quest interactions
+        // stay available, even if no more distant bodies can be prefetched.
+        if (r.gpu.memory?.tight && w && Math.hypot(w.x - px, w.z - pz) > 64) continue;
         const d = w ? Math.hypot(w.x - px, w.z - pz) : 1e9 + k;
         if (d < bd) { bd = d; best = k; }
       }
@@ -163,6 +168,8 @@ export class FolkBodies {
       // (On a phone, never while the city's cells are coming in: the two together were what closed it. src/gfx/phobos-near.js.)
       if (lean) for (let n = 0; n < 60 && r.phobosNear?.waiting; n++) await nap(250);
       if (keepOn) letGo();
+      if (r.gpu.memory?.oom || r.gpu.stopped) return;
+      if (r.gpu.memory?.reserved) { await nap(100); continue; }
       // (The town's own all in: loaded, as it was once only the crowd and the castle's were left.)
       if (!this.loaded) { let rest = false; for (const k of left) if (!PEOPLE[k].crowd && !PEOPLE[k].late) { rest = true; break; } if (!rest) this.loaded = true; }
       const i = next();

@@ -1,9 +1,6 @@
-// What the game was doing when the page last went away, kept in this browser, so a start can tell a page that was closed
-// from one the browser killed. A phone's browser kills a page that asks for more memory than it'll give: the screen goes
-// white and the page loads again, with nothing said and nothing a page can catch. So the game leaves a note as it goes
-// (loading, at the title, playing and for how long and where), marks it when the page is left or hidden in the ordinary
-// way, and a note found unmarked at the next start is a page that died. src/main.js tells the player so, offers Continue,
-// and on a phone starts lighter (LIGHT below). README.md, "When the browser closes the game".
+// Local checkpoint for unexpected exits. An unfinished session can mean
+// memory pressure, a crash, or a missing lifecycle event. Only a reported
+// GPU allocation failure is direct evidence of running out of memory.
 
 const KEY = 'velscour.lastRun', LIGHT_KEY = 'velscour.light';
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
@@ -35,6 +32,9 @@ export function beginRun(params = new URLSearchParams(), { pc = false } = {}) {
   const lastE = last?.trail?.at(-1);
   const after = lastE && last.at0 ? Math.max(0, Math.round((last.at - last.at0) / 1000) - lastE.s) : 0;
   const died = recent && last.ended === false ? { stage: last.stage, mins: last.mins || 0, where: last.where || '', gpu: last.gpu || '', ...(last.trail?.length ? { trail: last.trail, after } : {}) } : null;
+  if (died && last.oom) died.oom = true;
+  if (died && last.memory) died.memory = last.memory;
+  if (died && last.streaming) died.streaming = last.streaming;
   const early = recent && (last.stage !== 'playing' || (last.mins || 0) < PC_EARLY_MINS);
   // (And either kind, at any time, after the GPU said it was out of memory: src/main.js, the device's uncapturederror.)
   // (A phone that lost its GPU, at any time: it takes it back for want of memory as often as for anything, and one that

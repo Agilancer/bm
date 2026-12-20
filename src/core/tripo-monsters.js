@@ -207,7 +207,8 @@ export function withVariants(roster) {
 
 // What's in a monster's hands crosses to the render thread in its C_HERO block (a Tripo slot is no hero): 1 + the weapon's place
 // in armIds(roster), 0 for an empty hand.
-export const ARMS = { RIGHT: 14, LEFT: 15 };
+// The preceding spare float marks bodies which must never wait for distant prefetch.
+export const ARMS = { URGENT: 13, RIGHT: 14, LEFT: 15 };
 export const armIds = (roster) => [...new Set(Object.values(roster).flatMap((m) => [...(m.arms?.right || []), ...(m.arms?.left || [])]))];
 // Each breath's element (src/sim/spells.js ELEM).
 export const BREATH_ELEM = { fire: 0, poison: 9, rot: 6, acid: 9 };

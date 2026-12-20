@@ -2881,9 +2881,8 @@ bodies are all built while loading (`BODIES` in `src/sim/undead.js`), so the fig
 
 ### When the browser closes the game
 
-A phone's browser gives a page only so much memory, and one that asks for more is killed with nothing said: the screen goes
-white and the page loads again from the start. Nothing in the page can catch it. That is what the owner's phone was doing
-(November 2026), and it's a different thing from a lost GPU, above, which the game sees and says.
+A browser can close a page under memory pressure without first giving the game a chance to save. An unfinished
+session tells us that the game ended unexpectedly. Only an explicit GPU error or a device log can confirm the cause.
 
 **What it was.** Measured in headless Chromium made to look like a phone (an iPhone's name and screen, so the Mobile tier;
 a software GPU, so the sizes are honest and the speeds aren't), every thread's memory read over the debugger and every
@@ -3207,7 +3206,7 @@ one: "the picture's sharpness eased back up, 66% to 100% over 12 s" (a turn the 
 76% to 100% over 8 s"; a gap of a minute and a half or more is said in minutes). And from the note kept every eight
 seconds while the game is seen, it says whether the game kept going after the last thing it noted: "Just before: ..." if
 not, else "The last things the game noted: ... It kept going about 3 more minutes after that." So the last thing noted
-reads as the cause only when it was.
+gives context for the failure. The trail alone cannot identify its cause.
 
 **Looked at, left:** the picture's size climbing back. Each step makes the picture's targets again, at most about 9 MB
 more on a phone. The way to make it nothing would be targets made once at the full size and drawn into smaller, which
@@ -3567,6 +3566,26 @@ are most of it. What went are the forty-odd little ones. And at that spot only t
 before, so the teleport's own peak moved least; nearer the wall, or inside it, there are more. **Not known:** whether
 this is the crash: nothing here has run on an iPhone, and the GPU process's own figures swing 150 MB from run to run of
 the same code here, so they aren't in the table. `JetsamEvent` (above) would say.
+
+### iOS memory checks while moving between lairs
+
+The frame rate governor changes sharpness based on timing. The iOS loader separately checks space before starting
+optional work. `bm.renderer.gpu.memory.snapshot()` reports estimates in MiB for requested WebGPU buffers and textures,
+their peak, retained monster colour images and the current job's reservation. It cannot see Safari's remaining allowance,
+other processes, internal driver storage, the simulation heap or all temporary copies.
+
+The initial soft budget is 384 MiB, falling to 352 and 320 at the two lighter settings. These are tuning choices.
+The loader leaves another 24 MiB free when admitting a distant monster. A close encounter, boss or pursuer has priority
+even over budget. One body loads at a time on a phone, with its skin and equipment in sequence. Unused iOS models
+and their maps and equipment retire after GPU work completes. The last run records the estimate and any model being
+loaded. If WebGPU reports an allocation failure on iOS, the game stops rendering and attempts a save.
+
+Run `node --test tests/phone-memory.test.mjs tests/lastrun.test.mjs`. The route through Sill Gibbets and Redoubt
+Gate uses real game files, a fixed roster and stand-ins for browser image and GPU operations. At (9133, 212) all ten
+enemies are active, eight have render models and the two farther knights wait. At (9065, 243) all ten have models.
+At (8540, 100) the encounter must hold zero graphics resources. This test does not measure the browser process or
+reproduce an iOS termination. On a device, repeat the route beyond seven minutes and check the saved estimate,
+the render models on approach and whether memory falls after leaving.
 
 ### What has and hasn't been tested
 

@@ -43,7 +43,7 @@ import { BODIES } from '../sim/undead.js';
 import { lerp, mat4Invert, mat4LookTo, mat4Mul, mat4Ortho, mat4Perspective, smoothstep } from '../core/math.js';
 import { shieldPose } from '../core/shield-pose.js';
 import { bypassFresh } from './freshviews.js';
-import { MipGen, deferDestroy, makeBuffer, mipCountFor, loadTextureArray, decodeScaledBitmap, scaledSize } from './gpu.js';
+import { MipGen, uploadModelBitmap, deferDestroy, makeBuffer, mipCountFor, loadTextureArray, decodeScaledBitmap, scaledSize } from './gpu.js';
 import { LeanPictures, pictureOf } from './lean-pictures.js';
 import { AstcPacker } from './astc.js';
 import { noteEvent } from '../core/lastrun.js';
@@ -250,8 +250,8 @@ export class Renderer {
     this.gpu = gpu;
     this.device = gpu.device;
     this.tier = gpu.tier;
-    // Share one lane across startup, equipment swaps and streamed creatures. Queue
-    // BEFORE pictureOf copies the embedded image, through bitmap.close and upload.
+    // Share the decode, palette and upload lane across startup, equipment
+    // swaps and streamed creatures. Compressed bytes can outlive their GLB.
     this.modelPicture = gpu.mobile ? lanes(1) : null;
     this.canvas = canvas;
     this.pool = pool;
@@ -1165,22 +1165,12 @@ export class Renderer {
 
   async uploadBitmap(blob, format, scale, full = false, near = false, pack = true) {
     await this.astc.ready;
-    const cap = near ? this.tier.texCapNear || this.tier.texCap : this.tier.texCap;
+    const cap = near ? this.tier.texCapNear || this.tier.texCap
+      : this.gpu?.memory?.reserved && this.gpu.memory.tight ? Math.min(128, this.tier.texCap) : this.tier.texCap;
     const lean = this.tier.lean && scale < 1 && !full && cap;
     const k = lean && format === 'rgba8unorm' ? this.tier.mapScale : 1;
     const bmp = await this.decodePicture(blob, scale * k, lean ? cap * k : 0, pack && this.astc.on ? 4 : 1);
-    const mips = mipCountFor(bmp.width, bmp.height);
-    const tex = this.device.createTexture({ size: [bmp.width, bmp.height], format, mipLevelCount: mips, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT });
-    try {
-      this.device.queue.copyExternalImageToTexture({ source: bmp }, { texture: tex, premultipliedAlpha: false }, [bmp.width, bmp.height]);
-    } finally { bmp.close(); }
-    const enc = this.device.createCommandEncoder();
-    this.mip.generate(tex, format, 1, mips, enc);
-    this.device.queue.submit([enc.finish()]);
-    // (Packed on a phone, which waits on the GPU as below; elsewhere, or kept plain, the wait that paces the load.)
-    if (pack && this.astc.on) return this.astc.pack(tex);
-    await this.device.queue.onSubmittedWorkDone();
-    return tex;
+    return uploadModelBitmap(this, bmp, format, pack);
   }
 
   // Compute-skinned mesh streams shared by the knights and the arms.
@@ -1440,17 +1430,18 @@ export class Renderer {
   // what's let go is destroyed a moment later, as a frame on its way may still draw it. Asked for again, it's made anew.
   // One that failed is let go once its wait is up (SWORD_RETRY), worn or not, so the next frame that wants it tries again.
   trimSwords(now) {
-    if (now - (this.swordsTrimmed || 0) < 5000) return;
+    const tight = this.gpu?.memory?.tight;
+    if (now - (this.swordsTrimmed || 0) < (tight ? 1000 : 5000)) return;
     this.swordsTrimmed = now;
     const worn = [this.heldId, this.mainHand, this.offHand, this.board?.sword, this.skull];
     const idle = [], retry = [];
     for (const [id, s] of this.swords) {
       if (s.busy) continue;
       if (s.failed != null) { if (now - s.failed >= Math.min(SWORD_RETRY_MAX, SWORD_RETRY * 2 ** ((this.swordFails?.get(id) || 1) - 1))) retry.push([id, s]); continue; }
-      if (!this.swordKeeps?.has(id) && !SWORD_KEEP.has(id) && !worn.includes(id) && now - s.seen > SWORD_IDLE) idle.push([id, s]);
+      if (!this.swordKeeps?.has(id) && !SWORD_KEEP.has(id) && !worn.includes(id) && now - s.seen > (tight ? 3000 : SWORD_IDLE)) idle.push([id, s]);
     }
     idle.sort((a, b) => b[1].seen - a[1].seen);
-    for (const [id, s] of [...retry, ...idle.slice(SWORD_SPARE)]) {
+    for (const [id, s] of [...retry, ...idle.slice(tight ? 0 : SWORD_SPARE)]) {
       this.swords.delete(id);
       this.freeSword(s);
     }
@@ -2585,6 +2576,9 @@ export class Renderer {
       const k = Math.min(1, this.scale) * tier.scaleMax;
       W = Math.max(2, Math.floor(cw * k)); H_ = Math.max(2, Math.floor(ch * k));
     }
+    // Don't allocate larger targets in the middle of a stream or when
+    // tight. Let scale reductions, screen changes and rotation through.
+    if (gpu.memory && this.activeKey && W > this.W && (gpu.memory.reserved || gpu.memory.tight)) return;
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
     const key = `${W}x${H_}`;
     if (this.activeKey === key) return;
@@ -2606,6 +2600,12 @@ export class Renderer {
     this.activeKey = key;
     Object.assign(this, set.fields);
     this.W = W; this.H = H_;
+    // The governor can request a larger picture while a stream is in
+    // progress. Only record a step when it actually reaches the screen.
+    if (gpu.mobile && this.appliedScale !== this.scale) {
+      if (this.appliedScale !== undefined) noteEvent(`picture x${this.scale}`);
+      this.appliedScale = this.scale;
+    }
     this.device.queue.writeBuffer(this.bloomU, 0, set.bloomData);
   }
 
