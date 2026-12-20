@@ -241,7 +241,8 @@ export class TripoSlots {
       if (!next || priority < next.priority) next = { ...job, reserve, priority, optional: !urgent && d > NEAR };
     }
     if (memory && !this.busy) this.waiting = waiting;
-    if (next && !memory?.oom && !r.gpu?.stopped && !globalThis.document?.hidden) this.start(next);
+    const cityBusy = memory && (r.phobosNear?.deferModels || (r.phobosNear?.waiting && next?.optional));
+    if (next && !cityBusy && !memory?.oom && !r.gpu?.stopped && !globalThis.document?.hidden) this.start(next);
     else if (changed && this.oneAtATime && !this.busy) this.purge();
   }
 

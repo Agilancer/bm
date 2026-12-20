@@ -11,7 +11,8 @@ export const PHONE_START = 2;
 export const PHONE_ONLY_STEPS = PHONE_STEPS.filter((s) => s <= 1);
 
 export class Governor {
-  constructor({ apply, demote, steps = PHONE_STEPS, start = PHONE_START, targetMs = 1000 / 60 }) {
+  constructor({ apply, demote, ios = false, steps = PHONE_STEPS, start = PHONE_START, targetMs = 1000 / 60 }) {
+    this.ios = ios;
     this.apply = apply; this.demote = demote; this.steps = steps; this.targetMs = targetMs;
     this.lateMs = targetMs * 1.14;
     this.rung = start;
@@ -61,6 +62,9 @@ export class Governor {
     if (late && busyMs > t * 0.85) {
       // The GPU can't keep up. A climb that led straight here isn't tried again for a while, and longer each time.
       if (now - this.climbedAt < 5) { this.upBlocked = now + this.upWait; this.upWait = Math.min(this.upWait * 2, 300); }
+      // Safari reallocates both the canvas and render targets on every
+      // step. Let a sustained recovery pay for that cost, not a brief lull.
+      if (this.ios) this.upBlocked = Math.max(this.upBlocked, now + 30);
       this.goodT = 0; this.holdT = 0;
       const over = Math.min(frameMs, busyMs) / t;
       const n = Math.max(1, Math.min(3, Math.ceil(Math.log(over) / Math.log(1.3))));
@@ -71,7 +75,7 @@ export class Governor {
     if (late) {
       // Late with the GPU to spare: a browser's power saving, or the CPU. Fewer pixels shouldn't help, but now and then see.
       this.goodT = 0;
-      if (++this.holdT >= 5 && now >= this.nextProbe && this.rung < this.steps.length - 1) {
+      if (!this.ios && ++this.holdT >= 5 && now >= this.nextProbe && this.rung < this.steps.length - 1) {
         this.probe = { rung: this.rung, frameMs };
         this.setRung(this.rung + 1);
         this.holdT = 0;
@@ -81,7 +85,7 @@ export class Governor {
     }
     this.holdT = 0;
     this.goodT = busyMs < t * 0.58 ? this.goodT + 1 : 0;
-    if (this.goodT >= 3 && this.rung > 0 && now >= this.upBlocked) {
+    if (this.goodT >= (this.ios ? 10 : 3) && this.rung > 0 && now >= this.upBlocked) {
       this.setRung(this.rung - 1);
       this.climbedAt = now;
       this.goodT = 0;

@@ -4,7 +4,7 @@ import { inHall } from '../core/testhall.js';
 // the village's are big and painted. Drawn only from where they can be seen, and the world outside isn't drawn from below.
 import { inSexton, toChurch } from '../core/church.js';
 import { accessor, parseGLB } from '../core/glb.js';
-import { getFile, watched } from '../core/files.js';
+import { dropFile, getFile, watched } from '../core/files.js';
 import { setFloors } from '../core/interior.js';
 import { makeBuffer, loadTextureArray } from './gpu.js';
 import { COMMON } from './shaders.js';
@@ -149,7 +149,10 @@ function makeSet(r, glb, nodes, layerNames) {
     for (let i = 0; i < p.idx.length; i++) indices[io++] = p.idx[i] + base;
   }
   if (deepAt < 0) deepAt = ni;
-  return { VB: makeBuffer(r.device, new Float32Array(verts), GPUBufferUsage.VERTEX), IB: makeBuffer(r.device, indices, GPUBufferUsage.INDEX), cath: deepAt, deep: ni - deepAt };
+  const VB = makeBuffer(r.device, f, GPUBufferUsage.VERTEX);
+  const IB = makeBuffer(r.device, indices, GPUBufferUsage.INDEX);
+  dropFile(verts); dropFile(indices.buffer);
+  return { VB, IB, cath: deepAt, deep: ni - deepAt };
 }
 
 // pictures: the lanes its pictures share with the world's (src/core/files.js lanes); steps: the loading bar's count, to add to and tick.
@@ -192,6 +195,8 @@ export async function loadInterior(r, base, pool, tier, pictures, steps) {
   // (materials.js STATIC), but none of the weather, since the same stone lines its inside.)
   tiles.bg = bindGroup(tc, td, uniform((p) => man.layers.forEach((l, i) => { p[i * 4 + 1] = pom * (l.pom || POM[l.kind] || 0); p[i * 4 + 2] = -(l.deep || 0); p[i * 4 + 3] = /^wall_(ashlar|rough)$/.test(l.name) ? -3 : 0; })));
   const atlas = makeSet(r, glb, nodes, atlasNames);
+  // Both sets have copied the vertex and index data from the 39 MiB file.
+  dropFile(glbBuf);
   atlas.bg = bindGroup(ac, ad, uniform((p) => man.atlases.forEach((l, i) => { p[i * 4] = 1; p[i * 4 + 2] = l.kind === 'glass' ? (l.rose ? 4 : 2) : 0; })));
   // The glow quads, the townsfolk's houses' first (their hearths, candles and windows: drawn wherever you are, since a house is
   // never far) and then the church's (drawn only from inside it: visibility()).

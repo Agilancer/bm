@@ -1,6 +1,7 @@
 // Drawing the townsfolk: each one's body (assets/game/folk/folk.json, a model or a recoloured copy of one) skinned on the
 // GPU from the pose the town's thread wrote (src/folk/folk.worker.js), lit and shadowed as the knights are. Bodies load in
 // the background once the village is up; anyone not loaded yet just isn't drawn.
+import { dropFile } from '../core/files.js';
 import { accessor, parseGLB } from '../core/glb.js';
 import { delveAt } from '../core/dungeon.js';
 import { inHall } from '../core/testhall.js';
@@ -30,8 +31,11 @@ const infoOf = (swap) => (swap.dye ? dyeCode(swap.dye) : swapCode(swap.tint));
 
 // Load well beyond the end of a phone's shadows. The wider release radius
 // keeps a turn at the edge of town from fetching the same body twice.
-export function nearFolk(w, px, pz, resident = false) {
-  return !!w && Math.hypot(w.x - px, w.z - pz) <= (resident ? 240 : 160);
+export function nearFolk(w, px, pz, resident = false, ios = false) {
+  // Don't prefetch beyond the pressure eviction radius on iOS. Otherwise
+  // freeing one body can immediately make it eligible to reload.
+  const distance = ios ? (resident ? 110 : 90) : (resident ? 240 : 160);
+  return !!w && Math.hypot(w.x - px, w.z - pz) <= distance;
 }
 
 export class FolkBodies {
@@ -76,12 +80,23 @@ export class FolkBodies {
     };
     // (Whose heads the swaps wear: theirs are cut out and kept as they're built, src/folk/headswap.js.)
     const donors = new Set(Object.values(folk.swaps || {}).map((w) => w.head).filter(Boolean));
-    const model = (m) => {
-      if (!geo.has(m)) geo.set(m, file(folk.models[m].glb).then((res) => res.arrayBuffer()).then((buf) => this.mesh(parseGLB(buf), folk.models[m], donors.has(m))));
-      return geo.get(m);
+    // A head swap only needs a small, independent cut from the donor.
+    // Never pin a GPU body for it. Reuse the cut of a resident donor,
+    // otherwise read the file once and release it before loading maps.
+    const readMesh = async (m, headOnly) => {
+      const buf = await (await file(folk.models[m].glb)).arrayBuffer();
+      try { return this.mesh(parseGLB(buf), folk.models[m], donors.has(m), headOnly); }
+      finally { dropFile(buf); }
     };
-    // A body let go of: its own buffers, its pictures if nobody else wears them, and its mesh if nobody else has it (not a
-    // head donor's, which a swap may want again). Then it's waiting to be loaded again, as at the start.
+    const model = (m, headOnly = false) => {
+      if (geo.has(m)) return geo.get(m);
+      if (headOnly) return readMesh(m, true);
+      const body = readMesh(m, false);
+      geo.set(m, body);
+      body.catch(() => geo.delete(m));
+      return body;
+    };
+    // Only live wearers keep the mesh and its maps resident.
     const unload = (i) => {
       const b = this.bodies[i], k = this.made.get(i);
       if (!b || !k) return;
@@ -93,7 +108,7 @@ export class FolkBodies {
       // Remove the last reference before next() can start a new load that
       // would otherwise pick up a mesh already scheduled for destruction.
       const g = k.mesh;
-      if (--g.live === 0 && !donors.has(k.mk)) {
+      if (--g.live === 0) {
         geo.delete(k.mk);
         deferDestroy(r.device, g.base.srcBuf, g.base.IB, g.base.sideVB, g.base.lodIB);
       }
@@ -139,8 +154,7 @@ export class FolkBodies {
       const px = this.map.inbox[FIN.PX], pz = this.map.inbox[FIN.PZ];
       for (const i of this.made.keys()) {
         const w = this.where(i);
-        if ((stream && this.slot && !nearFolk(w, px, pz, true)) ||
-            (r.gpu.memory?.tight && w && Math.hypot(w.x - px, w.z - pz) > 110) ||
+        if ((stream && this.slot && !nearFolk(w, px, pz, true, r.gpu.ios)) ||
             (asked(i) && !questUp(PEOPLE[i], px, pz, QUEST_LET_GO))) unload(i);
       }
     };
@@ -150,7 +164,7 @@ export class FolkBodies {
       for (const k of left) {
         if (!open(k)) continue;
         const w = this.where(k);
-        if (stream && !nearFolk(w, px, pz)) continue;
+        if (stream && !nearFolk(w, px, pz, false, r.gpu.ios)) continue;
         // Leave room for the fight. Nearby people and quest interactions
         // stay available, even if no more distant bodies can be prefetched.
         if (r.gpu.memory?.tight && w && Math.hypot(w.x - px, w.z - pz) > 64) continue;
@@ -165,9 +179,9 @@ export class FolkBodies {
     // (A phone with quest folk to load and let go of keeps on: whoever's let go waits in `left` again.)
     const keepOn = stream || (lean && PEOPLE.some((p, k) => asked(k)));
     while (left.size || keepOn) {
+      if (keepOn) letGo();
       // (On a phone, never while the city's cells are coming in: the two together were what closed it. src/gfx/phobos-near.js.)
       if (lean) for (let n = 0; n < 60 && r.phobosNear?.waiting; n++) await nap(250);
-      if (keepOn) letGo();
       if (r.gpu.memory?.oom || r.gpu.stopped) return;
       if (r.gpu.memory?.reserved) { await nap(100); continue; }
       // (The town's own all in: loaded, as it was once only the crowd and the castle's were left.)
@@ -213,7 +227,7 @@ export class FolkBodies {
         // Another's head (src/folk/headswap.js): its own folded away in the skinning pass (the parameters' last four
         // numbers: its Head joint, and 1), the donor's worn on its neck in the donor's own paint.
         if (swap?.head && g.head && folk.models[swap.head]) {
-          const dm = folk.models[swap.head], dg = await model(swap.head);
+          const dm = folk.models[swap.head], dg = await model(swap.head, true);
           if (dg.cut) {
             const worn = wornHead(dg.cut, g.head, HEAD_BIT);
             const [da, dn, dr] = await maps(dm.c, dm.n, dm.m);
@@ -234,9 +248,13 @@ export class FolkBodies {
 
   // The mesh, as the skinning pass takes it. A skirt's hem is pushed clear of the legs (SKIN in src/gfx/shaders.js): each
   // vertex keeps which way round the body it faces, and how much of it is skirt.
-  mesh(glb, m, donor = false) {
+  mesh(glb, m, donor = false, headOnly = false) {
     const pr = glb.json.meshes[0].primitives[0], a = pr.attributes;
     const prim = { pos: accessor(glb, a.POSITION), nrm: accessor(glb, a.NORMAL), uv: accessor(glb, a.TEXCOORD_0), idx: accessor(glb, pr.indices), joints: accessor(glb, a.JOINTS_0), weights: accessor(glb, a.WEIGHTS_0) };
+    if (headOnly) {
+      const head = headOf(glb, prim);
+      return { cut: head && cutHead(glb, prim, head) };
+    }
     let joints = glb.json.skins[0].joints.length;
     if (m.skirt && a._SKIRT !== undefined) {
       const w = accessor(glb, a._SKIRT), c = m.skirt.center, dir = new Uint16Array(w.length);

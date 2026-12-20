@@ -3574,7 +3574,8 @@ optional work. `bm.renderer.gpu.memory.snapshot()` reports estimates in MiB for 
 their peak, retained monster colour images and the current job's reservation. It cannot see Safari's remaining allowance,
 other processes, internal driver storage, the simulation heap or all temporary copies.
 
-The initial soft budget is 384 MiB, falling to 352 and 320 at the two lighter settings. These are tuning choices.
+The initial soft budget is 360 MiB, falling to 328 and 296 at the two lighter settings. This leaves 24 MiB of
+the old thresholds available for poses when many characters come into view at once. These are tuning choices.
 The loader leaves another 24 MiB free when admitting a distant monster. A close encounter, boss or pursuer has priority
 even over budget. One body loads at a time on a phone, with its skin and equipment in sequence. Unused iOS models
 and their maps and equipment retire after GPU work completes. The last run records the estimate and any model being
@@ -3586,6 +3587,38 @@ enemies are active, eight have render models and the two farther knights wait. A
 At (8540, 100) the encounter must hold zero graphics resources. This test does not measure the browser process or
 reproduce an iOS termination. On a device, repeat the route beyond seven minutes and check the saved estimate,
 the render models on approach and whether memory falls after leaving.
+
+### iOS memory on the way into Phobos and back
+
+On iOS the scenery worker hands over its mesh and exits before the town and simulation start building their own
+world data. This can take longer to start. During play the renderer allocates private pose buffers for standing
+characters when they first need drawing or casting a shadow, then releases them after five seconds out of use.
+The party size stays the same. The townsfolk load within 90 m and leave beyond 110 m. A borrowed face can be
+cut from its file without uploading the donor's whole body. The last wearer releases the shared mesh.
+
+The city now measures distance to the edge of each 100 m square on iOS. Detail loads within 36 m (32 or 28 m
+on lighter settings) and stays another 10 m. At most four squares qualify even at a corner. The more distant
+houses keep their existing simplified shapes. City builds and nearby monster loads wait up to two seconds
+for each other. Distant prefetches wait for the city. Safari holds at most one outstanding frame even if GPU
+completion takes longer than five seconds.
+The resolution governor still steps down under GPU load. It waits at least 30 seconds after a slowdown and
+needs ten consecutive good samples to move up a step.
+
+Run `node --test tests/ios-streaming.test.mjs tests/phone-memory.test.mjs`. The gate test builds the game's
+actual detailed blocks, packs their buffers, opens and closes the doors and goes back to town. With a counting
+device, the route gave these requested sizes for the detailed blocks alone, excluding the base landscape.
+
+| Position | Previous blocks | Current blocks | Previous MiB | Current MiB |
+| --- | ---: | ---: | ---: | ---: |
+| (9457, 35) | 7 | 2 | 42.0 | 13.9 |
+| (9500, 50) | 4 | 4 | 31.9 | 31.9 |
+| (9600, 0) | 6 | 2 | 61.5 | 18.1 |
+| (244, 0) | 0 | 0 | 0 | 0 |
+
+For device verification, play past 14 minutes on an iPhone in Safari. Repeat the route through (9133, 212),
+the gate and town, including a turn to portrait and back. Check that doorways, nearby enemies and returning
+characters draw correctly. The graphics estimate leaves out WebKit's own memory. An unexpected exit alone
+does not identify its cause.
 
 ### What has and hasn't been tested
 

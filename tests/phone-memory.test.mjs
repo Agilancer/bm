@@ -62,6 +62,23 @@ function fixture(t, count, roster, palettes) {
   return { slots, r, memory, snap: new Float32Array(SNAP_FLOATS) };
 }
 
+test('a nearby Tripo slot waits for city streaming and is reconsidered from the next snapshot', async t => {
+  const { slots, r, memory, snap } = fixture(t, 1, { wolf: {} }, {});
+  const jobs = [];
+  slots.instance = async id => { jobs.push(id); return [{ tripo: id }]; };
+  snap[CHARS_START + C.ACTIVE] = snap[CHARS_START + C.MODEL] = 1;
+  r.phobosNear = { waiting: true, deferModels: true };
+  slots.sync(snap);
+  await slots.line;
+  assert.equal(memory.reserved, 0);
+  assert.deepEqual(jobs, []);
+  r.phobosNear.deferModels = false;  // A slow city worker must not starve the nearby wolf.
+  slots.sync(snap);
+  await slots.line;
+  assert.deepEqual(jobs, ['wolf']);
+  assert.equal(r.chars[0].tripo, 'wolf');
+});
+
 test('over budget, a distant request waits, a nearby one takes priority and a stale result is retired', async t => {
   const { slots, r, memory, snap } = fixture(t, 2, { a: {}, b: {} }, {});
   const far = CHARS_START, near = far + C_SIZE;

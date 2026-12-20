@@ -125,7 +125,9 @@ export function iosTier(light = 0) {
   return { ...tier, maxPixels: Math.min(tier.maxPixels, 600000 - light * 100000),
     farSize: [768, 640, 512][light], worldScale: [7 / 32, 3 / 16, 5 / 32][light],
     shadowSize: Math.min(tier.shadowSize, light ? 512 : 768), bloodSize: 512,
-    phobosKeep: Math.min(tier.phobosKeep, 4), tripoModels: Math.min(tier.tripoModels, 3) };
+    // At a corner all four blocks can be within reach. Reduce the
+    // distance on retries, keeping the doors at that corner accessible.
+    phobosKeep: 4, phobosRadius: [36, 32, 28][light], tripoModels: Math.min(tier.tripoModels, 3) };
 }
 
 // Auto steps down on a PC after a crash
