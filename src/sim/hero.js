@@ -2210,7 +2210,10 @@ export class Hero extends Knight {
   poseLean(dt) {
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     const fwd = (this.vx || 0) * s + (this.vz || 0) * c;
+    const side = (this.vx || 0) * c - (this.vz || 0) * s;
     const was = this.leanWas ?? fwd, wasYaw = this.leanYaw ?? this.yaw;
+    const prevSide = this.leanSide ?? side;
+    this.leanSide = side;
     this.leanWas = fwd; this.leanYaw = this.yaw;
     const gain = dt > 0 ? clamp((fwd - was) / dt, -40, 40) : 0;
     this.leanGain = damp(this.leanGain || 0, gain, 5, dt);
@@ -2218,7 +2221,11 @@ export class Hero extends Knight {
     const on = free && this.speed > 0.3 ? 1 : 0;
     this.leanFwd = damp(this.leanFwd || 0, on * clamp(this.leanGain * HERO_LEAN.gain, -HERO_LEAN.back, HERO_LEAN.fwd), 7, dt);
     const turning = dt > 0 ? wrapAngle(this.yaw - wasYaw) / dt : 0;
-    this.leanBank = damp(this.leanBank || 0, on * clamp(turning * this.speed * HERO_LEAN.turn, -HERO_LEAN.bank, HERO_LEAN.bank), 6, dt);
+    // Plant into a change of strafe direction even while watching a foe.
+    // Subtract the change of reference frame during a turn.
+    const push = dt > 0 ? clamp((side - prevSide) / dt + turning * fwd, -16, 16) : 0;
+    const bank = turning * this.speed * HERO_LEAN.turn + push * .004;
+    this.leanBank = damp(this.leanBank || 0, on * clamp(bank, -HERO_LEAN.bank, HERO_LEAN.bank), 6, dt);
     const a = this.leanFwd, b = this.leanBank;
     if (Math.abs(a) < 1e-4 && Math.abs(b) < 1e-4) return;
     // (Forward about his left; into the turn about his front: a turn to his left leans him left.)

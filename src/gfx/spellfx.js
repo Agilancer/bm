@@ -139,7 +139,7 @@ fn fbm(p: vec2f) -> f32 {
 // Noise with its contrast brought back up: the sums above bunch around the middle.
 fn cn(v: f32) -> f32 { return clamp((v - 0.5) * 2.1 + 0.5, 0.0, 1.0); }
 
-fn orb(uv: vec2f, seed: f32, T: f32) -> vec4f {
+fn orb(uv: vec2f, seed: f32, T: f32, e: u32) -> vec4f {
   let r = length(uv);
   if (r >= 1.0) { return vec4f(0.0); }
   // Noise on the face of a ball, boiling.
@@ -147,10 +147,23 @@ fn orb(uv: vec2f, seed: f32, T: f32) -> vec4f {
   let flow = vec2f(T * 0.11, -T * 0.19);
   let w = cn(fbm(sp * 0.22 + flow * 0.6 + seed));
   let n = cn(fbm(sp * 0.42 + w * 0.2 - flow));
-  let body = smoothstep(0.74, 0.14, r + (n - 0.5) * 0.62);
+  // Keep the middle bright but reserve the rim for the element's colour.
+  var body = 1.0 - smoothstep(0.14, 0.74, r + (n - 0.5) * 0.62);
+  var corona = 0.0;
+  if (!LEAN) {
+    let a = atan2(uv.y, uv.x + 0.00001) + seed * 12.0;
+    let crystal = e == 1u;
+    let spokes = select(3.0, 6.0, crystal);
+    let p = a * spokes + select(T * 4.0 - r * 9.0, T * 1.2, crystal);
+    let petals = 0.5 + 0.5 * cos(p);
+    let edge = select(0.59 + 0.09 * sin(p) + 0.12 * (w - 0.5), 0.46 + 0.35 * pow(petals, 5.0), crystal);
+    let arc = 1.0 - smoothstep(0.008, 0.06, abs(r - edge));
+    corona = arc * (0.4 + petals * 1.8);
+    if (crystal) { body = body * 0.56 + (1.0 - smoothstep(0.0, 0.06, r - edge)) * 0.31; }
+  }
   let halo = pow(1.0 - r, 2.4);
   let heat = clamp(body * (0.42 + n * 0.8) + pow(1.0 - r, 5.0) * 0.5, 0.0, 1.0);
-  return vec4f(ramp(heat) * (0.2 + heat * heat * HOT * 1.4) * body * smoothstep(1.0, 0.72, r) + ramp(0.5) * halo * 1.0, 0.0);
+  return vec4f(ramp(heat) * (0.2 + heat * heat * HOT) * body * (1.0 - smoothstep(0.72, 1.0, r)) + ramp(0.62) * (halo + corona), 0.0);
 }
 
 // A thread of light between two things (a tether, a leap, a lash): soft, and round at both ends.
@@ -217,14 +230,17 @@ fn bolt(uv: vec2f, L: f32, jag: f32, seed: f32, T: f32) -> vec4f {
   let t = floor(T * 22.0) * 0.137 + seed * 0.71;
   let wander = (n1(vec2f(s * L * 0.021 + t, seed)) - 0.5) * 2.0 + (n1(vec2f(s * L * 0.075 - t, seed + 0.4)) - 0.5);
   let x = uv.x - clamp(wander * jag * 1.7, -0.55, 0.55) * pow(env, 0.6);
-  let core = exp(-x * x * 900.0);
+  let core = exp(-x * x * 1250.0);
   let glow = exp(-abs(x) * 12.0);
   let fall = smoothstep(0.0, 0.02, s) * smoothstep(1.0, 0.98, s);
   // A fork that wanders off and dies.
   let wf = (n1(vec2f(s * L * 0.05 + t * 1.7, seed + 0.8)) - 0.5) * 3.2;
   let xf = uv.x - clamp(wf * jag, -0.6, 0.6) * smoothstep(0.25, 0.9, s);
   let fork = exp(-xf * xf * 1300.0) * smoothstep(0.2, 0.32, s) * smoothstep(0.95, 0.5, s);
-  return vec4f((ramp(1.0) * HOT * 3.0 * core + ramp(1.0) * HOT * 1.2 * fork + ramp(0.55) * glow * 1.8) * fall * smoothstep(1.0, 0.68, abs(uv.x)), 0.0);
+  // A pulse races from caster to target. A narrower core leaves a
+  // violet fringe visible through the bloom at close range.
+  let pulse = 1.0 - smoothstep(0.0, 0.16, abs(s - fract(T * 3.4 + seed)));
+  return vec4f((ramp(1.0) * HOT * (1.45 + pulse) * core + ramp(0.86) * HOT * fork + ramp(0.55) * glow * (1.35 + pulse)) * fall * (1.0 - smoothstep(0.68, 1.0, abs(uv.x))), 0.0);
 }
 
 fn ring(uv: vec2f, age: f32, seed: f32, T: f32) -> vec4f {
@@ -236,7 +252,16 @@ fn ring(uv: vec2f, age: f32, seed: f32, T: f32) -> vec4f {
   let dr = (r - 0.93) / w;
   let band = exp(-dr * dr) * (0.35 + n * 1.1);
   let haze = smoothstep(0.95, 0.15, r) * 0.14 * (1.0 - age) * n;
-  return vec4f(ramp(band) * (band * band * HOT * 1.5 + band * 1.2) + ramp(0.45) * haze, 0.0);
+  // Keep one continuous outer boundary so the damage radius stays
+  // legible. A broken inner rim carries motion without filling the arena.
+  var inner = 0.0;
+  if (!LEAN) {
+    let d = (r - 0.79) / 0.018;
+    let tick = smoothstep(0.14, 0.65, cos(12.0 * a - T * 3.2 + seed));
+    inner = exp(-d * d) * tick * 1.9 * (1.0 - age);
+  }
+  let intensity = min(band, 1.12);
+  return vec4f(ramp(intensity) * (intensity * intensity * HOT * 0.86 + intensity) + ramp(0.64) * inner + ramp(0.45) * haze, 0.0);
 }
 
 // The mark a spell leaves on the ground: dark where it's scorched or wet, with its element's light running in the veins.
@@ -326,7 +351,7 @@ fn flare(uv: vec2f, seed: f32) -> vec4f {
   let r = length(uv);
   if (r >= 1.0) { return vec4f(0.0); }
   let edge = (1.0 - r) * (1.0 - r);
-  let core = 0.028 / (r * r + 0.028);
+  let core = 0.017 / (r * r + 0.017);
   // A wide lens streak, and four thin rays.
   let streak = exp(-abs(uv.y) * 34.0) * exp(-abs(uv.x) * 2.2);
   let a = atan2(uv.y, uv.x) + seed * 3.0;
@@ -335,13 +360,19 @@ fn flare(uv: vec2f, seed: f32) -> vec4f {
 }
 
 fn trail(uv: vec2f, L: f32, seed: f32, T: f32) -> vec4f {
-  let f = 1.0 - uv.y;
+  let f = clamp(1.0 - uv.y, 0.0, 1.0);
   let w = abs(uv.x) / max(pow(f, 0.8), 0.001);
   if (w >= 1.0) { return vec4f(0.0); }
   let n = cn(fbm(vec2f(uv.y * L * 0.05 + T * 0.55 + seed, uv.x * 0.09)));
   let body = smoothstep(1.0, 0.1, w + (n - 0.5) * 0.7 * (1.0 - f * 0.6)) * smoothstep(1.0, 0.62, w);
   let h = clamp(body * f * (0.5 + n * 0.75) + f * f * f * body * 0.3, 0.0, 1.0);
-  return vec4f(ramp(h) * (0.18 + h * h * HOT * 1.2) * body * f, 0.0);
+  var wake = 0.0;
+  if (!LEAN) {
+    let phase = uv.y * 14.0 + T * 8.0 + seed * 13.0;
+    let curl = abs(w - abs(sin(phase)) * 0.6);
+    wake = (1.0 - smoothstep(0.0, 0.11, curl)) * (1.0 - w) * (1.0 - f) * 4.0;
+  }
+  return vec4f((ramp(h) * (0.18 + h * h * HOT) * body + ramp(0.68) * wake) * f, 0.0);
 }
 
 fn column(uv: vec2f, seed: f32, T: f32) -> vec4f {
@@ -610,7 +641,7 @@ fn mark(uv: vec2f, dir: vec2f, A: f32, B: f32, kindF: f32, fill: f32, size: f32,
   }
   var c = vec4f(0.0);
   switch shape {
-    case 0u: { c = orb(uv, seed, T); }
+    case 0u: { c = orb(uv, seed, T, e); }
     case 1u: { c = beam(uv, I.a.w, I.p.w, I.x.w, seed, T, age); }
     case 2u: { c = bolt(uv, I.a.w, I.x.w, seed, T); }
     case 3u: { c = ring(uv, age, seed, T); }

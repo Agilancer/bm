@@ -417,7 +417,7 @@ const highBosses = [
   { key: 'lamplighter', room: 'pa_lamp', name: 'The Lamplighter', models: ['pa_lamplighter'], pal: ['Furnace'], hp: 17300, damage: 122, reach: 3.2, loot: 0 },
 ];
 const highWarnings = {
-  lmp_open: 'The Lamplighter. He lights the dark: every fire he sets keeps burning. Keep off them, and put his wicks out before they reach a lamp.',
+  lmp_open: 'His fires keep burning. Stay out of the flames and put out the wicks before they reach a lamp.',
   lmp_pots: 'He throws his oil! Off the pools before they catch.',
   lmp_fan: 'Fire fans out from him! Find the gap.',
   lmp_wheel: 'A wheel of fire turns about him! Keep ahead of it.',

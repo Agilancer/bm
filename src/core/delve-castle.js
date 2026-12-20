@@ -219,7 +219,7 @@ const bosses = [
   { key: 'gatecaptain', room: 'cl_yard', name: 'The Gate Captain', models: ['cl_captain'], pal: ['Oxblood'], hp: 20500, damage: 152, reach: 3.4, loot: 8 },
 ];
 const warnings = {
-  gcp_open: "The Gate Captain. While his garrison stands with him, their shields cover him: bring them down first. When he drops the gate's teeth, don't be under their slots. (Not ready for him? The servants' doors in the Gate Passage go round.)",
+  gcp_open: "Kill the guards first to break the Captain's shield. Stay clear of the falling gates. To bypass him, take the servants' doors in the Gate Passage.",
   gcp_less_men: 'His Bunk Rooms are empty: fewer of his garrison come down to him.',
   gcp_less_bows: 'His Armoury is empty: no crossbows on his walls.',
   gcp_less_gate: 'His Gaoler is dead: nobody winds the gate.',
