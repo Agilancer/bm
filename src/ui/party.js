@@ -77,6 +77,12 @@ export class PartyUI {
       #bossFrame .bb i { display: block; height: 100%; background: linear-gradient(#d0402c, #7c1a10); transition: width .2s; }
       #raidWarn { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 7; width: min(760px, 92vw); text-align: center; pointer-events: none;
         font: 700 22px/1.3 Georgia, serif; color: #ffcf6a; text-shadow: 0 0 6px #000, 0 2px 3px #000, 0 0 14px rgba(120,30,0,.8); }
+      #raidWarn div { margin-inline: auto; width: fit-content; max-width: 100%; padding: 4px 10px; box-sizing: border-box; text-wrap: balance; background: rgba(12, 7, 5, .78); }
+      body.touch #topStack #raidWarn { width: 96%; font-size: calc(13 * var(--u)); line-height: 1.22; order: -2; }
+      /* The targeting frame reserves space while faded. Keep it below the encounter. */
+      body.touch #topStack #bossFrame { order: -1; }
+      body.touch #topStack #raidWarn:empty { display: none; }
+      body.touch #topStack #raidWarn div { margin-bottom: 0; }
       #raidWarn div { animation: rwIn .25s ease-out; transition: opacity .6s; margin-bottom: 6px; }
       /* An Elder Dragon God speaking: a large speech bubble over its head (godSpeak, placed each frame in update), its
          name over its words, a tail down toward it. Its words go in the chat log too. */
@@ -619,6 +625,12 @@ export class PartyUI {
   // EV.DELVE from the sim.
   onDelve(code, a, b, c) {
     // (Which delve, for its coming in, going out, clearing and wipe: the sim says. src/sim/dungeon.js)
+    // Boss opening calls are sent after BOSS. BARS is only a health update.
+    if (code === DELVE.ENTER) this.activeDelve = b | 0;
+    if (code === DELVE.LEAVE || code === DELVE.CLEAR) this.activeDelve = null;
+    // An abandoned delve may reset while the party fights somewhere else.
+    if (code === DELVE.ENTER || code === DELVE.BOSS || code === DELVE.BOSS_DOWN || code === DELVE.CLEAR ||
+        (code === DELVE.RESET && (a === -1 || a === this.activeDelve))) this.ticker.clear();
     const d = DELVES[b | 0] || DELVES[0];
     switch (code | 0) {
       case DELVE.NEED: {
@@ -633,7 +645,7 @@ export class PartyUI {
       case DELVE.LEAVE: this.hideBoss(); this.ticker.clear(); if (this.godEl) { this.godT = 0; this.godEl.style.display = 'none'; } this.godVoice?.(null); break;
       case DELVE.CLEAR: this.hideBoss(); this.warn(d.words.clear, 7); this.clearsBy[d.key] = (this.clearsBy[d.key] || 0) + 1; if (d.key === 'warrens') this.clears++; this.cleared?.(d); break;
       case DELVE.WARN: this.call(a | 0); break;
-      case DELVE.BOSS: this.showBoss(a | 0, [b | 0, c | 0]); this.warn(`${BOSSES[a | 0]?.name || ''}!`, 3); break;
+      case DELVE.BOSS: this.showBoss(a | 0, [b | 0, c | 0]); this.warned?.(`${BOSSES[a | 0]?.name || ''}!`); break;
       case DELVE.BARS: this.showBoss(a | 0, [b | 0, c | 0]); break;
       case DELVE.BOSS_DOWN: this.hideBoss(); this.warn(`${BOSSES[a | 0]?.name || 'The boss'} is dead!`, 5); this.bossDown?.(BOSSES[a | 0]?.key); break;
       case DELVE.WIPE: this.wipes = (this.wipes || 0) + 1; this.hideBoss(); this.ticker.clear(); this.warn(d.words.wipe, 5); break;

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SITES, countryAt, routeDist, waterAt } from '../src/core/lands.js';
-import { GROUPS, LAIRS, VARIANTS, withVariants } from '../src/core/tripo-monsters.js';
+import { GROUPS, LAIRS, PACK_CREATURES, VARIANTS, withVariants } from '../src/core/tripo-monsters.js';
 import { COUNTRY_FACTIONS, COUNTRY_TEARS, FACTIONS, MEETINGS, RAID_TOWNS, TEARS_KINDS, WILD, WILD_VARIANTS, atWar } from '../src/core/wilds.js';
 import { SEALS } from '../src/core/sites.js';
 import { BATTLES, FINDS, FIND_KINDS, OUTPOSTS, TEAR_SPOTS } from '../src/core/wilds-data.js';
@@ -24,13 +24,18 @@ test('every new kind is made from a model there is, in a palette there is, with 
     assert.ok(!names.has(v.name), `${id}: ${v.name} is somebody else's name`); names.add(v.name);
     for (const t of v.tricks || []) assert.ok(MOVES[t.move], `${id}: no move ${t.move}`);
     assert.equal(VARIANTS[id], v);
-    // (A new name on the old body, not the old thing again: its size or its colours are its own.)
+    // Dedicated world bosses use their own authored size and colour.
+    if (v.src.startsWith('legend_')) {
+      assert.ok(id.startsWith('wb_') && base[v.alt] && v.alt !== v.src);
+      assert.equal(v.pal, 'Base');
+      continue;
+    }
     assert.ok(v.pal !== 'Base' || Math.abs(v.height - base[v.src].height) > 0.2, `${id} is ${v.src} as it was`);
   }
 });
 
 test('every model in the bestiary lives somewhere in the land, as itself or as a new kind', () => {
-  const used = new Set();
+  const used = new Set(Object.values(PACK_CREATURES));
   for (const l of LAIRS) for (const id of [...(l.boss || []), ...(l.locals || []), ...(l.pick || [])]) { used.add(id); if (VARIANTS[id]) used.add(VARIANTS[id].src); }
   for (const v of Object.values(VARIANTS)) used.add(v.src);
   const unused = Object.keys(base).filter((id) => !used.has(id));

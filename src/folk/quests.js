@@ -27,7 +27,7 @@
 // gather takes spots: [[dx, dz], ...] from the place's middle, where the things lie; else they're laid in a ring round it.
 // kill takes spots: [[x, z], ...] on the land, where auto-play hunts for it, when its place is wide (the fen's jellies).
 // wait: what's handed over is made overnight, and collected the next day.
-// door: taken on, the giver opens Lisandra's door of candles and you're through it ('sill': to the Sill, 'home': back to her;
+// door: taken on, the giver opens Lisandra's door of candles and you're through it ('sill': to the Drawbridge Gate, 'home': back to her;
 // src/ui/folk.js lisDoor).
 // item: a skull, staff or robe it pays, rare (src/ui/folk.js reward); rarity: exactly how fine, for a skull. named: the
 // item is one thing, the same for everyone (made from seed) and called this.
@@ -181,6 +181,11 @@ export function gatherSpots(id, st) {
 // How many quests the tracker under the map shows at once.
 export const WATCH_MAX = 5;
 
+const RETIRED_PHOBOS = [
+  'fv_gibbet_field', 'fv_carrion', 'fv_the_redoubt', 'the_ash_road', 'the_pyre_ground', 'white_ash',
+  'the_middens', 'the_lazar_house', 'round_to_the_hithe', 'the_far_row', 'agnas_traps', 'the_lime_burnt', 'the_knackers', 'cured_hides',
+];
+
 export class QuestBook {
   // on: { change(), toast(text, kind, o: { quest } with a count), done(id) }
   constructor(on) {
@@ -196,7 +201,7 @@ export class QuestBook {
   state(id) { return this.q[id] || null; }
   step(id) { const s = this.q[id]; return s && s.stage === 'active' ? RULES[id].steps[s.step] : null; }
   active() { return Object.keys(this.q).filter((id) => this.q[id].stage !== 'done'); }
-  // (id: or a list of them, all done: a rule's needs may be two. src/folk/first-visit.js fv_the_redoubt.)
+  // (id: or a list of them, all done: a rule's needs may be two. src/folk/first-visit.js fv_home.)
   done(id) { return Array.isArray(id) ? id.every((k) => this.done(k)) : this.q[id]?.stage === 'done'; }
 
   // The quest you're following: the one picked in the quest log while it's under way, else the newest under way; before
@@ -247,10 +252,10 @@ export class QuestBook {
   }
 
   begin(id) {
-    // (Taken on, it's the one followed; but not over a round of the town still under way, which this is part of.)
+    // A side job must not steal an active trail or turn a disabled trail back on.
     const was = this.followed();
     this.q[id] = { stage: 'active', step: 0, n: 0 };
-    if (!(was && this.step(was)?.start)) this.follow = id;
+    if (this.follow !== 'off' && (!was || was === 'start' || was === 'door' && id === 'the_door_east')) this.follow = id;
     if (!this.watching(id) && this.watch.length < WATCH_MAX) this.watch.push(id);
     this.flags.add(`quest:${id}`);
     this.on.toast(`New quest: ${QUESTS[id].title}`, 'quest');
@@ -492,6 +497,16 @@ export class QuestBook {
     this.flags = new Set(d?.flags || []);
     this.follow = d?.follow ?? null;
     this.dropped = { ...(d?.dropped || {}) };
+    // Old saves can be following a retired Sill or Outwall errand. No rule or
+    // journal entry exists for it now. Keep earned rewards and all other steps.
+    for (const id of RETIRED_PHOBOS) {
+      delete this.dropped[id];
+      delete this.q[id];
+      delete this.told[id];
+      this.flags.delete(`quest:${id}`);
+      this.flags.delete(`quest:${id}:done`);
+      if (this.follow === id) this.follow = null;
+    }
     // (Outposts cleared in the game before this one aren't this one's.)
     this.clearedAt = {};
     // (A save from before the tracker: the quest followed and the newest under way, as far as there's room.)

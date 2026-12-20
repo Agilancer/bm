@@ -20,8 +20,39 @@
 // going to is in off them, and leaves them nearest to it. It used to take whatever was shortest: through people's houses,
 // along back alleys and over the wall-walk, door to door. (The castle's all floors and stairs, and is walked as it was.)
 import { PHOBOS } from '../core/phobos-data.js';
-import { cityIn } from '../core/east.js';
+import { terrainHeight } from '../core/terrain.js';
+import { cityIn, gateWay } from '../core/east.js';
+import { footbridges, moatLevel } from '../core/phobos-build.js';
+import { leatBridges } from '../core/outskirts-build.js';
 import { allWays } from '../core/roads.js';
+
+// The map includes the bottom of the ditch as well as the planks over it. Keep
+// the wet bank out of both searches and the straight lines between their steps.
+// Gate causeways have no water even if a neighbouring reach of the moat does.
+export function wetMoat(x, z, y) {
+  if (x < 9280 || x > 10820 || Math.abs(z) > 870 || gateWay(x, z)) return false;
+  const k = cityIn(x, z);
+  return k > 1.015 && k < 1.081 && (y ?? terrainHeight(x, z)) <= moatLevel(x, z, 0.5) + 0.6;
+}
+
+// At each footbridge, the bank and the deck are both on the walking map.
+// Prefer the boards, and don't walk along the channel underneath them.
+let crossings;
+function crossingCost(x, z, y) {
+  // Avoid testing the four small spans on every step elsewhere in the east.
+  if (x < 9540 || x > 9940 || z < -420 || z > 920) return 0;
+  crossings ??= [...footbridges(), ...leatBridges()];
+  for (const b of crossings) {
+    const dx = x - b.x, dz = z - b.z;
+    const along = Math.abs(dx * b.ux + dz * b.uz), d = -dx * b.uz + dz * b.ux;
+    if (along > 16 || Math.abs(d) >= b.half) continue;
+    const deck = (b.a + b.b) / 2 + (b.b - b.a) * d / (2 * b.half);
+    if (b.lv != null ? y <= b.lv + 0.4 : Math.abs(d) < 3 && y < deck - 0.6) return Infinity;
+    if (along < 1.4 && Math.abs(y - deck) < 0.5) return 1;
+  }
+  return 0;
+}
+
 // (And out on the plain under the Sill, outside the wall, the land's own roads: the Throne Road down from the Sill to the
 // Drawbridge Gate. A metre of the plain off a road costs `plain`: it used to cut straight across, off the road it winds down
 // by. A floor out there, the castle's, costs a metre as it did.)
@@ -139,11 +170,17 @@ export class EastNav {
     this.cache = new Map();
     this.cG = new Float64Array(this.cacheMax); this.cB = new Uint8Array(this.cacheMax);
     this.lv = [0, false, false, false];
+    // An impassable node must also be excluded from the flood and from start/goal selection.
+    this.wcost = new Float32Array(nodes);
+    for (let n = 0; n < nodes; n++) {
+      const x = this.x[n], z = this.z[n], y = this.y[n];
+      this.wcost[n] = wetMoat(x, z, y) ? Infinity : crossingCost(x, z, y);
+    }
     // (Which pieces are got to from the gate road at all: a roof, a sealed room, a wall's top are never a way's end, or a
     // wide place asked for (a fort, a hub) had its nearest sixty-four all up on its roofs.)
     this.live = new Uint8Array(nodes);
     { const q = []; for (const n of this.nodesNear(EAST_DOOR[0], EAST_DOOR[1], null, 8)) { this.live[n] = 1; q.push(n); }
-      for (let h = 0; h < q.length; h++) { const n = q[h]; for (let e = this.eStart[n]; e < this.eStart[n + 1]; e++) { const m = this.eTo[e]; if (!this.live[m]) { this.live[m] = 1; q.push(m); } } } }
+      for (let h = 0; h < q.length; h++) { const n = q[h]; for (let e = this.eStart[n]; e < this.eStart[n + 1]; e++) { const m = this.eTo[e]; if (!this.live[m] && this.wcost[m] !== Infinity) { this.live[m] = 1; q.push(m); } } } }
     this.tmp = [0, 0, 0];
     // (Which TILE squares a street runs through, to within its width: the same raster for the long way and the walk out.)
     // (0: out of the city; 1: in it, off the streets; 2: on one; 3: out of it, on one of the land's roads.)
@@ -159,14 +196,12 @@ export class EastNav {
       const L = Math.hypot(bx - ax, bz - az) || 1, ux = (bx - ax) / L, uz = (bz - az) / L, w = way.w + 1;
       for (let t = 0; t <= L; t += 1) for (let o = -w; o <= w; o += 1) { const k = this.tileOf(ax + ux * t - uz * o, az + uz * t + ux * o); if (k >= 0 && !this.street[k]) this.street[k] = 3; }
     }
-    // (Each node's cost a metre, worked out the first time a search comes to it: 0 not yet.)
-    this.wcost = new Float32Array(nodes);
   }
 
   // What a metre at (x, z), at height y, costs (WAY_COST): a street's, the ground's off one, or a floor's. Out of the city, a metre.
   wayCost(x, z, y, onLand) {
     const k = this.tileOf(x, z), s = k >= 0 ? this.street[k] : 0;
-    if (s === 3) return 1;
+    if (s === 3 || crossingCost(x, z, y) === 1) return 1;
     const land = onLand ?? y <= this.world.landAt(x, z) + 0.05;
     if (!s) return land ? WAY_COST.plain : 1;
     if (!land) return WAY_COST.floor;
@@ -183,7 +218,12 @@ export class EastNav {
     for (let k = 0; k < 6; k++) { const h = Math.max(w.heightFor(x, z, g), w.topUnder(x, z, g + 0.2)); if (Math.abs(h - g) < 0.005) break; g = h; }
     return g;
   }
-  fits(x, z, y, r = BODY) { const t = this.tmp; t[0] = x; t[2] = z; this.world.resolve(t, r, y + 0.2, true); return Math.abs(t[0] - x) + Math.abs(t[2] - z) < 0.004 && headroom(this.world, x, z, y); }
+  fits(x, z, y, r = BODY) {
+    if (wetMoat(x, z, y) || crossingCost(x, z, y) === Infinity) return false;
+    const t = this.tmp; t[0] = x; t[2] = z;
+    this.world.resolve(t, r, y + 0.2, true);
+    return Math.abs(t[0] - x) + Math.abs(t[2] - z) < 0.004 && headroom(this.world, x, z, y);
+  }
   // The place a body comes down on stepping into cell (i, j) from height y: [its height, fits, roomy], cached.
   // (What's given back is one array, used again by the next ask: read it before asking another.)
   land(i, j, y) {
@@ -240,7 +280,7 @@ export class EastNav {
       if (goal.has(n)) { const out = []; for (let k = n; k >= 0; k = this.par[k]) out.push(k); return out.reverse(); }
       for (let e = this.eStart[n]; e < this.eStart[n + 1]; e++) {
         const m = this.eTo[e];
-        if (this.shut[m] === S) continue;
+        if (this.shut[m] === S || this.wcost[m] === Infinity) continue;
         const ng = this.g[n] + this.eLen[e] * 0.1 * (this.costOf(n) + this.costOf(m)) * 0.5;
         if (this.seen[m] === S && ng >= this.g[m]) continue;
         this.seen[m] = S; this.g[m] = ng; this.par[m] = n;

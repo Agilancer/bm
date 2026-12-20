@@ -47,6 +47,18 @@ export const kindOfGroup = (g) => TRIPO_KIND + GROUP_KEYS.indexOf(g);
 // (loot: what it drops and the experience it's worth, by drops.js and src/items/levels.js XP_OF: 5 the rank and file, 6 and 7
 // more, 8 a champion's, 1 a great beast's, 0 a dragon's hoard, as Velscour's black knight leaves.)
 export const MODEL_STATS = {
+  fen_bellmaw: { name: 'FEN BELLMAW', pal: 'Base', hp: 110, damage: 11, speed: 3.2, reach: 1.85 },
+  quill_hound: { name: 'QUILL HOUND', pal: 'Base', hp: 112, damage: 13, speed: 5.4, reach: 1.85 },
+  lanternjaw: { name: 'LANTERNJAW', pal: 'Base', hp: 62, damage: 8, speed: 5.1, reach: 1.55 },
+  rime_charger: { name: 'RIME CHARGER', pal: 'Base', hp: 160, damage: 16, speed: 4.5, reach: 2.1 },
+  sporeback: { name: 'SPOREBACK', pal: 'Base', hp: 93, damage: 11, speed: 3.4, reach: 1.65 },
+  barrow_wheel: { name: 'BARROW WHEEL', pal: 'Base', hp: 132, damage: 13, speed: 4.7, reach: 1.95, loot: 5 },
+  cinder_mantis: { name: 'CINDER MANTIS', pal: 'Base', hp: 128, damage: 14, speed: 4.9, reach: 2.5 },
+  husk_piper: { name: 'HUSK PIPER', pal: 'Base', hp: 77, damage: 9, speed: 3.6, reach: 1.7, ai: 'melee' },
+  chain_mastiff: { name: 'CHAIN MASTIFF', pal: 'Base', hp: 143, damage: 14, speed: 5.1, reach: 2 },
+  glass_widow: { name: 'GLASS WIDOW', pal: 'Base', hp: 132, damage: 14, speed: 4.3, reach: 2, ai: 'melee' },
+  brass_strider: { name: 'BRASS STRIDER', pal: 'Base', hp: 192, damage: 16, speed: 3.4, reach: 2.5 },
+  salt_lobber: { name: 'SALT LOBBER', pal: 'Base', hp: 117, damage: 12, speed: 3.1, reach: 1.85 },
   // The district's own residents keep their original paint under the street lamps.
   grave_stitcher: { name: 'GRAVE STITCHER', pal: 'Base', hp: 102, damage: 12, reach: 2.1 },
   coffin_bearer: { name: 'COFFIN BEARER', pal: 'Base', hp: 174, damage: 16, speed: 3.2, reach: 2.4, loot: 6 },
@@ -93,7 +105,7 @@ export const MODEL_STATS = {
 // with a palette of its own. Added to roster.json's models as each thread loads it (withVariants), after them, so both threads
 // count them the same. src: the model they're made from; height: theirs; the rest from the model's own entry.
 export const VARIANTS = {
-  hf_grubnash: { src: 'kobold_armored_3', height: 2.7, name: 'GRUBNASH THE TUNNEL-KING' },
+  hf_grubnash: { src: 'legend_grubnash', alt: 'kobold_armored_3', height: 2.7, name: 'GRUBNASH THE TUNNEL-KING' },
   hf_skrit: { src: 'goblin_red_armored_1', height: 2.1, name: 'SKRIT' },
   hf_skrat: { src: 'goblin_green_armored_2', height: 2.1, name: 'SKRAT' },
   hf_venomaw: { src: 'dragon_green', height: 6.2, name: 'VENOMAW' },
@@ -105,15 +117,15 @@ export const VARIANTS = {
   bv_sorvane: { src: 'necromancer_lord', height: 2.5, name: 'MAGISTER SORVANE' },
   bv_garrow: { src: 'possessed_knight_2', alt: 'velscour_knight_2', height: 2.7, name: 'SER GARROW' },
   bv_gault: { src: 'possessed_knight_3', alt: 'velscour_lancer', height: 2.7, name: 'SER GAULT' },
-  bv_castellan: { src: 'possessed_knight_1', alt: 'velscour_knight_1', height: 3.4, name: 'THE CASTELLAN OF BLACKVIGIL' },
+  bv_castellan: { src: 'legend_castellan', alt: 'possessed_knight_1', height: 3.4, name: 'THE CASTELLAN OF BLACKVIGIL' },
   // The Howling Deeps' (src/core/delve-deeps.js): the Goat-King, the Brood Mother and her spiderlings, the Sleeper.
   hd_hrymgar: { src: 'goatman_black', height: 3.1, name: 'HRYMGAR THE GOAT-KING' },
   hd_broodmother: { src: 'spider_black', height: 2.9, name: 'THE BROOD MOTHER' },
   hd_spiderling: { src: 'spider_red', height: 0.7, name: 'SPIDERLING' },
-  hd_sleeper: { src: 'night_demon_blue', height: 3.7, name: 'THE SLEEPER UNDER THE ICE' },
+  hd_sleeper: { src: 'legend_sleeper', alt: 'night_demon_blue', height: 3.7, name: 'THE SLEEPER UNDER THE ICE' },
   // The Drowned Vaults' (src/core/delve-vaults.js): the Bloat, Mother Sallow, the Leviathan and its spawn.
   dv_bloat: { src: 'plague_giant_1', height: 4.4, name: 'THE BLOAT' },
-  dv_sallow: { src: 'possessed_woman_2', height: 2.8, name: 'MOTHER SALLOW' },
+  dv_sallow: { src: 'legend_sallow', alt: 'possessed_woman_2', height: 2.8, name: 'MOTHER SALLOW' },
   dv_leviathan: { src: 'worm_2', height: 6.4, name: 'THE LEVIATHAN OF THE MILE' },
   dv_spawn: { src: 'worm_1', height: 1.7, name: 'MIRE-SPAWN' },
   // The Sporehold's (src/core/delve-sporehold.js): Mouldfang and his hounds, Mother Morel and her sporelings, the Heart
@@ -122,18 +134,18 @@ export const VARIANTS = {
   sh_hound: { src: 'werewolf_brown', height: 1.7, name: 'MOULD HOUND' },
   sh_morel: { src: 'necromancer_f2', height: 2.5, name: 'MOTHER MOREL' },
   sh_sporeling: { src: 'kobold_1', height: 0.85, name: 'SPORELING' },
-  sh_heart: { src: 'plague_giant_armored', height: 5, name: 'THE HEART OF THE RING' },
+  sh_heart: { src: 'legend_heart', alt: 'plague_giant_armored', height: 5, name: 'THE HEART OF THE RING' },
   sh_husk: { src: 'mannequin_3', height: 2.3, name: 'ROOTED HUSK' },
   // The Hollow Playhouse's (src/core/delve-playhouse.js): the Seamstress, the Leading Man and his understudies, the
   // Dollmaker and her dolls.
-  ph_seamstress: { src: 'mannequin_2', height: 2.9, name: 'THE SEAMSTRESS' },
-  ph_lead: { src: 'mannequin_1', height: 3.1, name: 'THE LEADING MAN' },
+  ph_seamstress: { src: 'legend_seamstress', alt: 'mannequin_2', height: 2.9, name: 'THE SEAMSTRESS' },
+  ph_lead: { src: 'legend_leadingman', alt: 'mannequin_1', height: 3.1, name: 'THE LEADING MAN' },
   ph_understudy: { src: 'mannequin_1', height: 1.9, name: 'UNDERSTUDY' },
   ph_dollmaker: { src: 'necromancer_lord_2', height: 2.8, name: 'THE DOLLMAKER' },
   ph_doll: { src: 'zombie_girl_1', height: 0.9, name: 'DOLL' },
   // The Kingsbarrow's (src/core/delve-kingsbarrow.js): the Gravewarden, the Ossuary Golem and what it falls into, the
   // king's hounds, and Ossivar.
-  kb_warden: { src: 'skeleton_knight_giant', height: 4.3, name: 'THE GRAVEWARDEN' },
+  kb_warden: { src: 'legend_gravewarden', alt: 'skeleton_knight_giant', height: 4.3, name: 'THE GRAVEWARDEN' },
   kb_golem: { src: 'bone_golem', height: 4.7, name: 'THE OSSUARY GOLEM' },
   kb_thrall: { src: 'bone_golem', height: 2, name: 'BONE THRALL' },
   kb_hound: { src: 'werewolf_brown', height: 1.9, name: 'BARROW HOUND' },
@@ -155,8 +167,8 @@ export const VARIANTS = {
   ma_brannoch: { src: 'possessed_knight_2', alt: 'velscour_knight_2', height: 3.3, name: 'OLD MARSHAL BRANNOCH' },
   ma_tollgiant: { src: 'plague_giant_armored', height: 5.2, name: 'THE TOLL-GIANT' },
   // Phobos's sewers' (src/core/delve-sewers.js): the four great things down there, and the Great Worm's young.
-  pw_queen: { src: 'spider_black', height: 4.8, name: 'THE SPIDER QUEEN' },
-  ps_worm: { src: 'worm_2', height: 7, name: 'THE GREAT WORM' },
+  pw_queen: { src: 'legend_spiderqueen', alt: 'spider_black', height: 4.8, name: 'THE SPIDER QUEEN' },
+  ps_worm: { src: 'legend_greatworm', alt: 'worm_2', height: 7, name: 'THE GREAT WORM' },
   ps_mainworm: { src: 'worm_1', height: 1.9, name: 'MAIN-WORM' },
   pc_abbot: { src: 'drowned_abbot', alt: 'necromancer_lord', height: 3.2, name: 'THE DROWNED ABBOT' },
   pa_lamplighter: { src: 'lamplighter', alt: 'night_demon_red', height: 3.8, name: 'THE LAMPLIGHTER' },
@@ -176,7 +188,7 @@ export const VARIANTS = {
   // and his banner. The first you meet in his country, so not so tall as the castle's.
   rd_penwarden: { src: 'plague_giant_1', alt: 'plague_giant_2', height: 3.2, name: 'THE PEN-WARDEN' },
   rd_carrow: { src: 'velscour_lancer_3', alt: 'velscour_knight_2', height: 2.7, name: 'SIR OSWIN CARROW' },
-  rd_rothgar: { src: 'possessed_knight_3', alt: 'velscour_knight_4', height: 3.5, name: 'KNIGHT-COMMANDER ROTHGAR' },
+  rd_rothgar: { src: 'legend_rothgar', alt: 'possessed_knight_3', height: 3.5, name: 'KNIGHT-COMMANDER ROTHGAR' },
   rd_banner: { src: 'mannequin_3', alt: 'mannequin_1', height: 3.0, name: "THE RED HAND'S BANNER" },
 };
 // And the land's new kinds (src/core/wilds.js): a palette, a size, a name and tricks of their own on the old bodies.
@@ -489,6 +501,57 @@ export const LAIR_LEVEL = {
 };
 export const lairLevel = (l) => l.lvl ?? LAIR_LEVEL[l.key] ?? landLevel(l.x, l.z);
 export const levelTough = (lvl) => { const n = Math.max(1, lvl) - 1; return { hp: 1 + n * 0.07, damage: 1 + n * 0.05 }; };
+
+// One guaranteed ordinary slot per site. Preserve existing local pairs, elites,
+// scripted lineups and pack sizes. Missing models fall back to a normal roll.
+export const PACK_CREATURES = {
+  hf_tallow: 'lanternjaw',
+  bv_barracks: 'chain_mastiff',
+  hd_herd: 'rime_charger',
+  dv_reeds: 'fen_bellmaw',
+  sh_garden: 'sporeback',
+  ph_green: 'husk_piper',
+  kb_dromos: 'barrow_wheel',
+  ed_shards_west: 'glass_widow',
+  pw_well: 'lanternjaw',
+  ps_weir: 'salt_lobber',
+  pc_cata: 'barrow_wheel',
+  pa_lamps: 'brass_strider',
+  cl_drill: 'chain_mastiff',
+  cm_maps: 'quill_hound',
+  ib_drill: 'chain_mastiff',
+  ch_observ: 'brass_strider',
+  cd_scriv: 'quill_hound',
+  da_scribes: 'quill_hound',
+  tp_sitters: 'glass_widow',
+  au_green: 'sporeback',
+  cw_shaft: 'brass_strider',
+  mc_runs: 'chain_mastiff',
+  oc_charnel: 'barrow_wheel',
+  hm_long_n: 'glass_widow',
+  rd_bellows: 'cinder_mantis',
+};
+const LAND_CREATURES = {
+  wo_pack_2: 'lanternjaw',
+  mill_dolls: 'husk_piper',
+  fenway_drowned: 'fen_bellmaw',
+  mile_drowned: 'salt_lobber',
+  rust_spiders: 'cinder_mantis',
+  fungal_brood: 'sporeback',
+  vigil_patrol_1: 'cinder_mantis',
+  obelisk_guard: 'brass_strider',
+  track_possessed: 'barrow_wheel',
+  fells_goats: 'rime_charger',
+  gibbet_possessed: 'husk_piper',
+  hollow_dolls: 'lanternjaw',
+  greywarden_guard: 'chain_mastiff',
+  phobos_wharf: 'salt_lobber',
+  phobos_mages: 'quill_hound',
+};
+for (const l of LAIRS) {
+  const id = LAND_CREATURES[l.key];
+  if (id) l.locals = [...(l.locals || []), id];
+}
 
 // A lair as it can be stood up from this roster: its lists thinned to the models there are (a boss list left empty is no
 // boss; a pick list left empty, nobody).

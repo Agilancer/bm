@@ -137,13 +137,13 @@ const ROWS = {
   wb_herald_cold: ['dragon_undead', 9.0, 'SELVHRA, HERALD OF THE COLD', 'Rimefrost', { stat: { hp: 5200, damage: 44, speed: 3, reach: 5.6, loot: 0 } }],
   wb_herald_hollow: ['dragon_black', 9.4, 'UMBRAXES, HERALD OF THE HOLLOW STAR', 'Abyssal', { stat: { hp: 5800, damage: 48, speed: 3.1, reach: 5.8, loot: 0 } }],
   // And the land's own, each the greatest of its kind there is.
-  wb_gorehorn: ['goatman_gold_bad', 7.2, 'GOREHORN THE MOUNTAIN-BREAKER', 'Greygold', { stat: { hp: 4600, damage: 42, speed: 3.6, reach: 4.6, loot: 0 } }],
-  wb_mother_pox: ['plague_giant_armored', 8.0, 'OLD MOTHER POX', 'Blighted', { stat: { hp: 5000, damage: 42, speed: 2.6, reach: 5.2, loot: 0 } }],
+  wb_gorehorn: ['legend_gorehorn', 7.2, 'GOREHORN THE MOUNTAIN-BREAKER', 'Base', { alt: 'goatman_gold_bad', stat: { hp: 4600, damage: 42, speed: 3.6, reach: 4.6, loot: 0 } }],
+  wb_mother_pox: ['legend_mother_pox', 8.0, 'OLD MOTHER POX', 'Base', { alt: 'plague_giant_armored', stat: { hp: 5000, damage: 42, speed: 2.6, reach: 5.2, loot: 0 } }],
   wb_ossuary_king: ['skeleton_knight_giant', 8.4, 'THE OSSUARY KING', 'Gravegilt', { stat: { hp: 5000, damage: 44, speed: 2.6, reach: 5.4, loot: 0 } }],
   wb_silk_queen: ['flesh_spider_demon', 5.0, 'VETHRA, THE SILK THAT SWALLOWS', 'Nightshade', { stat: { hp: 4400, damage: 40, speed: 4, reach: 4.4, loot: 0 } }],
-  wb_moon_eater: ['werewolf_brown', 6.2, 'THE MOON-EATER', 'Albino', { stat: { hp: 4200, damage: 42, speed: 5, reach: 4, loot: 0 } }],
-  wb_sleepless: ['night_demon_black', 7.0, 'THE SLEEPLESS ONE', 'Gloam', { stat: { hp: 4400, damage: 40, speed: 3.4, reach: 4.8, loot: 0 } }],
-  wb_storm_mother: ['harpy_queen', 5.6, 'THE STORM MOTHER', 'Cobalt', { stat: { hp: 4000, damage: 40, speed: 3.6, reach: 4, loot: 0 } }],
+  wb_moon_eater: ['legend_moon_eater', 6.2, 'THE MOON-EATER', 'Base', { alt: 'werewolf_brown', stat: { hp: 4200, damage: 42, speed: 5, reach: 4, loot: 0 } }],
+  wb_sleepless: ['legend_sleepless', 7.0, 'THE SLEEPLESS ONE', 'Base', { alt: 'night_demon_black', stat: { hp: 4400, damage: 40, speed: 3.4, reach: 4.8, loot: 0 } }],
+  wb_storm_mother: ['legend_storm_mother', 5.6, 'THE STORM MOTHER', 'Base', { alt: 'harpy_queen', stat: { hp: 4000, damage: 40, speed: 3.6, reach: 4, loot: 0 } }],
   wb_wyrm_below: ['worm_2', 10.0, 'THE WYRM BELOW', 'Dunehide', { stat: { hp: 5200, damage: 44, speed: 2.4, reach: 6.5, loot: 0 } }],
 };
 import { BOSS_GROUNDS } from './boss-grounds.js';
@@ -288,7 +288,7 @@ export const ROAD = {
 // ---- world bosses --------------------------------------------------------------------------------------------------------
 // The greatest things in the land, met two ways (src/sim/worldboss.js): come on in a clearing with some of the other
 // Tessariels already at it, or risen at one of the boss grounds (src/core/boss-grounds.js) and called across the land, with
-// the other Tessariels coming in from the seals to fight it with you. Each is an old body made huge (WILD_VARIANTS wb_*),
+// the other Tessariels coming in from the seals to fight it with you. Each has a world-boss model or a scaled variant (WILD_VARIANTS wb_*),
 // with a deck of called moves (BOSS_MOVES), adds at so much of its life, a turn for the worse at a third, and a temper at
 // the end of its time. The four Heralds are the Elder Dragon Gods' (docs/ELDER-DRAGONS.md): their fall is told to the
 // quests (boss:<key>), and the gods' story runs on them (src/folk/regions/*.js).

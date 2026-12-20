@@ -14,7 +14,7 @@ import { SITES } from '../src/core/lands.js';
 import { SEALS, portalStair } from '../src/core/sites.js';
 import { DELVES } from '../src/core/dungeon.js';
 import { LAIRS } from '../src/core/tripo-monsters.js';
-import { SILL_DOOR } from '../src/folk/first-visit.js';
+import { SILL } from '../src/core/east.js';
 import { World } from '../src/sim/world.js';
 import { navFor } from '../src/sim/nav.worker.js';
 
@@ -204,7 +204,7 @@ test('a way is worked out in a few milliseconds, even at level 1 with every seal
 // was in the box: from Wenna down the road past the Gibbet Field to the gate and back up to it, and from there home by the
 // gate again, to and fro along the road under the castle.
 test('to and from the plain under the Sill: not by the Drawbridge Gate, and no further than the road there and back', () => {
-  const sill = { x: SILL_DOOR.x, z: SILL_DOOR.z };
+  const sill = { x: SILL.x, z: SILL.z };
   for (const key of ['sill_gibbets', 'sill_carrion']) {
     const l = LAIRS.find((q) => q.key === key), at = { x: l.x, z: l.z };
     for (const [a, b] of [[sill, at], [at, sill]]) {

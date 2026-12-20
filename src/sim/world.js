@@ -7,7 +7,7 @@ import { LAND_EDGE, openingTerrain, terrainHeight } from '../core/terrain.js';
 import { caveFloor, caveKeep } from '../core/opening.js';
 import { CHURCH_BOUNDS, churchSite } from '../core/church.js';
 import { FLOOR_RECT, buildSites } from '../core/sites.js';
-import { CaveNav, caveFloorY, caveKeep as warrenKeep, caveRay, caveRoom, delveOf, inDungeon, isVoid, voidGround } from '../core/dungeon.js';
+import { cachedCaveNav, caveFloorY, caveKeep as warrenKeep, caveRay, caveRoom, delveOf, inDungeon, isVoid, voidGround } from '../core/dungeon.js';
 import { HallNav, hallFloorY, hallKeep, hallRay, hallRoom, inHall } from '../core/testhall.js';
 
 // The places out in the countries (src/core/sites.js): their boxes kept by 64 m cell, so a body only looks at the ones near it.
@@ -615,10 +615,7 @@ export class World {
   // Those after someone else, a hero say, use that one as the key: all of them after the same one share it.
   // The party dungeon's own walking fields, one for each delve, made the first time it's asked about (src/core/dungeon.js).
   caveNav(x, z) {
-    const d = delveOf(x, z), navs = this.caves || (this.caves = new Map());
-    let n = navs.get(d);
-    if (!n) navs.set(d, n = new CaveNav(d));
-    return n;
+    return cachedCaveNav(this.caves ||= new Map(), delveOf(x, z) || undefined);
   }
 
   updateField(x, z, now, slot = 0) {

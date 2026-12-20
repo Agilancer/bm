@@ -110,7 +110,7 @@ window.bmTitle = title;
 // (From 11 on, the Tripo monsters' groups: src/core/tripo-monsters.js.)
 // How far off a death still pays you its experience: your spells, your party and your dead all fight well inside it.
 const KILL_REACH = 90;
-// The hour it is on the Sill the first time Lisandra's door sets you down there (the door, below).
+// The hour it is at the Drawbridge Gate the first time Lisandra's door sets you down there (the door, below).
 const PHOBOS_FIRST_HOUR = 8;
 const XP_LAIRS = LAIRS.filter((l) => l.xpScale);
 const FOE_NAMES = ['KNIGHT OF VELSCOUR', 'KNIGHT OF TESSARIEL', 'GREAT CRAB', 'GRAVEHART', 'BONE HYDRA', 'THE RISEN', 'OGRE', '', '', 'WEREWOLF', 'ABYSSAL MOUTH',
@@ -851,7 +851,7 @@ async function boot(plan, poolSize) {
       // (Whether the land's laid round you: Lisandra's door holds its fade till it is. renderer.landReady)
       landReady: () => { const s = game.currentSnap(); return !s || renderer.landReady(s[H.PX], s[H.PZ]); },
       // Lisandra's door of candles (src/ui/folk.js lisDoor): you and your party set down at `to` (out of any delve), or, with
-      // nowhere given, home by Bellmourn's seal. Through it to the Sill, and the Sill's seal knows you: you can travel back.
+      // nowhere given, home by Bellmourn's seal. Through it to the gate, and the Sill's seal knows you: you can travel back.
       door: (to, morning = false) => {
         const at = to || BEACON_HOME;
         lands.o.cmd(28, at.yaw, at.x, at.z);
@@ -859,8 +859,8 @@ async function boot(plan, poolSize) {
         // lit one. As a night's sleep turns the day. src/ui/folk.js lisDoor.)
         // The first time through, whatever the hour, it's eight in the morning there (the next morning, if it's past eight
         // here): the owner's ask, so his streets are full when you first walk down into them, not shut up for the night.
-        const sill = to && Math.hypot(to.x - 8931, to.z - 19) < 40, first = sill && !lands.awake.has('sill');
-        if (morning && first) { if (renderer.hour > 8) { town.day++; town.lastHour = -1; } renderer.setHour(PHOBOS_FIRST_HOUR); }
+        const first = morning && !lands.awake.has('sill');
+        if (first) { if (renderer.hour > 8) { town.day++; town.lastHour = -1; } renderer.setHour(PHOBOS_FIRST_HOUR); }
         else if (morning && (renderer.hour < 6.5 || renderer.hour > 16.5)) { if (renderer.hour > 6.1) { town.day++; town.lastHour = -1; } renderer.setHour(7.5); }
         if (first) { lands.awake.add('sill'); lands.showPortals(); }
       },
@@ -1455,7 +1455,10 @@ async function boot(plan, poolSize) {
       // (Put away, a phone's page may never be heard from again: the browser lets go of pages it can't see when it wants
       // their memory, with nothing said. So the game is kept now, not at the next twenty seconds' turn.)
       if (input.enabled && !AUTO) autosave().catch(() => {});
-    }
+      // Release the drawable and intermediate textures while Safari is in
+      // the background. The first visible frame will allocate them again.
+      if (gpu.ios) renderer.rest();
+    } else if (gpu.ios) game.idleFrames = 0;
     awayChanged();
   });
   // A phone stood upright. The manifest asks for landscape and the lock's asked for too (above, and src/title.js), but an
@@ -1581,7 +1584,7 @@ async function boot(plan, poolSize) {
   // middle of the top (the foe's bar, a great foe's, the hall's word, the notes, the tips) gathered one under the other.
   placeThumbs();
   paintIcons();
-  if (input.touch) for (const id of ['foe', 'bossFrame', 'hallStatus', 'folkNotes', 'tip']) { const el = $(id); if (el) $('topStack').appendChild(el); }
+  if (input.touch) for (const id of ['raidWarn', 'foe', 'bossFrame', 'hallStatus', 'folkNotes', 'tip']) { const el = $(id); if (el) $('topStack').appendChild(el); }
   // The painted pieces of the art kit, where they've come back (tools/ui/, assets/ui/kit/): never waited for.
   loadSkin(BASE);
   game.run();
@@ -2172,7 +2175,10 @@ class GameView {
       this.questTrail?.frame(dt, snap);
       renderDiagnostics.stage = 'renderer';
       this.renderer.delveState = this.party?.warrens;   // (which bosses are down: a delve's way out lights when its last is)
-      if (!away) this.renderer.frame(c, snap, this.sway, dt);
+      // Background auto-play still advances the clock, but must not recreate
+      // the targets released on visibilitychange, even on a late rAF.
+      if (this.gpu.ios && document.hidden) this.renderer.turnDay(snap[H.TIME]);
+      else if (!away) this.renderer.frame(c, snap, this.sway, dt);
       else if (now - (this.awayDrawn || 0) > 1000 && this.renderer.inFlight < this.maxInFlight) { this.awayDrawn = now; this.renderer.frame(c, snap, this.sway, dt); }
       else this.renderer.turnDay(snap[H.TIME]);
       // Who's drawn, body or shadow: the world poses them every tick (if near) and everyone else less often.

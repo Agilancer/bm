@@ -16,7 +16,7 @@ import { carryMat4 } from '../core/carry.js';
 import { clamp, mat4FromQT, quatMul, quatRotate, quatYaw, wrapAngle } from '../core/math.js';
 import { OPENING } from '../core/opening.js';
 import { inTown } from '../core/town.js';
-import { ARMS, BREATH_ELEM, GROUPS, LAIRS, MODEL_STATS, TRIPO_BASE, armIds, kindOfGroup, lairFor, lairLevel, levelTough } from '../core/tripo-monsters.js';
+import { ARMS, BREATH_ELEM, GROUPS, LAIRS, MODEL_STATS, PACK_CREATURES, TRIPO_BASE, armIds, kindOfGroup, lairFor, lairLevel, levelTough } from '../core/tripo-monsters.js';
 import { ALL_PACKS, BOSSES, delveByKey, roomSpot } from '../core/dungeon.js';
 
 // The party dungeons' packs and bosses, as lairs (src/core/dungeon.js). A pack wakes as you come into its room; a boss only
@@ -29,7 +29,7 @@ function dungeonLairs(roster) {
   for (const p of ALL_PACKS) {
     const d = delveByKey(p.delve), [x, , z] = roomSpot(p.room, p.at?.[0] || 0, p.at?.[1] || 0), elite = have(p.elite);
     const at = (q) => [d.x + q[0], d.z + q[1]];
-    out.push({ key: p.key, x, z, r: p.r ?? 6, pick: have(p.pick), boss: elite.length ? elite : undefined, n: p.n - (elite.length ? 1 : 0), pal: p.pal, wake: p.wake || 34, dungeon: true, delve: p.delve,
+    out.push({ key: p.key, x, z, r: p.r ?? 6, pick: have(p.pick), locals: have([PACK_CREATURES[p.key]]), boss: elite.length ? elite : undefined, n: p.n - (elite.length ? 1 : 0), pal: p.pal, wake: p.wake || 34, dungeon: true, delve: p.delve,
       state: 'asleep', at: -1e9, tough: p.tough || d.tough, ai: p.ai, tricks: true, spots: p.spots?.map(at), walk: p.walk?.map(at), more: p.more });
   }
   for (const b of BOSSES) { const [x, , z] = roomSpot(b.room, b.at?.[0] || 0, b.at?.[1] || 0); out.push({ key: b.key, isBoss: true, x, z, r: 4, boss: [b.models[0]], pick: b.models.slice(1), n: b.models.length - 1, pal: b.pal || ['Base'], wake: -1, dungeon: true, delve: b.delve, state: 'asleep', at: -1e9, bossLair: true }); }
@@ -260,7 +260,7 @@ export class TripoMonster extends FieldCreature {
     this.fadeRate = FADE;
     this.breathCd = rnd(1, 3);
     this.castCd = rnd(1, 2.5);
-    this.trickCd = rnd(2.5, 7);
+    this.trickCd = opts.tricks?.[0]?.opening ? rnd(1.1, 2.1) : rnd(2.5, 7);
     this.act = null;
     this.burn = 0;
     this.blobs = [];
@@ -758,10 +758,10 @@ export class TripoWorld {
     // How much harder than its kind in the woods: what the lair says (a delve's packs, a tear's waves), or by the land it's in.
     const tough = lair.tough || (lair.delve ? null : levelTough(lairLevel(lair)));
     return {
-      name: called || s.name, model: id, kind: kindOfGroup(meta.group), scale: 1, spawn: [x, z], yaw: Math.random() * Math.PI * 2,
+      name: LOCAL_TRICKS[id] ? s.name : called || s.name, model: id, kind: kindOfGroup(meta.group), scale: 1, spawn: [x, z], yaw: Math.random() * Math.PI * 2,
       hp: s.hp * (boss ? 1.25 : 1) * (tough?.hp || 1), speed: s.speed, damage: s.damage * (tough?.damage || 1), reach: s.reach, bite: tough?.damage || 1,
       // Its kind's tricks, where the lair has them on (src/sim/moves.js).
-      tricks: LOCAL_TRICKS[id] || (lair.tricks ? meta.tricks || TRICKS[meta.group] || null : null), ai: lair.ai || (breath && s.ai !== 'caster' ? 'breather' : s.ai),
+      tricks: LOCAL_TRICKS[id] || (lair.tricks ? meta.tricks || TRICKS[meta.group] || null : null), ai: (LOCAL_TRICKS[id] && s.ai) || lair.ai || (breath && s.ai !== 'caster' ? 'breather' : s.ai),
       radius: clamp(H * (meta.kind === 'dragon' ? 0.22 : meta.kind === 'spider' ? 0.38 : 0.2), 0.35, 1.8), height: H,
       lootKind: s.loot, knock: H > 3 ? 4 : H > 2 ? 2.5 : 1.5, pause: s.ai === 'melee' && H < 1.5 ? 0.7 : 1,
       sight: meta.kind === 'dragon' ? 48 : s.ai === 'stalker' ? 34 : 24, leash: meta.kind === 'dragon' ? 120 : 70, roam: lair.r * 0.6 + 2,

@@ -4,11 +4,16 @@ import { readFileSync } from 'node:fs';
 import { setImmediate } from 'node:timers/promises';
 import { parseGLB, accessor } from '../src/core/glb.js';
 import { landmarkProps } from '../src/core/landmark-props.js';
+import { Renderer } from '../src/gfx/renderer.js';
 import { LandmarkProps } from '../src/gfx/landmark-props.js';
-import { caveFloorY, roomOf } from '../src/core/dungeon.js';
+import { ROUTES, countryAt } from '../src/core/lands.js';
+import { terrainHeight } from '../src/core/terrain.js';
+import { guideLights } from '../src/core/delve-vistas.js';
+import { DELVES, caveRoom, caveRoofY, caveFloorY, roomOf } from '../src/core/dungeon.js';
 
 const places = landmarkProps();
 test('all six landmarks have six distinct, packed, grounded props', () => {
+  const places = landmarkProps().filter(p => !p.light && !p.country);
   assert.equal(places.length, 36);
   assert.equal(new Set(places.map(p => p.id)).size, 36);
   for (const p of places) {
@@ -19,6 +24,13 @@ test('all six landmarks have six distinct, packed, grounded props', () => {
       const aboveFloor = p.id === 'stag' ? 5.2 : ['boar', 'cake', 'chalice', 'vials'].includes(p.id) ? .85 : 0;
       assert.ok(Math.abs(p.y - caveFloorY(p.x, p.z) - aboveFloor) < .01, p.id);
     }
+  }
+});
+
+test('every unique streamed model is a small, single, grounded textured mesh', () => {
+  const models = new Map(places.map(p => [p.id, p]));
+  assert.equal(models.size, 36 + 75);
+  for (const p of models.values()) {
     const b = readFileSync(new URL('../assets/game/landmarks/' + p.id + '.glb', import.meta.url));
     assert.ok(b.length < 650000, p.id);
     const g = parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
@@ -34,6 +46,60 @@ test('all six landmarks have six distinct, packed, grounded props', () => {
     const tex = g.json.materials[pr.material].pbrMetallicRoughness.baseColorTexture.index;
     assert.equal(g.json.images[g.json.textures[tex].source].mimeType, 'image/jpeg');
   }
+});
+
+test('each delve has two separate wall displays and navigable tunnel lamps', () => {
+  assert.equal(DELVES.length, 25);
+  for (const d of DELVES) {
+    const spots = places.filter(p => p.room && p.light && roomOf(p.room).delve === d);
+    assert.equal(new Set(spots.map(p => p.room)).size, 2, d.key);
+    assert.equal(spots.length, 2, d.key);
+    for (const p of spots) {
+      const { x, z, y, id, size } = p, r = roomOf(p.room);
+      assert.ok(Math.abs(y - caveFloorY(x,z) - .2) < .01, id);
+      assert.ok(caveRoom(x,z) >= size * .48 && caveRoofY(x,z) > y + size, id);
+      assert.ok(Math.hypot(x - d.x - r.x, z - d.z - r.z) > 4, id);
+      for (const a of [d.entry,d.exitIn,d.exitOut,...(d.links || []),...(d.ways || []).map(w => w.in)])
+        assert.ok(Math.hypot(x-d.x-a.x,z-d.z-a.z) > 4 + size*.48, id);
+    }
+    const lights = guideLights(d);
+    assert.ok(lights.some(l => l.boss), d.key);
+    for (const {x,y,z} of lights) {
+      assert.equal(caveFloorY(x,z), y);
+      assert.ok(caveRoom(x,z) >= .14 && caveRoofY(x,z) >= y+3.05, d.key);
+    }
+  }
+});
+
+test('settlement pieces sit at grade and the ten local landmarks stay off the roads', () => {
+  const urban = places.filter(p => !p.room && p.light);
+  assert.equal(urban.length, 15);
+  for (const p of urban) assert.ok(Math.abs(p.y-terrainHeight(p.x,p.z)) < .45, p.id);
+  const verges = places.filter(p => p.country);
+  assert.equal(new Set(verges.map(p => p.country)).size, 10);
+  for (const {x,y,z,country,id} of verges) {
+    assert.equal(countryAt(x,z), country, id);
+    assert.ok(Math.abs(y-terrainHeight(x,z)) < .34, id);
+    let nearest = Infinity;
+    for (const {pts,w} of ROUTES) for (let i=1; i<pts.length; i++) {
+      const [a,b] = pts[i-1], dx = pts[i][0]-a, dz = pts[i][1]-b;
+      const t = Math.max(0, Math.min(1, ((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz || 1)));
+      nearest = Math.min(nearest, Math.hypot(x-a-dx*t,z-b-dz*t)-w);
+    }
+    assert.ok(nearest >= 5 && nearest < 6.1, id);
+  }
+});
+
+test('entering and crossing delves does not reload outdoor terrain and forest', () => {
+  const jobs = [];
+  const view = {
+    landAt: [0,0], landHere: [0,0], terrainCell: 4,
+    pool: { run(name) { jobs.push(name); return new Promise(() => {}); } },
+  };
+  for (const d of DELVES) Renderer.prototype.followLand.call(view, { x: d.x+d.entry.x, z: d.z+d.entry.z });
+  assert.deepEqual(jobs, []);
+  Renderer.prototype.followLand.call(view, { x: 9900, z: 30 });
+  assert.deepEqual(jobs, ['terrain','forest']);
 });
 
 function setup(lean) {

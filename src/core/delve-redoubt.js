@@ -1,7 +1,5 @@
-// The Redoubt under the Sill: the first dungeon you go down in City State Phobos's country, on your first visit there, at
-// about level five (docs/FIRST-VISIT.md). Lisandra's door sets you down on the Sill; Wenna Coyle, who keeps its lamps, sends
-// you down its north cliff to the gate Velscour's knights cut into the rock, where they keep the only way down to his city
-// and take its toll. His knights in their blood red, all through it, and the first look at what's behind his wall:
+// The Redoubt under the Sill is an optional level-five dungeon outside City State Phobos. Velscour's knights
+// cut its gate into the north cliff of the Sill. They keep watch over the road to his city and take its toll.
 //   The Cliff Gate, its teeth raised, his mark over the inner arch.
 //   The Toll Hall: where whoever comes down off the Sill is weighed and what they carry counted, the toll-bar across it,
 //     the clerks' counter, his coin in heaps. Off it:

@@ -706,7 +706,20 @@ export class Hero extends Knight {
     }
     const dx = g.x - this.x, dz = g.z - this.z, d = Math.hypot(dx, dz);
     const stop = g.stop ?? 0.6;
-    if (d < stop) { this.steer(dt, 0, 0, 8, g.face); this.stuckT = 0; return; }
+    if (d < stop || d < 1e-5) {
+      this.steer(dt, 0, 0, 8, g.face);
+      this.stuckT = this.gaveUp = this.roundT = 0;
+      this.walkTarget = null;
+      return;
+    }
+    // A new leg needs a new sight line, even when the old one was clear
+    // only a tick ago. Do not carry a sidestep into a changed destination.
+    const target = this.walkTarget;
+    if (!target || Math.hypot(target.x - g.x, target.z - g.z) > 2) {
+      this.walkTarget = { x: g.x, z: g.z };
+      this.losT = this.stuckT = this.gaveUp = this.roundT = 0;
+      this.fieldAt = null;
+    }
     let sp = g.speed * (this.cls.walk) * (this.buff?.speed || 1) * (this.hurt > 0.5 ? 0.7 : 1);
     sp = Math.min(sp, Math.max(0.6, d * 1.5));
     // (Stepping round something it was stuck on: see below.)
@@ -733,13 +746,23 @@ export class Hero extends Knight {
     // let go. A leg of a road is passed over for the next; anything else is dropped, and whatever they're about picks again.
     // (First a few strides round whatever it is, to one side and a little back: a trunk the field doesn't know, a body in a
     // gap. The third time running, the goal itself goes.)
-    if (this.stuckT === 0) this.gaveUp = 0;
-    if (this.stuckT > 8) {
+    // A sidestep alone is not progress. Keep the retry count until we're
+    // clear of the obstruction, or walking to a different goal.
+    if (this.gaveUp && Math.hypot(this.x - this.blockX, this.z - this.blockZ) > 5) this.gaveUp = 0;
+    if (this.stuckT > 3) {
       this.stuckT = 0.01; this.fieldAt = null; this.gaveUp = (this.gaveUp || 0) + 1;
       if (this.gaveUp < 3) {
-        const side = Math.random() < 0.5 ? -1 : 1;
-        const L = d || 1;
-        this.roundX = (dz / L) * side * 0.9 - (dx / L) * 0.35; this.roundZ = -(dx / L) * side * 0.9 - (dz / L) * 0.35; this.roundT = 1.8;
+        this.blockX = this.x; this.blockZ = this.z;
+        const nx = dx / d, nz = dz / d;
+        const room = side => sim.world.clearance(this.x, this.z, nz * side * 0.96 - nx * 0.28, -nx * side * 0.96 - nz * 0.28, 3, 0.45);
+        const left = room(-1), right = room(1);
+        let side = right > left ? 1 : -1;
+        if (this.gaveUp === 2 && Math.min(left, right) > 0.8) side = -this.roundSide;
+        this.roundSide = side;
+        this.roundX = nz * side * 0.96 - nx * 0.28;
+        this.roundZ = -nx * side * 0.96 - nz * 0.28;
+        this.roundT = Math.min(1.2, (side > 0 ? right : left) / Math.max(sp, 0.6));
+        this.losT = 0;
       } else {
         const t = this.task;
         if (t?.path && (t.leg ?? 0) < t.path.length - 1) t.leg = (t.leg ?? 0) + 1;
@@ -2187,7 +2210,10 @@ export class Hero extends Knight {
   poseLean(dt) {
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     const fwd = (this.vx || 0) * s + (this.vz || 0) * c;
+    const side = (this.vx || 0) * c - (this.vz || 0) * s;
     const was = this.leanWas ?? fwd, wasYaw = this.leanYaw ?? this.yaw;
+    const prevSide = this.leanSide ?? side;
+    this.leanSide = side;
     this.leanWas = fwd; this.leanYaw = this.yaw;
     const gain = dt > 0 ? clamp((fwd - was) / dt, -40, 40) : 0;
     this.leanGain = damp(this.leanGain || 0, gain, 5, dt);
@@ -2195,7 +2221,11 @@ export class Hero extends Knight {
     const on = free && this.speed > 0.3 ? 1 : 0;
     this.leanFwd = damp(this.leanFwd || 0, on * clamp(this.leanGain * HERO_LEAN.gain, -HERO_LEAN.back, HERO_LEAN.fwd), 7, dt);
     const turning = dt > 0 ? wrapAngle(this.yaw - wasYaw) / dt : 0;
-    this.leanBank = damp(this.leanBank || 0, on * clamp(turning * this.speed * HERO_LEAN.turn, -HERO_LEAN.bank, HERO_LEAN.bank), 6, dt);
+    // Plant into a change of strafe direction even while watching a foe.
+    // Subtract the change of reference frame during a turn.
+    const push = dt > 0 ? clamp((side - prevSide) / dt + turning * fwd, -16, 16) : 0;
+    const bank = turning * this.speed * HERO_LEAN.turn + push * .004;
+    this.leanBank = damp(this.leanBank || 0, on * clamp(bank, -HERO_LEAN.bank, HERO_LEAN.bank), 6, dt);
     const a = this.leanFwd, b = this.leanBank;
     if (Math.abs(a) < 1e-4 && Math.abs(b) < 1e-4) return;
     // (Forward about his left; into the turn about his front: a turn to his left leans him left.)

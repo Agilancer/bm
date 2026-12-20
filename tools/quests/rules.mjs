@@ -24,6 +24,7 @@ export const CAMP_MIN = 3, KINDS_MIN = 3;
 export const LONG_LEADS = {
   the_door_east: "through Lisandra's door of candles: no walk at all",
   fv_home: "back through Lisandra's door",
+  down_to_the_sill: "the Sill's seal is the intermediate stop, then the causeway to Wenna at the drawbridge",
 };
 // Hubs that send you nowhere on: the ends of their roads.
 export const ROADS_END = new Set(['kestrel', 'eelpot', 'chapel', 'crown', 'fungus', 'scavengers', 'hollowwatch', 'peatrick', 'stones', 'hoarhide', 'climbers', 'shrine', 'candlecamp', 'wagon', 'phobos']);

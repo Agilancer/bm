@@ -7,8 +7,7 @@
 // up their stairs (where each one's chest is); and the passages of the toll-houses on the Slough's two footbridges
 // (src/core/phobos-houses.js bridgeHouse). The town's quests send you up to them (src/folk/phobos-quests-town.js).
 import { cityTowers, towerChests } from './phobos-towers.js';
-import { sloughRun } from './phobos-build.js';
-import { terrainHeight } from './terrain.js';
+import { footbridges } from './phobos-build.js';
 
 // [id, name, the tower's key (src/core/phobos-towers.js cityTowers), what the sight's worth]
 const TOWER_LOOKS = [
@@ -45,10 +44,8 @@ export function cityFinds() {
     vistas.push({ id, name, x: t.x, y, z: t.z, r: Math.max(4, t.r * 0.7), xp });
   }
   for (const [id, name, zc] of TOLLS) {
-    const r0 = sloughRun().find((q) => !q.skip && q.lv !== null && Math.abs((q.p[1] + q.q[1]) / 2 - zc) < 5);
-    if (!r0) continue;
-    const x = (r0.p[0] + r0.q[0]) / 2, z = (r0.p[1] + r0.q[1]) / 2;
-    vistas.push({ id, name, x, y: Math.min(terrainHeight(x - r0.uz * 15.5, z + r0.ux * 15.5), terrainHeight(x + r0.uz * 15.5, z - r0.ux * 15.5)) + 0.3, z, r: 3.2, xp: 2400 });
+    const b = footbridges().find((q) => Math.abs(q.z - zc) < 5);
+    if (b) vistas.push({ id, name, x: b.x, y: b.y, z: b.z, r: 3.2, xp: 2400 });
   }
   return (FINDS = { chests: [], vistas });
 }

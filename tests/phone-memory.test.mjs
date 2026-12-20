@@ -107,6 +107,27 @@ test('over budget, a distant request waits, a nearby one takes priority and a st
   await slots.line;
 });
 
+test('iOS reuses nearby bodies across a brief boundary crossing but retires them immediately under pressure', async t => {
+  const { slots, r, memory, snap } = fixture(t, 1, { a: {} }, {});
+  snap[CHARS_START + C.ACTIVE] = snap[CHARS_START + C.MODEL] = 1;
+  let loads = 0;
+  slots.instance = async id => { loads++; return [{ tripo: id }]; };
+  slots.sync(snap, 0);
+  await slots.line;
+  snap[CHARS_START + C.ACTIVE] = 0;
+  slots.sync(snap, 100);
+  snap[CHARS_START + C.ACTIVE] = 1;
+  slots.sync(snap, 1300);
+  await slots.line;
+  assert.equal(loads, 1);
+  assert.equal(r.chars[0].tripo, 'a');
+  const held = r.device.createBuffer({ size: memory.limit });
+  snap[CHARS_START + C.ACTIVE] = 0;
+  slots.sync(snap, 1350);
+  assert.ok(!slots.want[0] && r.chars[0].pending);
+  held.destroy();
+});
+
 test('Sill Gibbets, Redoubt Gate, then away: the two distant knights wait, all ten load up close and no slot stays pinned', async t => {
   const roster = withVariants(json(TRIPO_BASE + 'roster.json')), palettes = json(TRIPO_BASE + 'palettes.json');
   const { slots, r, snap, memory } = fixture(t, TRIPO_SLOTS, roster, palettes);

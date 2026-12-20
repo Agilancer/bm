@@ -39,8 +39,8 @@ await page.evaluate(`bm.view.lands.cheats.noDamage = ${process.env.SAFE ? 'true'
   { const B = bm.view.autoplay.brain, giveUp = B.giveUp.bind(B);
     B.giveUp = (k, s) => { if (typeof k === 'string' && s >= 30 && !k.startsWith('foe:')) { const m = B.me(bm.snap()); console.log('auto-play: gives up ' + k + ' for ' + s + ' s at ' + Math.round(m.x) + ', ' + Math.round(m.z) + ' (' + Math.round(B.t) + ' s)'); } giveUp(k, s); };
     window.__tr = [];
-    import('/src/core/layout.js').then((L) => setInterval(() => { const s = bm.snap(); if (!s) return; const I = bm.view.autoplay.brain.o.input, keys = I ? (I.keys ? Object.values(I.keys).some(Boolean) : 0) : 0;
-      window.__tr.push([+(performance.now() / 1000).toFixed(2), +s[L.H.PX].toFixed(2), +s[L.H.PY].toFixed(2), +s[L.H.PZ].toFixed(2), B.job ? B.job.kind + ':' + B.job.why : '', (B.said || '').slice(0, 60), B.o.input.fwd ?? B.o.input.move ?? 0, Math.round(bm.hour ? bm.hour() * 10 : 0) / 10]); }, 250)); }`);
+    import('/src/core/layout.js').then((L) => setInterval(() => { const s = bm.snap(); if (!s) return; const drive = Math.hypot(B.auto.mx || 0, B.auto.mz || 0);
+      window.__tr.push([+(performance.now() / 1000).toFixed(2), +s[L.H.PX].toFixed(2), +s[L.H.PY].toFixed(2), +s[L.H.PZ].toFixed(2), B.job ? B.job.kind + ':' + B.job.why : '', (B.said || '').slice(0, 60), drive, Math.round(bm.hour ? bm.hour() * 10 : 0) / 10, !!B.o.townUI.open]); }, 250)); }`);
 let all = [], seen = 0;
 const flush = async () => { const got = await page.evaluate(() => { const a = window.__tr || []; window.__tr = []; return a; }).catch(() => []); all.push(...got); };
 for (let i = 0; i < mins; i++) {

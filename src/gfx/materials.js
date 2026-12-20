@@ -1784,7 +1784,18 @@ fn evalWounds(p: vec3f, nb: vec3f, piece: u32, time: f32, pxSize: f32) -> Wound 
   // (A hero's painted plate is all metal to the light, so its shaded side had only what it mirrored, which in a wood is
   // dark: a black shape with no plates in it. A share of the sky's and the ground's light on its paint, as a worn, rough
   // surface scatters it.)
-  if (heroLook) { c += albedo * mix(F.groundAmb.rgb, F.skyAmb.rgb, 0.5 + 0.5 * n.y) * (0.42 * metal) * ao; }
+  if (heroLook) {
+    // Broken highlights across plate bevels follow the hero's pose. Cloth
+    // and skin retain their original response, including on the lean tier.
+    c += albedo * mix(F.groundAmb.rgb, F.skyAmb.rgb, 0.5 + 0.5 * n.y) * (0.48 * metal) * ao;
+    let bevel = clamp(1.0 - dot(n, v), 0.0, 1.0);
+    let sky = smoothstep(-0.12, 0.75, reflect(-v, n).y);
+    let edgeLight = mix(vec3f(0.27, 0.42, 0.59), vec3f(0.75, 0.46, 0.21), step(1.5, rimIn));
+    c += edgeLight * metal * bevel * bevel * sky * ao * C.info.y;
+  } else if (C.info.w > 0.5 && rimIn > 1.5) {
+    // Recover the coloured planes of dark dungeon creatures between fires.
+    c += albedo * vec3f(0.14, 0.12, 0.15) * ao * C.info.y;
+  }
   c += albedo * mix(F.groundAmb.rgb, F.skyAmb.rgb, 0.5) * 0.8 * paleIn;
   c = applyFog(c, p, -v, dist);
   var o: Out;

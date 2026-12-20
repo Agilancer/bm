@@ -12,7 +12,7 @@ get down off the main road … paths, proper areas … a cool, fleshed out part 
 | `src/core/outskirts.js` | The twelve places (`OUT`), the shape of the ground (`outskirtsLift`, called from `src/core/east.js` after the moat), the ways (`OUT_ROUTES`, appended last to `ROUTES` in `src/core/lands.js`), the far map's ground (`outskirtsGround`, used by `src/sim/job.worker.js`), the dead pines (`outskirtsTrees`, via `lands.js outwallTrees` and `forest.js`), and the yards no boulder lies in (`outskirtsYard`, `rocks.js barred`). |
 | `src/core/outskirts-build.js` | What stands there. The far build groups everything by Phobos's 100 m near cells (`ph:<cell>`), so it is folded away when the near cell comes up. On a phone the far build lays colliders only. Its cells are added to `phobosCells()` and the sites worker's `phCells`. |
 | `src/core/tripo-monsters.js` | Eight lairs, `out_*`, levels 23 to 26, `roadside` (no lane laid) and `placed` (no lair dress on a phone: the place dresses them). |
-| `src/folk/regions/east.js`, `src/folk/lines/regions/east.js` | Four people and eleven quests; `tools/folk/cast.md` has their paragraphs. |
+| `src/folk/regions/east.js`, `src/folk/lines/regions/east.js` | Four locals and their dialogue. `tools/folk/cast.md` has their paragraphs. |
 | `src/core/lands.js SITES` | `ashfold` and `hithe`, so the map, quest log and quest checks know them. |
 
 ## The places
@@ -33,24 +33,14 @@ get down off the main road … paths, proper areas … a cool, fleshed out part 
 ## The ways (`OUT_ROUTES`)
 
 - **The Ditch Road** (lane, 2.2 m) runs north and south from the causeway's foot, round the moat's outer bank, over both gate fronts (on a widened shelf: `gateShelf`, and `BASIN_N`/`BASIN_S` pushed out at the gates) and on to the Middens and the Limekilns. It goes round the Middens and the Mounds, not through them.
-- **Yard paths** (1.1 m), for walking inside a place, not round it: the Ash Yard (Ashfold, gate to Hode's door), the Hithe Landing, the Pits Walk. `white_ash`'s gather `spots` lie at the pyres' ends, on the Pyre Ground's floor.
+- **Yard paths** (1.1 m), for walking inside a place, not round it: the Ash Yard (Ashfold, gate to Hode's door), the Hithe Landing, the Pits Walk.
 - **Paths** (1 to 1.6 m) lead off it: the Carrion Steps and the Gibbet Steps down off the causeway, then the Delf Way, Mound Path, Pyre Path, Headland, Leat Path, Kiln Track, Masons' Path, Lazar Walk and Knackers' Lane. Steep grades are cut into steps by `tools/roads/bed.mjs`.
 
-## The quests (levels 23 to 26)
+## Visiting the Outwall
 
-| Quest | Steps |
-| --- | --- |
-| Wenna Coyle's `the_ash_road` | The Delf, then Hode |
-| Hode's `the_pyre_ground` | Kill at the Pyre Ground |
-| Nell's `white_ash` | Gather at the Pyre Ground |
-| Hode's `the_middens` | The red mother, gem |
-| Hode's `round_to_the_hithe` | The Sump, then Joss |
-| Joss's `the_far_row` | Kill at the Tan Pits |
-| Agna's `agnas_traps` | Gather at the Sump |
-| Hode's `the_lazar_house` | Kill at the Lazar House |
-| Joss's `the_lime_burnt` | Kill at the Kilns, staff |
-| Joss's `the_knackers` | Kill at the Knackers' Yard |
-| Joss's `cured_hides` | Maud Treller at the Quiet Watch |
+Ashfold and Tanners' Hithe are open for exploration. Hode and Joss trade supplies. Nell and Agna still
+have their conversations. The Outwall has no quest chain. Ines's later trip from the Lee stops at the Sill
+on the way to Wenna at the drawbridge. [The first visit](FIRST-VISIT.md) goes straight into Phobos.
 
 ## Trees and ground
 
@@ -74,7 +64,7 @@ get down off the main road … paths, proper areas … a cool, fleshed out part 
   - The Middens' ribs have no spine.
   - The mounds' boards are single planks.
 
-## Auto-play fixes made here (`src/ui/autobrain.js`)
+## Earlier auto-play runs (`src/ui/autobrain.js`)
 
 - **The walking map's edge:** `inEast` keeps 12 m in from the map's box, so z 848 in the south. The Tan Pits' yard lies on that line. Inside it the east walker steered the hero south to the road; outside it the walker across country steered it north at the wall. They took a frame each, and the hero stood "pressed, going nowhere". Now a walker with an east way in hand keeps using it while inside the box itself (`east-nav.js onEast`, 3 m).
 - **Trimming a way on a slope:** `trimWay` dropped a way's first points only where both ends of the next stretch were within 0.8 m of the hero's height. On a slope the far end of a 12 m stretch is more than a metre lower, so every new way kept its first point (where the hero had asked from) a few metres back. The hero turned, walked back to it and on again, every six seconds all the way down off the Sill. Now the height is taken along the stretch, beside the hero.
@@ -101,5 +91,5 @@ get down off the main road … paths, proper areas … a cool, fleshed out part 
   3. Then run `map.mjs`, `graph.mjs` and `trips.mjs`.
   - The walking map's box is z -920 to 920, so the Middens (z -1045) and the Kilns (1085) lie outside it. Auto-play reaches them by the road graph and plain walking.
 - **Routes:** keep `OUT_ROUTES` last in `ROUTES`. `roadside.js` throws each way's dice by its index, and putting them earlier changed fences and phone corners all over the land.
-- **Budget:** `tests/sites-lean` holds a phone under 989,000 corners. The Outwall's far build is colliders only on a phone, and its lairs are not dressed there.
+- **Budget:** `tests/sites-lean` holds a phone under 990,500 corners. The Outwall's far build is colliders only on a phone, and its lairs are not dressed there.
 - **Line endings:** `east.js` and `lands.js` are CRLF.

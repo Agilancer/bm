@@ -130,7 +130,30 @@ export class TripoSlots {
     this.busy = false;
     this.line = Promise.resolve();
     this.retry = new Array(count);
+    this.idleUntil = t.lean ? new Float64Array(count) : null;
     for (let i = 0; i < count; i++) r.chars.push(placeholder());
+  }
+
+  // Other mobile tiers use the existing serial queue. iOS selects one
+  // job from each live snapshot and waits for its actual retirement.
+  load(id, pal, armR, armL, gen, i) {
+    if (!this.oneAtATime) return this.instance(id, pal, armR, armL);
+    const current = () => this.gens[i] === gen && !this.r.gpu?.stopped;
+    // Start the watchdog when the job reaches the front. Timing out from
+    // enqueue let an entire pack start at once after one slow download.
+    const turn = this.line;
+    const p = turn.then(() => {
+      if (!current()) return [];
+      noteEvent('tripo load');
+      return this.instance(id, pal, armR, armL, current);
+    });
+    this.line = turn.then(() => new Promise(resolve => {
+      const timer = setTimeout(resolve, 20000);
+      timer.unref?.();
+      const done = () => { clearTimeout(timer); resolve(); };
+      p.then(done, done);
+    }));
+    return p;
   }
 
   // The file, mesh staging and upload, then one decoded map and equipment.
@@ -169,7 +192,7 @@ export class TripoSlots {
 
   // Reconsider waiting bodies from the current snapshot. Never queue the
   // snapshot itself or keep fetching a pack after the player has moved on.
-  sync(snap) {
+  sync(snap, now = performance.now()) {
     const r = this.r, memory = this.memory;
     let next = null, changed = false, waiting = 0;
     for (let i = 0; i < this.count; i++) {
@@ -178,7 +201,20 @@ export class TripoSlots {
       const id = this.ids[model - 1];
       const d = memory ? Math.hypot(snap[co + C.X] - snap[H.PX], snap[co + C.Z] - snap[H.PZ]) : 0;
       const urgent = snap[co + C_HERO + ARMS.URGENT] > 0;
-      if (!id || (memory && !urgent && d > (memory.tight ? PREFETCH : RELEASE))) {
+      if (!id) {
+        if (!this.idleUntil || !this.want[i]) continue;
+        // Reuse a nearby body across a briefly inactive spawn boundary.
+        // On iOS, cancel pending, distant or over-budget work immediately.
+        if (!memory || (!memory.tight && d <= NEAR && r.chars[this.first + i].tripo)) {
+          if (!this.idleUntil[i]) this.idleUntil[i] = now + 2000;
+          if (now < this.idleUntil[i]) continue;
+        }
+        this.clear(i);
+        changed = true;
+        continue;
+      }
+      if (this.idleUntil) this.idleUntil[i] = 0;
+      if (memory && !urgent && d > (memory.tight ? PREFETCH : RELEASE)) {
         if (this.want[i]) { this.clear(i); changed = true; }
         continue;
       }
@@ -188,15 +224,15 @@ export class TripoSlots {
       if (this.want[i] === key) continue;
       if (this.want[i]) { this.clear(i); changed = true; }
       const retry = this.retry?.[i];
-      if (retry && retry.key === key && retry.at > performance.now()) continue;
+      if (retry && retry.key === key && retry.at > now) continue;
       if (retry) this.retry[i] = null;
       const job = { id, pal, armR, armL, key, i };
-      if (!this.oneAtATime) { this.start(job); continue; }
+      if (!memory) { this.start(job); continue; }
       if (this.busy) continue;
-      const reserve = memory ? this.estimate(id, pal, armR, armL) : 0;
+      const reserve = this.estimate(id, pal, armR, armL);
       // Distant bodies are speculative. Do not let them displace a
       // nearby pack or occupy the margin needed by the next encounter.
-      if (memory && !urgent && d > NEAR && (d > PREFETCH || !memory.canPrefetch(reserve)
+      if (!urgent && d > NEAR && (d > PREFETCH || !memory.canPrefetch(reserve)
           || (!this.models.has(id) && this.models.size >= this.keep.models))) {
         waiting++;
         continue;
@@ -206,51 +242,50 @@ export class TripoSlots {
     }
     if (memory && !this.busy) this.waiting = waiting;
     if (next && !memory?.oom && !r.gpu?.stopped && !globalThis.document?.hidden) this.start(next);
-    else if (memory && changed && !this.busy) this.purge();
+    else if (changed && this.oneAtATime && !this.busy) this.purge();
   }
 
   start({ id, pal, armR, armL, key, i, reserve = 0, optional = false }) {
     const r = this.r, slot = this.first + i, pb = this.propBase + i * 2;
     this.want[i] = key;
     const gen = ++this.gens[i], current = () => this.gens[i] === gen && !r.gpu?.stopped && !this.memory?.oom;
-    const run = async () => {
-      if (this.oneAtATime) {
-        this.busy = true;
-        if (this.memory) {
-          this.memory.reserved = reserve;
-          this.purge();
-          // Cache removals schedule their destroy fences in a microtask.
-          // Flush those callbacks before submitting our own fence.
-          await Promise.resolve();
-          await r.device.queue.onSubmittedWorkDone();
-          if (!current()) return;
-          if (optional && this.memory.tight) { this.clear(i); return; }
-          noteRun({ memory: this.memory.snapshot(), streaming: id });
-        }
-        noteEvent('tripo load');
-      }
-      const [ch, right, left] = await this.instance(id, pal, armR, armL, current);
+    const reservedLoad = async () => {
+      this.busy = true;
+      this.memory.reserved = reserve;
+      this.purge();
+      // Cache removals schedule their destroy fences in a microtask.
+      // Flush those callbacks before submitting our own fence.
+      await Promise.resolve();
+      await r.device.queue.onSubmittedWorkDone();
+      if (!current()) return [];
+      if (optional && this.memory.tight) { this.clear(i); return []; }
+      noteRun({ memory: this.memory.snapshot(), streaming: id });
+      noteEvent('tripo load');
+      return this.instance(id, pal, armR, armL, current);
+    };
+    const task = this.memory ? reservedLoad() : this.load(id, pal, armR, armL, gen, i);
+    const done = task.then(([ch, right, left]) => {
       if (!current()) { this.free(ch); return; }
       ch.propBase = pb; ch.propCount = 2;
       r.props[pb] = right ? { ...right, owner: slot } : { empty: true, owner: slot };
       r.props[pb + 1] = left ? { ...left, owner: slot } : { empty: true, owner: slot };
       r.chars[slot] = ch;
       r.gashVersions[slot] = -1;
-    };
-    this.line = run().catch(e => {
+    }).catch(e => {
       if (!current()) return;
       this.clear(i);
-      this.retry[i] = { key, at: performance.now() + 3000 };
+      this.retry[i] = { key, at: performance.now() + 5000 };
       console.error('tripo slot', id, e);
     }).finally(() => {
       if (this.gens[i] === gen && !current()) this.clear(i);
-      if (this.oneAtATime) this.busy = false;
       if (this.memory) {
+        this.busy = false;
         this.memory.reserved = 0;
         this.purge();
         noteRun({ memory: this.memory.snapshot(), streaming: '' });
       }
     });
+    if (this.memory) this.line = done;
   }
 
   fetch(url) {
@@ -304,11 +339,11 @@ export class TripoSlots {
     // (One that failed isn't kept: it would fail every monster of that kind until it aged out, an invisible slot each.)
     m.catch(() => { if (this.models.get(id) === m) this.models.delete(id); });
     this.models.set(id, m);
-    this.trimModels(this.keep.models);
+    this.trimModels();
     return m;
   }
 
-  trimModels(keep) {
+  trimModels(keep = this.keep?.models || KEEP_MODELS) {
     this.trim(this.models, keep, (k) => this.inUse((key) => this.ids[key.split(':')[0] - 1] === k), (v) => {
       if (this.memory) this.memory.sources -= v.alb.size;
       deferDestroy(this.r.device, v.base.srcBuf, v.base.IB, v.base.sideVB, v.nrm, v.mr, v.base.lodIB);
@@ -334,11 +369,11 @@ export class TripoSlots {
     // (Nor a skin that failed: its picture didn't decode, or its bake failed, before any texture was made.)
     s.catch(() => { if (this.skins.get(key) === s) this.skins.delete(key); });
     this.skins.set(key, s);
-    this.trimSkins(this.keep.skins);
+    this.trimSkins();
     return s;
   }
 
-  trimSkins(keep) {
+  trimSkins(keep = this.keep?.skins || KEEP_SKINS) {
     this.trim(this.skins, keep, (k) => this.inUse((wk) => { const [mo, pa] = wk.split(':'); return `${this.ids[mo - 1]}:${pa}` === k; }), (t) => deferDestroy(this.r.device, t));
   }
 
@@ -396,11 +431,11 @@ export class TripoSlots {
       return { VB: makeBuffer(r.device, v, GPUBufferUsage.VERTEX), IB: makeBuffer(r.device, indices, GPUBufferUsage.INDEX), count: indices.length, bg, ubo, tex };
     }).catch((e) => { console.error('tripo arm', id, e); return null; });
     this.props.set(key, p);
-    this.trimProps(this.keep.props);
+    this.trimProps();
     return p;
   }
 
-  trimProps(keep) {
+  trimProps(keep = this.keep?.props || KEEP_PROPS) {
     this.trim(this.props, keep, (k) => this.propInUse(k), (v) => { if (v) deferDestroy(this.r.device, v.VB, v.IB, v.ubo, v.tex); });
   }
 

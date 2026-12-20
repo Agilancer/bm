@@ -1092,9 +1092,11 @@ function wall(K) {
   // The Drawbridge: a deck of planks on stone over the moat (which runs under it: src/core/east.js gateWay), from the far
   // bank to the gate. An abutment of dressed stone at each end and a pier in the water between; the near twenty metres
   // are the leaf that lifts (lighter planks, two iron straps, and the chains from its far end up into the gate's head); a
-  // rail of posts down both sides, which stops you. Walked: a deck at its own height, rising gently from bank to gate.
-  { const g = GATE_FACE.find((q) => Math.abs(q.z) < 30 && q.x < CITY.x), x0 = g.x + g.nx * 10 + 1.5, xa = CITY.x - CITY.a * 1.09 - 3, x1 = x0 - 21.5;
-    const yA = Y(xa - 1, 0) + 0.1, yB = Math.max(Y(x0 + 1, 0), Y(x0 + 4, 0), Y(x0 + 8, 0)) + 0.1, dy = (x) => yA + (yB - yA) * Math.max(0, Math.min(1, (x - xa) / (x0 - xa)));
+  // rail of posts down both sides, which stops you. Walked: a deck at its own height, sloping gently from bank to gate.
+  { const g = GATE_FACE.find((q) => Math.abs(q.z) < 30 && q.x < CITY.x), x0 = g.x + g.nx * 3, xa = CITY.x - CITY.a * 1.09 - 3, x1 = x0 - 21.5;
+    // Continue into the gate over the dip at the bank. The former end hung 1.3 m over
+    // the road, so feet coming out of the city walked underneath the planks.
+    const yA = Y(xa, 0) + 0.15, yB = Y(x0, 0) + 0.1, dy = (x) => yA + (yB - yA) * Math.max(0, Math.min(1, (x - xa) / (x0 - xa)));
     const rects = [];
     for (let x = xa; x < x0 - 0.01; x += 4) { const e = Math.min(x + 4, x0); rects.push([(x + e) / 2, 0, (e - x) / 2 + 0.02, 4.85, 0, dy((x + e) / 2)]); }
     walk(K, rects);
@@ -1107,7 +1109,7 @@ function wall(K) {
     for (const [cx, hx] of [[xa + 2.5, 2.6], [x0 - 2.2, 2.3], [(xa + x1) / 2, 1.3]]) K.box('ph_basalt', cx, fl, 0, hx, dy(cx) - 0.3 - fl, 5.3, 0, { collide: false });
     for (let x = xa + 1; x < x1 - 1; x += 2.5) for (const s of [-4.9, 4.9]) K.box('dark:wood', x, dy(x) - 0.3, s, 0.12, 1.45, 0.12, 0, { collide: false });
     for (const s of [-4.9, 4.9]) { K.beam('dark:wood', [xa + 1, dy(xa) + 1.05, s], [x1 - 1, dy(x1) + 1.05, s], 0.07); K.beam('dark:wood', [xa + 1, dy(xa) + 0.55, s], [x1 - 1, dy(x1) + 0.55, s], 0.05);
-      K.collide((xa + x0) / 2, s * 1.03, (x0 - xa) / 2, 0.15, 0, yB + 1.2); } }
+      K.collide((xa + x0) / 2, s * 1.03, (x0 - xa) / 2, 0.15, 0, Math.max(yA, yB) + 1.2); } }
   waters(K);
 }
 const GATE_FACE = [];
@@ -1212,14 +1214,12 @@ function waters(K) {
   }
   // Two footbridges over the Slough where no street crosses it: a deck of planks on two stone piers, a low kerb each side
   // (no posts, no rails across). Walked: a deck over the water (walk).
-  for (const zc of [-390, 180]) {
-    const r0 = sloughRun().find((q) => !q.skip && q.lv !== null && Math.abs((q.p[1] + q.q[1]) / 2 - zc) < 5);
-    if (!r0) continue;
-    const mx = (r0.p[0] + r0.q[0]) / 2, mz = (r0.p[1] + r0.q[1]) / 2, { ux, uz } = r0, th = Math.atan2(-uz, ux), half = 16.5;
-    const y = Math.min(Y(mx - uz * 15.5, mz + ux * 15.5), Y(mx + uz * 15.5, mz - ux * 15.5)) + 0.3;
-    K.box('dark:wood', mx, y - 0.35, mz, 1.4, 0.35, half, th, { collide: false });
-    for (const e of [-1, 1]) { K.box('dark:wood', mx + ux * e * 1.4, y, mz + uz * e * 1.4, 0.1, 0.35, half, th, { collide: false }); K.box('soot:ph_basalt', mx - uz * e * 6, r0.lv - 1.5, mz + ux * e * 6, 1.4, y - 0.35 - r0.lv + 1.5, 0.7, th, { collide: false }); }
-    walk(K, [[mx, mz, 1.4, half, th, y]]);
+  for (const { x, z, th, ux, uz, a, b, lv, half } of footbridges()) {
+    K.plankWalk(x, z, th, half, 1.4, a, b, true);
+    for (const d of [-6, 6]) {
+      const y = (a + b) / 2 + (b - a) * d / (2 * half);
+      K.box('soot:ph_basalt', x - uz * d, lv - 1.5, z + ux * d, 1.4, y - 0.35 - lv + 1.5, 0.7, th, { collide: false });
+    }
   }
   // The Slough: its reaches (sloughRun), a weir at each step, none under the streets that cross it.
   const run = sloughRun(), w = SLOUGH_W;
@@ -1349,14 +1349,15 @@ function districts(K) {
 }
 // Where the Slough's two footbridges are (waters, above, builds them): { x, z, y (the deck), th (its yaw), ux, uz }.
 let FOOT = null;
-function footbridges() {
+export function footbridges() {
   if (FOOT) return FOOT;
   FOOT = [];
   for (const zc of [-390, 180]) {
     const r0 = sloughRun().find((q) => !q.skip && q.lv !== null && Math.abs((q.p[1] + q.q[1]) / 2 - zc) < 5);
     if (!r0) continue;
     const mx = (r0.p[0] + r0.q[0]) / 2, mz = (r0.p[1] + r0.q[1]) / 2, { ux, uz } = r0;
-    FOOT.push({ x: mx, z: mz, y: Math.min(Y(mx - uz * 15.5, mz + ux * 15.5), Y(mx + uz * 15.5, mz - ux * 15.5)) + 0.3, th: Math.atan2(-uz, ux), ux, uz });
+    const half = 16.5, a = Y(mx + uz * half, mz - ux * half) + 0.15, b = Y(mx - uz * half, mz + ux * half) + 0.15;
+    FOOT.push({ x: mx, z: mz, y: (a + b) / 2, th: Math.atan2(-uz, ux), ux, uz, a, b, half, lv: r0.lv });
   }
   return FOOT;
 }
@@ -1581,6 +1582,12 @@ function marketSilks(K, x, z) {
   const p = (i, r, up) => [x + Math.cos(i * TAU / bays) * r, y + up, z + Math.sin(i * TAU / bays) * r];
   const cloth = (mat, a, b, c, d) => { K.quad(mat, a, b, c, d); K.quad(mat, d, c, b, a); };
   for (let i = 0; i < bays; i++) {
+    // Narrow clerestory lights above the canopy. Reuse the coloured
+    // glass and mullions already used by the gatehouse.
+    if (i % 2 === 0) {
+      const angle = i * TAU / bays, [ax, ay, az] = p(i, 7.52, 14.2);
+      leadedLight(K, ax, ay, az, Math.cos(angle), Math.sin(angle), .88, 5.9);
+    }
     const corner = p(i, 14.8, 5.6), fabric = i % 2 ? 'cloth_red' : 'cloth_oat';
     if (!K.lean) K.beam('iron', p(i, 7.4, 13), corner, .11);
     K.beam('dark:wood', p(i, 7.4, 8.4), corner, .18);
@@ -1592,6 +1599,23 @@ function marketSilks(K, x, z) {
       const drop = k => p(k, 14.8, 5.13 - sag(k));
       cloth(fabric, edge(a), edge(b), drop(b), drop(a));
       if (!K.lean) cloth('gold', drop(a), drop(b), p(b, 14.8, 5 - sag(b)), p(a, 14.8, 5 - sag(a)));
+    }
+    // Pointed silk tails hang from the seam, with a smaller gold lining.
+    // Follow the sag at both corners so no strip floats off the canopy.
+    const middle = p(i + .5, 14.85, 3.23);
+    const hem = k => p(i + k, 14.82, 5.16 - .63 * Math.sin(k * Math.PI));
+    cloth(fabric, hem(.18), hem(.5), middle, p(i + .27, 14.85, 3.92));
+    cloth(fabric, hem(.5), hem(.82), p(i + .73, 14.85, 3.92), middle);
+    if (!K.lean) {
+      const diamond = (k, y) => p(i + k, 14.92, y);
+      cloth(i % 2 ? 'gold' : 'cloth_red', diamond(.5, 4.49), diamond(.59, 4.07), diamond(.5, 3.53), diamond(.41, 4.07));
+      // A chain of pennants inside the ring, visible from the stalls too.
+      for (let j = 0; j < 4; j++) {
+        const at = (k, h) => p(i + k, 11, 5.4 - .58 * Math.sin(k * Math.PI) + h);
+        const a = j * .25, b = a + .25;
+        K.beam('iron', at(a, 0), at(b, 0), .036);
+        cloth(j % 2 ? 'cloth_red' : 'cloth_oat', at(a, 0), at(b, 0), at(b - .09, -.72), at(a + .09, -.72));
+      }
     }
     // Keep every light source, omit unlit copies of the lantern on phones.
     if (K.lean && i % 3) continue;
@@ -1909,6 +1933,25 @@ export function phobosCastle(K) {
   for (const s of [-1, 1]) tower(K, C, gx, s * 22, 13, 74, RT, { steep: 2.2, lit: 0.65 });
   K.box(S, gx, gy + 13, 0, 9, 40, 10, 0, { collide: false });
   rose(K, gx - 9.2, gy + 30, 0, -1, 0, 8.7);
+  // Two folded standards on the drums. Carry the window's eight-point
+  // emblem down to eye level, with a brass rail and a forked hem.
+  for (const s of [-1, 1]) {
+    const at = (u, h, lift = 0) => [gx - 13.25 - .32 * Math.cos(u * 2.4) - lift, gy + h, 22 * s + u];
+    const panel = (layer, a, b, c, d) => K.quad(layer, a, b, c, d, [-1, 0, 0]);
+    K.beam('gold', at(-4, 35, .7), at(4, 35, .7), .22);
+    for (const u of [-3, 3]) K.beam('iron', at(u, 35, .9), at(u, 35, -2), .26);
+    const hem = u => 8 + 4 * (1 - Math.abs(u) / 3);
+    for (let i = -6; i < 6; i++) {
+      const a = i / 2, b = a + .5;
+      panel(Math.abs(a + .25) > 2.6 ? 'gold' : 'cloth_red', at(a, 35, .55), at(a, hem(a), .55), at(b, hem(b), .55), at(b, 35, .55));
+      panel('gold', at(a, hem(a), .6), at(a, hem(a) - .24, .6), at(b, hem(b) - .24, .6), at(b, hem(b), .6));
+    }
+    const ray = (a, r) => at(Math.cos(a) * r, 23 + Math.sin(a) * r * 1.75, 1.25);
+    for (let i = 0; i < 8; i++) {
+      const a = i * TAU / 8;
+      panel('gold', ray(a, .32), ray(a - .29, .95), ray(a, i % 2 ? 1.62 : 2.36), ray(a + .29, .95));
+    }
+  }
   for (const s of [-1, 1]) {
     for (let i = 0; i < 3; i++) leadedLight(K, gx - 9.23, gy + 14 - i * 1.25, s * (1.4 + 2.9 * i), -1, 0, 1.27, 7.1 + i * 1.9);
     // Two nested archivolts tracing the mouth of the gate.

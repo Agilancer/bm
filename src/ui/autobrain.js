@@ -63,7 +63,7 @@ import { MAX_EXTRA, slotPrice } from '../items/pack.js';
 import { CHANNEL } from '../items/beacon.js';
 import { PHOBOS_LEVELS } from '../folk/phobos-quests.js';
 import { DOOR_STEP, FIRST_VISIT, FIRST_VISIT_LEVELS, SILL_DOOR } from '../folk/first-visit.js';
-import { EAST_DOOR, inEast, onEast, intoEast } from '../sim/east-nav.js';
+import { EAST_DOOR, inEast, onEast, intoEast, wetMoat } from '../sim/east-nav.js';
 
 // The beacon stone (src/ui/beacon.js): used when the work's in Bellmourn and further off than BEACON_FAR, with nothing
 // within BEACON_CLEAR to break it off; while it's at work, it stands still for it unless something's within BEACON_HOLD.
@@ -204,7 +204,7 @@ const PLAN = [
   // City State Phobos's first (src/folk/phobos-quests.js): you come to it at about twenty.
   ...PHOBOS_LEVELS,
   // The first visit there, long before (src/folk/first-visit.js): through Lisandra's door (above, straight after Bram's
-  // errand), home at five or six.
+  // errand), and back through the candle door.
   ...FIRST_VISIT_LEVELS.slice(1),
 ];
 // (Taken on in the order of the levels they want.)
@@ -764,8 +764,8 @@ const AHEAD_ASK = 14;
 // (The motor's: turned from its next step by more than TURN_SLOW radians it slows, by more than TURN_STOP it stops and turns
 // first; its look led round a bend no more than LOOK_LEAD off its step.)
 const TURN_SLOW = 0.6, TURN_STOP = 1.35, LOOK_LEAD = 0.35;
-// (How long it stands for a new leg's way in the east, seconds: the east's map can take a few to come in.)
-const EAST_WAIT = 4.5, EAST_COLD = 4;
+// How many unanswered asks to allow while the east map loads.
+const EAST_COLD = 4;
 function aheadOn(P, m, k) {
   let x = m.x, z = m.z, run = 0, last = null;
   for (let i = 0; i < P.length; i++) {
@@ -919,8 +919,10 @@ function overRoads(a, b, seals, avoid) {
   avoid.forEach(([x, z, r], k) => around(x, z, r + 25, (i) => { if (hot[i] < 0) hot[i] = k; else { if (!more.has(i)) more.set(i, []); more.get(i).push(k); } }));
   const inside = (u, v, k) => { const [x, z, r] = avoid[k]; return segNear(px(u), pz(u), px(v), pz(v), x, z) < r; };
   const through = (u, v, c) => {
-    for (const n of [u, v]) {
-      if (n >= N || hot[n] < 0) continue;
+    if (hot[u] < 0 && hot[v] < 0) return c;
+    for (let side = 0; side < 2; side++) {
+      const n = side ? v : u;
+      if (hot[n] < 0) continue;
       if (inside(u, v, hot[n])) return c * (1 + KEEP);
       const l = more.get(n);
       if (l) for (const k of l) if (inside(u, v, k)) return c * (1 + KEEP);
@@ -928,7 +930,12 @@ function overRoads(a, b, seals, avoid) {
     return c;
   };
   const extra = new Map();
-  const join = (i, j, c) => { for (const [p, q] of [[i, j], [j, i]]) { if (!extra.has(p)) extra.set(p, []); extra.get(p).push(q, c); } };
+  const link = (p, q, cost) => {
+    const links = extra.get(p);
+    if (links) links.push(q, cost);
+    else extra.set(p, [q, cost]);
+  };
+  const join = (i, j, c) => { link(i, j, c); link(j, i, c); };
   for (let k = 0; k < E; k++) {
     const i = e0 + k, s = snaps[k];
     // Onto the road at its nearest point, and on along it either way from there.
@@ -966,14 +973,19 @@ function overRoads(a, b, seals, avoid) {
     }
     return n;
   };
-  const relax = (u, v, c) => { if (D[u] + c < D[v]) { D[v] = D[u] + c; prev[v] = u; push(v, D[v] + aim * dist(px(v), pz(v), b.x, b.z)); } };
+  const relax = (u, v, c) => { if (D[u] + c < D[v]) { D[v] = D[u] + c; prev[v] = u; push(v, aim ? D[v] + dist(px(v), pz(v), b.x, b.z) : D[v]); } };
   D[me] = 0; push(me, 0);
   while (heap.length) {
     const u = pop();
     if (done[u]) continue;
     done[u] = 1;
     if (u === there) break;
-    if (u < N) for (let q = start[u]; q < start[u + 1]; q++) relax(u, nbr[q], through(u, nbr[q], wt[q]));
+    // Risk can only increase the road cost. Skip the segment checks when
+    // even a safe road could not improve the best known route.
+    if (u < N) for (let q = start[u]; q < start[u + 1]; q++) {
+      const v = nbr[q];
+      if (D[u] + wt[q] < D[v]) relax(u, v, through(u, v, wt[q]));
+    }
     const e = extra.get(u);
     if (e) for (let i = 0; i < e.length; i += 2) relax(u, e[i], e[i + 1]);
   }
@@ -1200,7 +1212,7 @@ export class Brain {
   // isn't kept clear of (avoid), whatever the lair's own level.
   questGround(m) {
     const j = this.job, id = j?.quest;
-    if (!id || !j.why?.startsWith('q:') || (j.kind !== 'hunt' && j.kind !== 'go') || m.lvl < questLevel(id)) return null;
+    if (!id || !j.why?.startsWith('q:') || (j.kind !== 'hunt' && j.kind !== 'go') || (m.lvl < questLevel(id) && !FIRST_VISIT.includes(id))) return null;
     const st = this.o.townUI?.quests?.step?.(id), k = st && (st.clear ? `outpost:${st.clear}` : st.gather || st.kill);
     if (typeof k !== 'string' || !(k.startsWith('lair:') || k.startsWith('outpost:'))) return null;
     const a = area(k);
@@ -1301,6 +1313,7 @@ export class Brain {
     if (!this.fighting && this.auto.block) { this.auto.block = false; this.guardT = 0; }
     this.letPassFor(dt, m);
     this.motor(dt, m);
+    if (inEast(m.x, m.z)) this.keepDry(m);
     // (Each as Settings allows: What auto-play sees to by itself, src/title.js AI_PARTS.)
     if ((this.gearT -= dt) <= 0 && !this.fighting) {
       this.gearT = 4;
@@ -2354,13 +2367,13 @@ export class Brain {
         return true;
       }
       // (Coin, orbs and stuff come to hand within two metres; gear wants E within that.)
-      this.goTo(best.x, best.z, best.auto || best.coins ? 1.1 : bd < 1.7 ? 0.5 : 1.2, false, false, m.below, best.auto || best.coins ? null : best.y + 0.3);
+      this.goTo(best.x, best.z, best.auto || best.coins ? 1.1 : bd < 1.7 ? 0.5 : 1.2, false, false, m.below, best.auto || best.coins ? null : best.y + 0.3, best.y);
       if (this.noWay) { this.giveUp(best, 240); this.noWay = null; }
       return true;
     }
     // A chest near by that it hasn't opened: every one, out in the land and in the town's houses (in at the door, and what's
     // in it picked up as it spills). On its own floor only: it doesn't take stairs.
-    if (!this.allow('aiChests')) return false;
+    if (!this.allow('aiChests') || (this.mode === 'quests' && this.firstVisit(m))) return false;
     let ch = null, cd = hunting ? 40 : m.town ? TOWN_CHEST : 14;
     // (The one it's already going for, it keeps going for: the way to a chest in a house starts by walking away from it, round
     // to the door, and with two about the same way off it would turn from one to the other and back for ever.)
@@ -2396,7 +2409,7 @@ export class Brain {
           return true;
         }
       }
-      this.goTo(ch.x, ch.z, cd < 2 ? 0.5 : 1.2, cd > 5, false, m.below, ch.y + 0.5);
+      this.goTo(ch.x, ch.z, cd < 2 ? 0.5 : 1.2, cd > 5, false, m.below, ch.y + 0.5, ch.y);
       if (this.noWay) { this.giveUp(ch, 600); this.noWay = null; }
       return true;
     }
@@ -2472,8 +2485,8 @@ export class Brain {
     const chosen = this.choose(m);
     let job = this.homeBy(chosen, m) || chosen;
     // (By a lair on the way: see viaLair.)
-    job = this.viaLair(m, job) || job;
-    const key = job ? `${job.kind}:${job.why}:${job.who ?? ''}:${job.x ?? ''}` : '';
+    if (!FIRST_VISIT.includes(job?.quest || job?.offer)) job = this.viaLair(m, job) || job;
+    const key = job ? `${job.kind}:${job.why}:${job.who ?? ''}:${job.x ?? ''},${job.z ?? ''}` : '';
     // (Flipping between the same two jobs, back and forth, a few seconds each: the way to each leads it to where the other's
     // chosen. It keeps to the one it has for FLIP_HOLD seconds. A seal and a hunt's yard inside the Drawbridge Gate held it
     // fifteen minutes so: SEAL_KEEP.)
@@ -2570,6 +2583,12 @@ export class Brain {
     const { townUI, pack } = this.o, Q = townUI.quests;
     // Set to fight: only that, wherever it is. (No seals, no town, no party to hire, no quests.)
     if (this.mode === 'fight') return this.fightJob(m);
+    // Stay on the visit before considering seals, a sale, or an unrelated dungeon.
+    const visiting = this.firstVisit(m);
+    if (visiting && this.mode === 'quests' && !inDungeon(m.x, m.z)) {
+      const job = this.visitJob(m);
+      if (job) return job;
+    }
     const near = (x, z) => dist(m.x, m.z, x, z);
     // A seal near the way that hasn't woken: a step onto it, for the way back.
     const lands = this.o.lands;
@@ -2586,9 +2605,6 @@ export class Brain {
     const room = this.freeCells();
     // (Only while there's someone open to buy it: at night the town's counters are shut, and it keeps at its work.)
     const buyer = junk.length > 0 && PEOPLE.some((p, i) => TRADES[p.trade]?.buys && this.o.townUI.isOpen(i) && !this.skipping(`sell:${i}`) && junk.some((e) => offerFor(p.trade, e.item) > 0));
-    // (Out on the first visit to Phobos, home to sell only once the pack's all but full: home's a beacon stone and a seal back
-    // away, and a run that went home with the Redoubt in hand stopped to take the square's offers. src/folk/first-visit.js.)
-    const visiting = this.firstVisit(m);
     // (A camp's sutler nearer than the town, src/folk/shops.js sutler: the pack's emptied there, where the work is.)
     // (A pack that's all but full of what it keeps isn't a reason to walk off with one thing to sell: room < 10 with a
     // single piece of junk had it back at the sutler after every fight.)
@@ -2611,7 +2627,7 @@ export class Brain {
     // (But a word with someone who stands down a delve, the sewer-keepers, the princess, the Librarian's household, first:
     // delveTalk. And a quest that wants a ward gone into from this one goes on through its gate: warrensJob, delveWay.)
     if (inDungeon(m.x, m.z)) return this.mode === 'dungeons' ? this.dungeonJob(m) || warrensJob(this, m) : (questing && this.delveTalk(m)) || warrensJob(this, m, this.delveWants(m));
-    // (Not out on the first visit to Phobos: the only one hiring is in Bellmourn, and the Redoubt's gone into alone.)
+    // The only one hiring is in Bellmourn, a long way from the first visit.
     // (Not while there's a quest's work within reach of where it stands: it used to leave a camp half done to walk home
     // and hire, or to go down the Warrens. nearWork.)
     const busy = questing && !m.town && !!this.nearWork(m, 500);
@@ -2627,39 +2643,15 @@ export class Brain {
     const delve = questing && !busy && !owedNear && !hubHeld && warrensJob(this, m, this.delveWants(m), this.delveOwed());
     // (But travellers under attack on the road ahead, or a world boss being fought close by, before a walk to a delve: over
     // in a minute or two either way. A live run rode off to the Redoubt with the travellers sixty metres ahead.)
+    // Check the next stretch before committing to a cross-country portal.
+    // A run explicitly requested from the dungeon menu has its own priority above.
+    if (delve && !wantsTown && this.jobDist(delve, m) > 1200 && !visiting) {
+      const local = this.nearWork(m, 900) || this.offerJob(m, null, 600);
+      if (local) return local;
+    }
     if (delve && !wantsTown) { const w = this.wildJob(m); return w && /^wild:(rescue|boss):/.test(w.why) && this.jobDist(w, m) < 200 ? w : delve; }
     // (Lisandra's door east open to it, and not yet through: a party hired first, so they come through with it. hireJob.)
     if (questing && !Q.state(FIRST_VISIT[0]) && Q.needsMet(FIRST_VISIT[0])) { const h = hireJob(this, m, true); if (h) return h; }
-    // Out at Phobos on the first visit (src/folk/first-visit.js): Wenna's work, all of it, before anything a country away,
-    // and her offers taken as they come (she's there on the Sill, by the door home). And back home through the door, the
-    // word with Lisandra before the town's own errands and offers.
-    if (visiting) {
-      // (Whichever's nearest, the work or a word: Fennick's three yards down in the city are each told to Wenna up on the
-      // Sill, and taken in order it walked up to her after each, five minutes there and back, with the next yard a street
-      // away. All the work first, it went from the Gibbet Field down into the city, back up for the carrion, and down again.)
-      const jobs = [];
-      for (const id of FIRST_VISIT) {
-        const s = Q.state(id);
-        if (!s || s.stage === 'done' || this.skipping(`q:${id}`)) continue;
-        const job = this.questJob(id, m, LEVEL_OF[id]);
-        if (job) jobs.push(job);
-      }
-      // (Keeping to the one it's at unless another's a good deal nearer: leaving Fennick, two yards about as far off, it
-      // turned from one to the other and back as it walked.)
-      if (jobs.length) {
-        const best = jobs.reduce((a, b) => (this.jobDist(a, m) <= this.jobDist(b, m) ? a : b)), cur = jobs.find((j) => j.why === this.job?.why && j.kind === this.job?.kind);
-        return cur && this.jobDist(best, m) > this.jobDist(cur, m) * 0.7 ? cur : best;
-      }
-      const offer = this.offerJob(m, FIRST_VISIT);
-      if (offer) return offer;
-      // (Just through the door, with its word with Wenna still to have and her not placed yet for a second or two: it keeps
-      // by her on the Sill, not off home by the seal to grind the woods. A run went straight back through the Sill's seal.)
-      if (questing && Q.state(FIRST_VISIT[0])?.stage === 'active' && dist(m.x, m.z, SILL_DOOR.x, SILL_DOOR.z) < 200 && !this.skipping('sill')) {
-        if (!this.sillSince || this.t - this.sillSince > 120) this.sillSince = this.t;
-        if (this.t - this.sillSince > 60) this.giveUp('sill', 300);
-        else return { kind: 'go', why: 'sill', x: SILL_DOOR.x, z: SILL_DOOR.z, r: 6, say: 'On the Sill, by Wenna.' };
-      }
-    }
     // In the town, its errands: the quest talk first (only when it's on the quests), then the shops.
     // (Home to sell on the first visit: selling, not the town's offers. Wenna's work comes first.)
     const errand = this.errand(m, m.town || wantsTown || townDist(m.x, m.z) < 60, questing && !visiting);
@@ -2695,68 +2687,17 @@ export class Brain {
     // so the camp's whole round is in hand before it sets out. It used to take only what the one it was sent to had, and
     // came back for the other's when everything else in the land was done.)
     if (questing && !visiting && !m.town) { const by = this.offerJob(m, null, 120); if (by) return by; }
-    let near1 = null, nd1 = Infinity, low1 = null, lowLvl = 0, lowD = Infinity, mid1 = null, midD = Infinity;
-    for (const [id, lvl] of PLAN_ALL) {
-      const s = Q.state(id), st = Q.step(id);
-      if (!s || s.stage === 'done' || this.skipping(`q:${id}`)) continue;
-      const ready = st?.talk || st?.back || (st?.bring && (pack.mats[st.bring] || 0) >= st.n) || (s.stage === 'making' && this.o.town.day >= s.ready);
-      if (!ready) continue;
-      const job = this.questJob(id, m, lvl);
-      if (!job) continue;
-      const d = this.jobDist(job, m);
-      if (d < nd1) { nd1 = d; near1 = job; }
-      // (The first of them in the plan's order, the lowest level's, and the nearest of that level: for when none is near.)
-      if (!low1 || (lvl === lowLvl && d < lowD)) { low1 = job; lowLvl = lvl; lowD = d; }
-      // (And a word that's the end of an errand already under way, its fight on the road done: the nearest such.)
-      if (st?.talk && s.step > 0 && d < midD) { mid1 = job; midD = d; }
-    }
-    // (A hand-in close by waits while another quest's work is as close: a camp's work is done in one round, the lair, the
-    // den past it and the things lying round the den, and then all of it told. Each used to be its own walk out and back.)
-    if (near1 && nd1 < 500) return this.nearWork(m, 450) || near1;
-    // (None near: the lowest level's, not the nearest as the crow flies. With an errand in hand for each road out of
-    // Bellmourn, the nearest took it from one spoke's end across the town to the next and back.)
-    // (But an errand half done is finished first, when its end is within a kilometre: with the goat on the Gallows Road
-    // down and Thornwick 700 m on, it turned round for a lower word three kilometres behind.)
-    if (mid1 && midD < 1000) return mid1;
-    if (near1 && low1) near1 = low1;
-    // (A hand-in a country away waits while there's a quest's work close by: the hunt over the hedge before the road home.)
-    if (near1) {
-      let work = null;
-      for (const [id, lvl] of PLAN_ALL) {
-        const s = Q.state(id);
-        if (!s || s.stage === 'done' || this.skipping(`q:${id}`)) continue;
-        const job = this.questJob(id, m, lvl);
-        if (!job || job === near1 || job.quest === near1.quest) continue;
-        if (this.jobDist(job, m) < 500) return job;
-        // (And far work it's of a level for, the lowest first, before a far word: the rest of the ring round Bellmourn
-        // before the errand on from any one camp of it. A word that leads on is for when the work in hand is done.)
-        // (Not across the map, though: past 1.2 km it's the hand-in first, and the work from there.)
-        if (!work && (job.kind === 'hunt' || job.kind === 'go') && this.jobDist(job, m) < 1200) work = job;
-      }
-      return work || near1;
-    }
+    const next = this.questRound(m);
+    if (next.near) return next.near;
+    if (next.ready) return this.beforeLongWalk(m, next);
     // The black knight on the cathedral's steps, once it's strong enough for him. (But not out of a camp's work in hand: in
     // the Fells it left the Beacon's work at level 12 for a walk of 2.3 km to him. He keeps till that's done.)
     if (this.blackKnight(this.snap) && !busy && !owedNear && !hubHeld && m.own >= BOSS_LEVEL + (this.bump['boss:black'] || 0) && !this.skipping('boss:black') && !(isNight(m.hour) && m.own < BOSS_LEVEL + 4)) {
       return { kind: 'boss', why: 'boss:black', say: 'To the cathedral steps: the black knight.' };
     }
-    // The quests, in order; but one whose work is close by (within half a kilometre) before one that's a country away.
-    let first = null;
-    for (const [id, lvl] of PLAN_ALL) {
-      const s = Q.state(id);
-      if (!s || s.stage === 'done' || this.skipping(`q:${id}`)) continue;
-      const job = this.questJob(id, m, lvl);
-      if (!job) continue;
-      if (this.jobDist(job, m) < 500) return job;
-      first ||= job;
-    }
-    // (Out in the land with work in hand at this hub that's a level off yet, or a step that waits on the dark coming
-    // within a few hours: the lairs round about meanwhile, not the long road somewhere else. It left a camp for the woods
-    // round Bellmourn three kilometres back, or for the next country, a few hundred xp short; and a night step at a road's
-    // end was never come back for.)
-    const hold = questing && (!first || this.jobDist(first, m) > 1200) && this.holdHere(m);
+    if (next.job) return this.beforeLongWalk(m, next);
+    const hold = questing && this.holdHere(m);
     if (hold) return hold;
-    if (first) return first;
     // Quests not yet taken: to their givers.
     const offer = this.offerJob(m);
     if (offer) return offer;
@@ -2779,7 +2720,7 @@ export class Brain {
   // The level a quest's work is taken up at: a level short of its own, as a quest is set up to two over its lair or den
   // and there's a party along (at Marchfoot at 16 it walked four minutes round empty lairs for a quest of 17); its own and
   // more once it's been driven off from it (bump).
-  need(id, lvl) { const b = this.bump[`q:${id}`]; return b ? lvl + b : lvl - 1; }
+  need(id, lvl) { if (FIRST_VISIT.includes(id)) return 1; const b = this.bump[`q:${id}`]; return b ? lvl + b : lvl - 1; }
 
   // A quest in hand from a giver within 900 m, of a level it's up to, whose next step isn't down a dungeon (and that it
   // hasn't given up on): that camp's work comes before a dungeon's.
@@ -3006,6 +2947,48 @@ export class Brain {
     const w = giver >= 0 && this.o.townUI?.whereOf?.(giver);
     return Math.max(700, w && Number.isFinite(a?.x) && Number.isFinite(a?.z) ? dist(w.x, w.z, a.x, a.z) + 150 : 0);
   }
+  // Compare the walk to each available step, including a single unlocked
+  // seal crossing. The full road search runs only for the chosen step.
+  questRound(m) {
+    const Q = this.o.townUI.quests, awake = this.o.lands?.awake;
+    const seals = awake?.size > 1 && !m.below && !this.skipping('seals') ? SEALS.filter(s => awake.has(s.key)) : [];
+    const from = seals.reduce((d, s) => Math.min(d, dist(m.x, m.z, s.x, s.z)), Infinity);
+    let best = Infinity, job = null, near = null, local = Infinity, ready = false;
+    for (const [id, lvl] of PLAN_ALL) {
+      const state = Q.state(id);
+      if (!state || state.stage === 'done' || this.skipping(`q:${id}`)) continue;
+      const candidate = this.questJob(id, m, lvl);
+      if (!candidate) continue;
+      const direct = this.jobDist(candidate, m);
+      const talk = candidate.kind === 'talk';
+      if (talk) ready = true;
+      // Finish nearby work in one sweep before returning to the giver.
+      if (direct < 500) {
+        const cost = direct * (id === this.job?.quest ? 0.85 : 1) + (talk ? 450 : 0);
+        if (cost < local) { local = cost; near = candidate; }
+        continue;
+      }
+      let walk = direct;
+      if (!candidate.below && from + 30 < direct) {
+        for (const s of seals) walk = Math.min(walk, from + 30 + this.jobDist(candidate, s));
+      }
+      // Prefer finishing a trip already under way. Level and plan order
+      // settle close calls but cannot send a low-level errand across the map.
+      const score = walk * (id === this.job?.quest ? 0.85 : 1)
+        + Math.min(180, Math.max(0, m.lvl - lvl) * 15)
+        - (talk && state.step > 0 ? 100 : 0);
+      if (score < best) { best = score; job = candidate; }
+    }
+    return { near, job, ready, cost: best };
+  }
+
+  beforeLongWalk(m, next) {
+    if (!next.job || next.cost <= 1200) return next.job;
+    // Take work in this district first. Keep the long trip as a fallback
+    // so the last distant quest can always be completed.
+    return this.offerJob(m, null, 800) || this.holdHere(m) || next.job;
+  }
+
   jobDist(job, m) {
     if (job.kind === 'talk') { const w = this.o.townUI.whereOf(job.who); return w ? dist(m.x, m.z, w.x, w.z) : 1e9; }
     if (job.spots?.length) return Math.min(...job.spots.map(([x, z]) => dist(m.x, m.z, x, z)));
@@ -3144,10 +3127,35 @@ export class Brain {
     return !(w.busy === 12 || w.busy === 13) && (w.level | 0) <= 0 && w.y < 2.2;
   }
 
-  // Out on the first visit to Phobos (src/folk/first-visit.js): Lisandra's door taken (from the moment it's taken: the
-  // city's own givers stand about the Sill too, and Wenna's first) and the way home not yet, and either within a mile and
-  // a half of the Sill or with any of its quests in hand: home by the beacon stone to sell, back out to the Sill after, not
-  // off on Bellmourn's own (a run went home with the Redoubt in hand, took the pines and a party, and came back two levels up).
+  // Take Fennick's offers together. Clear the yards in street order and make
+  // one trip back to Wenna, even when a payment is nearer than the next yard.
+  visitJob(m) {
+    const { townUI } = this.o, Q = townUI.quests;
+    let work = null, retry = null, payment = null;
+    for (const id of FIRST_VISIT) {
+      if (Q.done(id)) continue;
+      const st = Q.step(id), giver = QUESTS[id].giver;
+      if (!st && (!Q.needsMet(id) || Q.droppedLately?.(id, DROP_REST))) continue;
+      const who = st ? st.talk : giver, i = who ? this.personIndex(who) : -1;
+      const post = townUI.people[i]?.post;
+      let job;
+      if (post && (!townUI.whereOf(i) || this.skipping(`p:${i}`))) {
+        // The town thread can still be placing the two posted speakers after a teleport.
+        job = { kind: 'go', why: 'post', quest: id, x: post[0], z: post[1], r: 3, say: 'To ' + townUI.people[i].name + '.' };
+      } else if (!st) {
+        job = this.talkJob(i, 'offer', QUESTS[id].title);
+        if (job) job.offer = id;
+      } else job = this.questJob(id, m, LEVEL_OF[id]);
+      if (!job) continue;
+      if (!st) return job;  // Pick up any offers missed in an interrupted conversation.
+      if (st.talk === 'fv_wenna' && giver === 'ph_penny') payment = job;
+      else if (this.skipping(`q:${id}`)) retry ??= job;
+      else work ??= job;
+    }
+    return work || retry || payment;
+  }
+
+  // From taking Lisandra's door until reporting back in Bellmourn.
   firstVisit(m) {
     const Q = this.o.townUI.quests, last = FIRST_VISIT[FIRST_VISIT.length - 1];
     return !!Q.state(FIRST_VISIT[0]) && !Q.done(last) && (dist(m.x, m.z, SILL_DOOR.x, SILL_DOOR.z) < 1500 || FIRST_VISIT.some((id) => Q.state(id)?.stage === 'active'));
@@ -3185,14 +3193,21 @@ export class Brain {
   errand(m, here, quests = true) {
     if (!here) return null;
     const { townUI, pack } = this.o, Q = townUI.quests;
-    // (The quests' own talk in the town comes through questJob and offerJob: those first, wherever it is.)
+    // Going home to sell is not a reason to chase a villager across
+    // the map. Leave remote conversations to the normal route planner.
+    let nearby = null, nearest = 320;
     if (quests) for (const [id] of PLAN_ALL) {
       const s = Q.state(id), st = Q.step(id);
       if (!s || s.stage === 'done') continue;
       const q = QUESTS[id], giver = this.personIndex(q.giver);
       const talkTo = st?.talk ? this.personIndex(st.talk) : (st?.back || (st?.bring && (pack.mats[st.bring] || 0) >= st.n) || (s.stage === 'making' && this.o.town.day >= s.ready)) ? giver : -1;
-      if (talkTo >= 0 && talkTo < PEOPLE.length && !this.skipping(`p:${talkTo}`) && this.reachable(talkTo)) return { ...this.talkJob(talkTo, 'quest', `${q.title}: to ${townUI.people[talkTo].name}.`), quest: id };
+      if (talkTo < 0 || talkTo >= PEOPLE.length || this.skipping(`q:${id}`) || this.skipping(`p:${talkTo}`) || !this.reachable(talkTo)) continue;
+      const person = townUI.whereOf(talkTo), distance = dist(m.x, m.z, person.x, person.z);
+      if (distance >= nearest) continue;
+      nearest = distance;
+      nearby = { ...this.talkJob(talkTo, 'quest', `${q.title}: to ${townUI.people[talkTo].name}.`), quest: id };
     }
+    if (nearby) return nearby;
     const offer = quests && this.offerJob(m);
     // (Work to be had here in the town, that is: from someone a country away it waits its turn in choose(), after the
     // work in hand. Any giver at all used to count while it was within 140 m of the square, so on its way west to one
@@ -3404,7 +3419,7 @@ export class Brain {
     else if (f.d < S.best - 1.5) { S.best = f.d; S.t = this.t; }
     else if (this.t - S.t > 12 || this.noWay) { this.noWay = null; this.giveUp(`seek:${f.id}`, 60); this.seekOn = null; this.halt(); return false; }
     this.say(`${what}: after ${this.foeName(f)}.`);
-    this.goTo(f.x, f.z, 2, true);
+    this.goTo(f.x, f.z, 2, true, false, false, null, f.y);
     return true;
   }
 
@@ -3433,8 +3448,10 @@ export class Brain {
     const here = delveOf(m.x, m.z);
     const list = finishedDungeons(this.o.townUI, this.o.game, here?.key);
     if (!list.length) return null;
-    // (Down one of them already, as it's set to runs: that one's the run, before any other.)
-    if (here && list.some((d) => d.key === here.key) && this.runKey !== here.key) { this.runKey = here.key; this.runState = null; }
+    // Lower, Middle and High Ward share a portal with several deeper runs.
+    // Preserve the destination while crossing an open chain of linked wards.
+    const target = this.runKey && delveByKey(this.runKey);
+    if (here && this.runKey !== here.key && !(target?.within && delveWay(here, target, this.gateOpen))) { this.runKey = here.key; this.runState = null; }
     let at = list.findIndex((d) => d.key === this.runKey);
     if (at < 0) { at = 0; this.runKey = list[0].key; this.runState = null; }
     for (let i = 0; i < list.length; i++) {
@@ -3450,8 +3467,9 @@ export class Brain {
     // (With a party fit to go down: hireJob, before this, sees to one if it can pay. Down one already, that one.)
     const P = this.o.game.party, here = delveOf(m.x, m.z);
     // (Down the ward it's gone into from, the Lower for the Middle: on through its gate. doWarrens.)
-    if (here && here.key !== d.key && delveByKey(d.key)?.within !== here.key) return null;
-    if (!here && !P?.fit()) return null;
+    const target = delveByKey(d.key);
+    if (here && here.key !== d.key && !(target?.within && delveWay(here, target, this.gateOpen))) return null;
+    if (!here && (!P?.fit() || !delveWay(null, target, this.gateOpen))) return null;
     return { kind: 'warrens', why: `run:${d.key}`, delve: d.key, run: d.key, say: `Dungeon runs, ${lap}: ${here ? `down ${lower(d.name)}` : `to ${lower(d.name)}, with the party`}.` };
   }
 
@@ -3595,7 +3613,7 @@ export class Brain {
     }
     this.face = null;
     // (Close, with a wall between: on round to them, as near as a body can stand.)
-    this.goTo(w.x, w.z, near ? 0.5 : 1.4, d > 12, true, false, (w.beyond ? m.y : w.y ?? m.y) + 1.2);
+    this.goTo(w.x, w.z, near ? 0.5 : 1.4, d > 12, true, false, (w.beyond ? m.y : w.y ?? m.y) + 1.2, w.beyond ? null : w.y);
     // (No way to them at all: upstairs, shut in. Later.)
     if (this.noWay) { this.noWay = null; this.giveUp(`p:${j.who}`, 240); this.job = null; }
   }
@@ -3728,22 +3746,29 @@ export class Brain {
   // Walks to (x, z): by the nav worker's paths on its ground, by the roads and the seals beyond it.
   // touch: the height of something there it means to put a hand to or have a word with (a chest, someone): its path then
   // ends where there's nothing between it and that, or there's no way.
-  goTo(x, z, near = 1, run = true, person = false, below = false, touch = null) {
+  goTo(x, z, near = 1, run = true, person = false, below = false, touch = null, floorY = null) {
     this.useGoal = true;
     const g = this.goal;
     // (The same errand only if it's the same place, or someone who's moved a little. Anything else within a few strides is
     // somewhere else: it used to keep walking to whoever stood outside a door when it meant the chest just inside it.)
-    if (!g || dist(g.x, g.z, x, z) > (person ? 2.5 : 0.75) || !!g.person !== person || !!g.below !== below || (g.touch === null) !== (touch === null)) {
-      this.goal = { x, z, near, run, t: this.t, below, touch, person };
+    const y = Number.isFinite(floorY) && inEast(x, z) ? floorY : null;
+    if (!g || (g.y == null) !== (y == null) || (y != null && Math.abs(g.y - y) > 1.5) || dist(g.x, g.z, x, z) > (person ? 2.5 : 0.75) || !!g.person !== person || !!g.below !== below || (g.touch === null) !== (touch === null)) {
+      this.goal = { x, y, z, near, run, t: this.t, below, touch, person };
+      // A different door or landing must never inherit a detour or a
+      // prefetched path from the previous destination.
+      this.loc = this.pre = this.eastWay = this.eastPre = this.probeDir = null;
+      if (this.stuck && g && dist(g.x, g.z, x, z) > 6) Object.assign(this.stuck, { t: 0, n: 0, act: 0, anchor: null });
       this.macro = null; this.sub = null; this.subFor = null; this.noWay = null;
-    } else { g.near = near; g.run = run; g.touch = touch; g.x = x; g.z = z; }
+    } else { g.near = near; g.run = run; g.touch = touch; g.y = y; g.x = x; g.z = z; }
   }
 
   walk(dt, m) {
     const g = this.goal;
     if (!g || !this.useGoal || this.fighting) return;
     const d = dist(m.x, m.z, g.x, g.z);
-    if (d < g.near) { this.halt(); return; }
+    // The same x,z can be a street, bridge and tower landing in Phobos.
+    const rightFloor = g.y == null || Math.abs(m.y - g.y) < 1.6;
+    if (rightFloor && d < g.near) { this.halt(); return; }
     // In the Test Dungeon: by its own field, the door as the sim last said (src/core/testhall.js HallNav).
     if (inHall(m.x, m.z) && inHall(g.x, g.z)) {
       const [ux, uz] = (this.hallNav ||= new HallNav()).flow([0, 0], m.x, m.z, g.x, g.z, this.t);
@@ -3779,7 +3804,7 @@ export class Brain {
       const N = this.macro[1];
       return !!q.road && !!N && !N.seal && dist(m.x, m.z, N.x, N.z) < dist(q.x, q.z, N.x, N.z) && segNear(q.x, q.z, N.x, N.z, m.x, m.z) < (m.surf ? 14 : 8);
     };
-    while (W && !W.seal && (dist(m.x, m.z, W.x, W.z) < reach(W) || swept(W) || past(W))) { this.legFrom = this.macro.shift(); this.sub = null; W = this.macro[0]; }
+    while (W && !W.seal && (W !== g || rightFloor) && (dist(m.x, m.z, W.x, W.z) < reach(W) || swept(W) || past(W))) { this.legFrom = this.macro.shift(); this.sub = null; W = this.macro[0]; }
     if (!W) { this.halt(); return; }
     if (W.seal) {
       if (dist(m.x, m.z, W.x, W.z) < 2.2) { this.useSeal(W); return; }
@@ -3905,7 +3930,11 @@ export class Brain {
       else if ((pr.walked += dt) > 30) { this.progress = null; this.lost(); return; }
       const sx = hx, sz = hz, far = Math.min(L, 45), aim = [m.x + hx * far, m.z + hz * far];
       const lp = this.loc;
-      if (!lp || (!lp.pending && (lp.leg !== W || this.t - lp.t > 6 || dist(m.x, m.z, lp.to[0], lp.to[1]) < 5))) {
+      if (lp?.leg !== W) {
+        this.probeDir = this.probeAsk = null;
+        this.probeT = 0;
+      }
+      if (lp?.leg !== W || (!lp.pending && (this.t - lp.t > 6 || dist(m.x, m.z, lp.to[0], lp.to[1]) < 5))) {
         // (On the same leg, with a stretch in hand: the next asked for from a point on down it, and joined on there, as the
         // town's paths are, so it doesn't come back starting from a few metres behind it.)
         const old = lp?.leg === W && !lp.here && lp.pts?.length > 1 ? lp.pts : null, S = old && aheadOn(old, m, AHEAD_ASK);
@@ -3928,7 +3957,10 @@ export class Brain {
       } else {
         if ((this.probeT -= dt) <= 0) {
           this.probeT = 0.25;
-          this.nav.ask('probe', { x: m.x, z: m.z, y: m.y + 0.2, hx, hz, look: 5 }).then((r) => { this.probeDir = r; });
+          const probe = this.probeAsk = { leg: W };
+          this.nav.ask('probe', { x: m.x, z: m.z, y: m.y + 0.2, hx, hz, look: 5 }).then((r) => {
+            if (this.probeAsk === probe && this.loc?.leg === W && this.goal === g) this.probeDir = r;
+          });
         }
         if (this.probeDir && this.probeDir[2] > 0.5) { hx = this.probeDir[0]; hz = this.probeDir[1]; }
       }
@@ -3944,7 +3976,7 @@ export class Brain {
 
   // In City State Phobos and Castle Velscour, to W: by the east's own walking map (src/sim/east-nav.js), over its streets,
   // up its stairs and along its decks and bridges, one over another, as the nav thread walks it out a few tens of metres at a
-  // time; its doors opened on the way (phDoor). False till the first way's in (it goes on across country meanwhile). With
+  // time; its doors opened on the way (phDoor). Wait for a safe route. With
   // no way there three times running, it's lost: whatever it was after is left.
   eastWalk(dt, m, W, g, d) {
     // (Come to a new leg: the way to it asked for already, from where the last leg ended, as it came up to that. eastPre.)
@@ -3965,7 +3997,7 @@ export class Brain {
     // (How much of the way it has is walked out: the points before the first of the long way's.)
     let left = 0;
     if (P0) { let x = m.x, z = m.z; for (const p of P0) { if (p[2] === 2) break; left += dist(x, z, p[0], p[1]); x = p[0]; z = p[1]; } }
-    if (!E?.pending && (!P0 || this.t - E.t > 7 || (left < 14 && P0.some((p) => p[2] === 2)) || dist(W.x, W.z, E.to[0], E.to[1]) > 2.5)) {
+    if ((E?.leg !== W || !E.pending) && (!P0 || this.t - E.t > 7 || (left < 14 && P0.some((p) => p[2] === 2)) || dist(W.x, W.z, E.to[0], E.to[1]) > 2.5)) {
       const last = W === this.macro.at(-1), r = Math.max(0.5, (last ? g.near : W.r ?? 3.5) - 0.3);
       // (With a way in hand to the same place, the next is asked for from a point on down it, AHEAD_ASK metres on, and joined
       // on there: a way across the city takes the nav thread seconds to work out, and asked from where it stood, it came back
@@ -4001,15 +4033,11 @@ export class Brain {
       const E2 = this.eastWay, at = E2.at;
       if (!E2.ahead && at && this.eastRedo !== W && dist(m.x, m.z, at[0], at[1]) > 4 && dist(m.x, m.z, P[0][0], P[0][1]) > 6) { this.eastRedo = W; E2.pts = null; E2.t = -1e9; E2.at = null; this.halt(); return true; }
     }
-    // (A new leg with no way in yet: stood a while for it, not set off across country. Straight at the place, then the way
-    // coming in a second later round the other side of a yard or down a gate's flight, it turned back three to six metres,
-    // after every pick-up and every errand begun: the Outwall's round-3 run B. A second and a half, as it was, wasn't enough
-    // while the east's map came in, or for a long way over Phobos on a phone: off across country it went, and the way came
-    // in twelve metres behind it. EAST_WAIT.)
-    if (!P && this.eastWay?.leg === W && this.eastWay.pending && !P0 && this.t - this.eastWay.t < EAST_WAIT) { this.halt(); return true; }
     if (!P) {
       if ((this.eastMiss || 0) >= 3) { this.eastMiss = 0; this.eastWay = null; this.say('No way there from here.'); this.lost(); return true; }
-      return false;
+      // Never substitute a straight walk through the moat while the worker
+      // loads or retries a route.
+      this.halt(); return true;
     }
     // On to the next point once it's at it (at its height: a bridge over the street isn't the street), or has gone by it, or is
     // on down the stretch after it at that stretch's height (passWay); a point of the long way's, not walked out yet, once it's near.
@@ -4020,6 +4048,12 @@ export class Brain {
       if (passWay(P, m, this.prevPos, { r: 0.5, wide: 2, y: (p) => p[4] ?? m.y })) continue;
       if (P[0][2] === 2 && dist(m.x, m.z, P[0][0], P[0][1]) < 3) { P.shift(); continue; }
       break;
+    }
+    // A coarse waypoint can be across a bend in the bank. Wait for the
+    // checked half-metre path before following it near the moat.
+    if (P[0][2] === 2 && this.eastWay.pending) {
+      const k = cityIn(m.x, m.z);
+      if (k > 0.99 && k < 1.11) { this.halt(); return true; }
     }
     const [tx, tz] = P[0], k = dist(m.x, m.z, tx, tz);
     if (P.length === 1 && k < 0.35) { this.halt(); return true; }
@@ -4244,6 +4278,21 @@ export class Brain {
     this.look = dist(m.x, m.z, x, z) > 1.2 ? [x, z] : null;
   }
 
+  // Combat sidesteps, pickups and getting unstuck can override the path. Check
+  // the final input a stride ahead, allowing a raised floor (the drawbridge)
+  // and letting a player who switched auto on in water get back out.
+  keepDry(m) {
+    const a = this.auto;
+    if (!a.mx && !a.mz) return;
+    const c = Math.cos(this.o.input.yaw), s = Math.sin(this.o.input.yaw);
+    const x = m.x + (s * a.mz - c * a.mx) * 1.5, z = m.z + (c * a.mz + s * a.mx) * 1.5;
+    if (!wetMoat(x, z) || wetMoat(m.x, m.z, m.y)) return;
+    if (m.y > terrainHeight(m.x, m.z) + 1 && !wetMoat(x, z, m.y)) return;
+    a.mx = a.mz = 0;
+    a.run = false;
+    this.eastWay = null;
+  }
+
   motor(dt, m) {
     const inp = this.o.input, a = this.auto;
     const w = this.want;
@@ -4393,13 +4442,17 @@ export class Brain {
     if (S.t < 1.4) return;
     const moved = dist(S.x, S.z, m.x, m.z);
     S.t = 0; S.x = m.x; S.z = m.z;
-    if (moved > 1.2) { S.n = Math.max(0, S.n - 1); return; }
+    // Side-stepping around the same obstacle used to count as progress
+    // and reset the retry counter after every second attempt.
+    if (S.anchor && dist(S.anchor.x, S.anchor.z, m.x, m.z) > 6) { S.n = 0; S.anchor = null; }
+    if (moved > 1.2) return;
+    S.anchor ||= { x: m.x, z: m.z };
     S.n++;
     const door = g.nearDoor;
     // (One of Phobos's: by its own doors, src/items/phobos-doors.js.)
     if (door?.ph) { if (!g.phDoors.open.has(door.id)) { g.phDoors.toggle(door); return; } } else if (door && !door.open && !g.locked(door)) { g.doors.toggle(door); return; }
     if (S.n === 1 || S.n === 4) { this.o.shared.input[INPUT.JUMP] += 1; return; }
-    if (S.n === 2 || S.n === 5) { S.act = 2; S.actT = 0.8; S.side = Math.random() < 0.5 ? -1 : 1; return; }
+    if (S.n === 2 || S.n === 5) { S.act = 2; S.actT = 0.8; S.side = S.n === 5 ? -S.side : (Math.random() < 0.5 ? -1 : 1); return; }
     if (S.n === 3 || S.n === 6) { S.act = 3; S.actT = 0.6; this.sub = null; this.subFor = null; this.loc = null; this.eastWay = null; return; }
     if (S.n >= 8) { S.n = 0; this.lost(); }
   }
@@ -4412,7 +4465,10 @@ export class Brain {
     // out of the corner on a finer grid of its own, and the motor takes it.)
     const S = this.stuck, was = this.lostAt;
     if (was && this.t - was.t < 120 && dist(was.x, was.z, S.x, S.z) < 1.5 && !this.escapePts) {
-      this.nav.ask('escape', { x: S.x, z: S.z }).then((pts) => { if (pts?.length) { this.escapePts = pts; this.escapeUntil = this.t + 12; } });
+      const x = S.x, z = S.z;
+      this.nav.ask('escape', { x, z }).then((pts) => {
+        if (pts?.length && dist(x, z, S.x, S.z) < 2) { this.escapePts = pts; this.escapeUntil = this.t + 12; }
+      });
     }
     this.lostAt = { x: S.x, z: S.z, t: this.t };
     if (j?.kind === 'talk') this.giveUp(`p:${j.who}`, 120);
