@@ -1,37 +1,26 @@
 # The first visit to Phobos
 
-The owner's ask (2026-11-20): within the first fifteen minutes of the game, Lisandra sends you to City State Phobos for the
-first time. Out there you run a few quests, including monster hunting and a small overworld dungeon, still fairly big and
-full of Velscour's Knights and other things worth seeing early. Then you go back to Bellmourn and carry on.
+Lisandra opens the door of candles after Bram's errand or twelve minutes of play. You and your party arrive
+five metres from Wenna Coyle, facing her with the Drawbridge Gate behind her. The first crossing sets the clock
+to eight in the morning and wakes the Sill's fast-travel seal.
 
 ## How it runs
 
-| Quest | Giver | What | Level | Pays |
-|---|---|---|---|---|
-| A Door in the East (`the_door_east`) | Lisandra | Once Bram's first errand (`bed_and_bell`) is done, she opens a **door of candles** (violet fade, `src/ui/folk.js lisDoor`) and you, with your party, are set down on the Sill above Phobos at eight in the morning (the next morning, if it's past eight: `PHOBOS_FIRST_HOUR` in `src/main.js`), so the city's streets are full when you first walk down into them. The Sill's seal wakes, so you can travel back. Talk to Wenna. | 1 | 30 g, 60 xp |
-| The Gibbet Field (`fv_gibbet_field`) | Wenna | Put down the eight hanged debtors walking under the gibbets on the plain (lair `sill_gibbets`, level 3, new `gibbets` lair dress: the hanged in the cages, the fallen ones' dead beside them). | 3 | 45 g, 110 xp |
-| Carrion on the Sill (`fv_carrion`) | Wenna | Kill five carrion birds (lair `sill_carrion`, now level 4, was 20; nests in the perches, a picked body under them). | 3 | 45 g, 80 xp |
-| The Way Down (`fv_the_way_down`) | Wenna Coyle | Walk in through the Drawbridge Gate and the Barbican to the Chainmarket (overheard lines on the way), then find Fennick Lowe of the Pennyless. | 3 | 40 g, 100 xp |
-| The Toll's Runners (`fv_toll_runners`) | Fennick Lowe (after the way down) | Kill five red goblins, TOLL-RUNNERS, in a back court north of the Barbican's square (lair `ph_toll_runners`, level 3), then tell Wenna: she and Fennick keep the one purse. | 3 | 30 g, 50 xp |
-| The Chain-Thieves (`fv_chain_thieves`) | Fennick Lowe | Kill five kobolds, CHAIN-THIEVES, in the yard behind Chainmarket's stalls (lair `ph_chain_thieves`, level 3), then tell Wenna. | 3 | 30 g, 50 xp |
-| Under the Rookeries (`fv_gutter_nest`) | Fennick Lowe | Kill four GUTTER SPIDERS come up out of the West Drains into a yard north of the drain's mouth in the Rookeries (lair `ph_gutter_nest`, level 4), then tell Wenna. | 4 | 35 g, 60 xp |
-| The Redoubt under the Sill (`fv_the_redoubt`) | Wenna (after the Gibbet Field and the carrion: the last of hers) | Go into **the Redoubt under the Sill**, past his two gate-wards (lair `redoubt_gate`), and kill Knight-Commander Rothgar. | 4 | 120 g, 200 xp, staff "Wenna's Lamp-Iron" |
-| The Candle Door (`fv_home`) | Wenna (once the Redoubt's broken and Fennick's three are done) | She opens Lisandra's door back; you're set down a stride from Lisandra in Bellmourn and tell her what you saw. | 4 | 60 g, 80 xp, a scroll |
+| Quest | Giver | What to do | Reward |
+|---|---|---|---|
+| A Door in the East (`the_door_east`) | Lisandra | Step through the candle door and talk to Wenna by the drawbridge. | 30 g, 60 XP |
+| Through the Drawbridge Gate (`fv_the_way_down`) | Wenna | Cross the bridge, visit the Barbican and Chainmarket, then find Fennick in the Cinder Quarter. | 40 g, 290 XP, Wenna's Lamp-Iron |
+| The Chain-Thieves (`fv_chain_thieves`) | Fennick | Kill five chain-thieves behind Chainmarket. | 30 g, 50 XP |
+| Under the Rookeries (`fv_gutter_nest`) | Fennick | Kill four gutter spiders by the West Drains. | 35 g, 60 XP |
+| The Toll's Runners (`fv_toll_runners`) | Fennick | Kill five toll-runners near the Barbican. | 30 g, 50 XP |
+| The Candle Door (`fv_home`) | Wenna | Report all three yards to Wenna, take the door home and speak to Lisandra. | 60 g, 80 XP, a scroll |
 
-Wenna gives the hunts on the plain first, straight after the long look at the city, then the walk down into it, and the
-Redoubt last. The Redoubt is offered once the two hunts are done, so a player can go down it before the walk into the
-city. Auto-play has done it both ways.
+The three yards contain level 3–4 enemies away from the high-level haunts. Fennick offers all three jobs
+together. The two outdoor hunts' 190 XP and the old Redoubt staff now come from meeting Fennick, before
+the fighting starts. The Sill, its lairs and the Redoubt remain open for exploration. Loading an older save
+removes retired errands from the journal and tracker and preserves city progress and earned items.
 
-Fennick's three (the owner: "a few quests to kill enemies in certain parts of Phobos during the initial questing before
-returning to Bellmourn") are packs of the city's kinds made low for a new player, as the Sill's are (`xpScale` 0.4), in
-yards off the way in, well clear of the city's own haunts (level 24 and up) and of the streets the crowd walks.
-`streets: true` on their lairs: no lane is laid out to them (`tools/roads/lay.mjs`; the city's streets are their way), and on
-a phone they aren't dressed (`src/core/lair-dress.js`), so the land's corners stay inside a phone's. The door home waits on
-all three, and each is told to Wenna, so nobody on the Sill has to know what was done in the city without being told
-(`tests/quest-loop.test.mjs`).
-
-Rules are in `src/folk/first-visit.js` and the words in `src/folk/lines/first-visit.js`. Wenna is `fv_wenna`, a posted
-person on the Sill with `firstVisit: true`, a recoloured chandler body made by `tools/firstvisit/wenna_swap.py`.
+The rules live in `src/folk/first-visit.js` and the dialogue in `src/folk/lines/first-visit.js`.
 
 If you end up on the wrong side of the door, Lisandra and Wenna each offer it again while their quest is open (`root()`).
 
@@ -59,14 +48,9 @@ takes Lisandra's work, then Bram's errand, before any other offer in the square 
 her round of the givers starts at Bram (`questJob`; `src/ui/trail.js` leads a player the same way). A run that took every
 other offer first came to the door at a quarter past.
 
-On the visit, auto-play takes whichever of its first-visit work is nearest next, the fighting or a word (so it clears
-Fennick's three yards while it's down in the city, and hands in to Wenna while it's up on the Sill: taken in order it walked
-up to her after each yard; all the fighting first, it went down into the city from the Gibbet Field and back up for the
-carrion). A run from the door to the Candle Door home took 30 minutes. With ten cells or fewer free in its pack it leaves
-gear lying (`VISIT_LIGHT`), so it's never full enough to go home to sell. If it does go home to sell (three slots or fewer
-free), it only sells. It used to go home with the Redoubt in hand and take the square's offers. Time spent talking counts as getting
-nearer, so Wenna's long talk (her door and three offers in a row) no longer runs past the 75 s after which auto-play
-gives someone up for four minutes (`converse` in `src/ui/autobrain.js`).
+During the visit, `Brain.visitJob` picks up any missed offers before leaving Fennick and clears the yards in
+the order above. It postpones the return to Wenna until all the fighting is done. Seals, chests, side hunts,
+sales and unrelated dungeons can wait. With fewer than ten free cells in its pack it leaves gear lying.
 
 Through the door the first time, auto-play stops for the city's first-sight fly-by (`src/ui/firstsight.js`): five
 minutes, the owner's length. Its cameras keep outside the castle and above the spires now. The castle grew after they
@@ -79,13 +63,13 @@ fade, and it stayed up over the whole fly-by. Her list doesn't show the door twi
 While the visit is under way, the city's own (Fennick and the rest, `PHOBOS_RULES`) offer nothing. Their work is for level
 20 and up.
 
-Wenna's corner of the Sill (`src/core/sites.js sillCorner`) has:
+At the gate, Wenna's corner (`src/core/sites.js sillCorner`) has the following props.
 
 - her lean-to and oil casks
 - her lantern
 - the door's candles, a ring of stubs where you're set down
 
-## The Redoubt under the Sill
+## Optional exploration of the Redoubt under the Sill
 
 `src/core/delve-redoubt.js` (fights in `src/sim/redoubt-fights.js`) is a level-5 castle delve, gone into alone or not (`party: false`: no party needed, though a hired one comes along). Its
 portal is at the foot of the Sill's north cliff (9038, 262), facing the city; the delve box is at x 8620–8782, z
@@ -154,9 +138,8 @@ A boss's opening lesson is read by itself. Level-ups, finds and quest toasts wai
 
 ## Experience
 
-The first auto-played run went from level 3 to 13 over the first visit, 8 to 13 inside the Redoubt alone. Four things
-brought it down. The goal: home at five or six, to Bellmourn's own quests, which run from level 1 (the ones skipped to
-go through the door) to 9.
+The six quests award 590 XP in total. Combat experience comes from the three yards. For optional exploration,
+the following limits still apply.
 
 - **The Redoubt.** Its knights are the castle's, and a kill is worth what its kind is worth. So the delve has
   `xpScale: 0.1`, read by `src/main.js` gainXp for any delve that sets it. Its pay is 100 xp, not 900.
@@ -166,15 +149,13 @@ go through the door) to 9.
   Bellmourn's guard, two minutes after each load, paid 600 to a player standing in Phobos. Now a death more than
   `KILL_REACH` (90 m) from the player pays nothing. That is game-wide: your spells, your party and your summoned dead all
   fight well inside 90 m.
-- **The quests' rewards.** 630 xp for the six, not 1,710. That is under half of what the game's other quests at those
-  levels pay, because the kills out there are worth more.
 
 For pictures of the rooms, `bm.warrens('calm', { delve: 'redoubt' })` puts the delve's packs to sleep and counts them
 cleared (`src/sim/dungeon.js debug`), so the hurt-red of a fight isn't over every shot.
 
 ## Checks
 
-- `node --test tests/first-visit.test.mjs`
+- `node --test tests/first-visit.test.mjs tests/east-paths.test.mjs`
 - `node tools/dungeon/check.mjs redoubt`: walkable, 69,669 triangles
 - `node tools/autoplay/check.mjs`
 - `node tools/lands/check-vt.mjs`
@@ -182,7 +163,7 @@ cleared (`src/sim/dungeon.js debug`), so the hurt-red of a fight isn't over ever
 - `node tools/firstvisit/play.mjs <save.json> [port] [minutes] [name]` plays it with auto-play in a real Chrome off
   screen, from a save, logging every quest's state and taking a picture a minute.
 
-Auto-play: `FIRST_VISIT_LEVELS` is in its plan. Within 1.5 km of the Sill it does Wenna's work first, before anything a
+Auto-play: `FIRST_VISIT_LEVELS` is in its plan. Within 1.5 km of the gate it does Wenna's work first, before anything a
 country away, and hires nobody (the only hiring is in Bellmourn). Back through the door, it tells Lisandra before it takes
 the town's own errands and offers. It says "Step through." at the door.
 

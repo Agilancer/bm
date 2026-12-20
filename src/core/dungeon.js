@@ -220,7 +220,7 @@ const WARRENS = {
 export const DELVES = [WARRENS, BLACKVIGIL, DEEPS, VAULTS, SPOREHOLD, PLAYHOUSE, KINGSBARROW, ELDER, ...SEWERS, ...CASTLE, IRON_BARRACKS,
   // (The High Ward and the Deep Stacks, src/core/delve-highward.js; then the rest of the castle's dungeons, in two sets.)
   ...CASTLE_HIGH, ...CASTLE_DUNGEONS_A, ...CASTLE_DUNGEONS_B,
-  // (And the Redoubt under the Sill, met on the first visit to Phobos: src/core/delve-redoubt.js.)
+  // (And the optional Redoubt under the Sill: src/core/delve-redoubt.js.)
   REDOUBT];
 // The Free Company's posts at the later delves' portals: a quartermaster of its own on each terrace that has one (a delve's
 // post: who, and what they say of the place), to hire a party from where it's wanted. (src/core/heroes.js BROKERS has them

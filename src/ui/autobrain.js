@@ -63,7 +63,7 @@ import { MAX_EXTRA, slotPrice } from '../items/pack.js';
 import { CHANNEL } from '../items/beacon.js';
 import { PHOBOS_LEVELS } from '../folk/phobos-quests.js';
 import { DOOR_STEP, FIRST_VISIT, FIRST_VISIT_LEVELS, SILL_DOOR } from '../folk/first-visit.js';
-import { EAST_DOOR, inEast, onEast, intoEast } from '../sim/east-nav.js';
+import { EAST_DOOR, inEast, onEast, intoEast, wetMoat } from '../sim/east-nav.js';
 
 // The beacon stone (src/ui/beacon.js): used when the work's in Bellmourn and further off than BEACON_FAR, with nothing
 // within BEACON_CLEAR to break it off; while it's at work, it stands still for it unless something's within BEACON_HOLD.
@@ -204,7 +204,7 @@ const PLAN = [
   // City State Phobos's first (src/folk/phobos-quests.js): you come to it at about twenty.
   ...PHOBOS_LEVELS,
   // The first visit there, long before (src/folk/first-visit.js): through Lisandra's door (above, straight after Bram's
-  // errand), home at five or six.
+  // errand), and back through the candle door.
   ...FIRST_VISIT_LEVELS.slice(1),
 ];
 // (Taken on in the order of the levels they want.)
@@ -764,8 +764,8 @@ const AHEAD_ASK = 14;
 // (The motor's: turned from its next step by more than TURN_SLOW radians it slows, by more than TURN_STOP it stops and turns
 // first; its look led round a bend no more than LOOK_LEAD off its step.)
 const TURN_SLOW = 0.6, TURN_STOP = 1.35, LOOK_LEAD = 0.35;
-// (How long it stands for a new leg's way in the east, seconds: the east's map can take a few to come in.)
-const EAST_WAIT = 4.5, EAST_COLD = 4;
+// How many unanswered asks to allow while the east map loads.
+const EAST_COLD = 4;
 function aheadOn(P, m, k) {
   let x = m.x, z = m.z, run = 0, last = null;
   for (let i = 0; i < P.length; i++) {
@@ -1212,7 +1212,7 @@ export class Brain {
   // isn't kept clear of (avoid), whatever the lair's own level.
   questGround(m) {
     const j = this.job, id = j?.quest;
-    if (!id || !j.why?.startsWith('q:') || (j.kind !== 'hunt' && j.kind !== 'go') || m.lvl < questLevel(id)) return null;
+    if (!id || !j.why?.startsWith('q:') || (j.kind !== 'hunt' && j.kind !== 'go') || (m.lvl < questLevel(id) && !FIRST_VISIT.includes(id))) return null;
     const st = this.o.townUI?.quests?.step?.(id), k = st && (st.clear ? `outpost:${st.clear}` : st.gather || st.kill);
     if (typeof k !== 'string' || !(k.startsWith('lair:') || k.startsWith('outpost:'))) return null;
     const a = area(k);
@@ -1313,6 +1313,7 @@ export class Brain {
     if (!this.fighting && this.auto.block) { this.auto.block = false; this.guardT = 0; }
     this.letPassFor(dt, m);
     this.motor(dt, m);
+    if (inEast(m.x, m.z)) this.keepDry(m);
     // (Each as Settings allows: What auto-play sees to by itself, src/title.js AI_PARTS.)
     if ((this.gearT -= dt) <= 0 && !this.fighting) {
       this.gearT = 4;
@@ -2372,7 +2373,7 @@ export class Brain {
     }
     // A chest near by that it hasn't opened: every one, out in the land and in the town's houses (in at the door, and what's
     // in it picked up as it spills). On its own floor only: it doesn't take stairs.
-    if (!this.allow('aiChests')) return false;
+    if (!this.allow('aiChests') || (this.mode === 'quests' && this.firstVisit(m))) return false;
     let ch = null, cd = hunting ? 40 : m.town ? TOWN_CHEST : 14;
     // (The one it's already going for, it keeps going for: the way to a chest in a house starts by walking away from it, round
     // to the door, and with two about the same way off it would turn from one to the other and back for ever.)
@@ -2484,7 +2485,7 @@ export class Brain {
     const chosen = this.choose(m);
     let job = this.homeBy(chosen, m) || chosen;
     // (By a lair on the way: see viaLair.)
-    job = this.viaLair(m, job) || job;
+    if (!FIRST_VISIT.includes(job?.quest || job?.offer)) job = this.viaLair(m, job) || job;
     const key = job ? `${job.kind}:${job.why}:${job.who ?? ''}:${job.x ?? ''},${job.z ?? ''}` : '';
     // (Flipping between the same two jobs, back and forth, a few seconds each: the way to each leads it to where the other's
     // chosen. It keeps to the one it has for FLIP_HOLD seconds. A seal and a hunt's yard inside the Drawbridge Gate held it
@@ -2582,6 +2583,12 @@ export class Brain {
     const { townUI, pack } = this.o, Q = townUI.quests;
     // Set to fight: only that, wherever it is. (No seals, no town, no party to hire, no quests.)
     if (this.mode === 'fight') return this.fightJob(m);
+    // Stay on the visit before considering seals, a sale, or an unrelated dungeon.
+    const visiting = this.firstVisit(m);
+    if (visiting && this.mode === 'quests' && !inDungeon(m.x, m.z)) {
+      const job = this.visitJob(m);
+      if (job) return job;
+    }
     const near = (x, z) => dist(m.x, m.z, x, z);
     // A seal near the way that hasn't woken: a step onto it, for the way back.
     const lands = this.o.lands;
@@ -2598,9 +2605,6 @@ export class Brain {
     const room = this.freeCells();
     // (Only while there's someone open to buy it: at night the town's counters are shut, and it keeps at its work.)
     const buyer = junk.length > 0 && PEOPLE.some((p, i) => TRADES[p.trade]?.buys && this.o.townUI.isOpen(i) && !this.skipping(`sell:${i}`) && junk.some((e) => offerFor(p.trade, e.item) > 0));
-    // (Out on the first visit to Phobos, home to sell only once the pack's all but full: home's a beacon stone and a seal back
-    // away, and a run that went home with the Redoubt in hand stopped to take the square's offers. src/folk/first-visit.js.)
-    const visiting = this.firstVisit(m);
     // (A camp's sutler nearer than the town, src/folk/shops.js sutler: the pack's emptied there, where the work is.)
     // (A pack that's all but full of what it keeps isn't a reason to walk off with one thing to sell: room < 10 with a
     // single piece of junk had it back at the sutler after every fight.)
@@ -2623,7 +2627,7 @@ export class Brain {
     // (But a word with someone who stands down a delve, the sewer-keepers, the princess, the Librarian's household, first:
     // delveTalk. And a quest that wants a ward gone into from this one goes on through its gate: warrensJob, delveWay.)
     if (inDungeon(m.x, m.z)) return this.mode === 'dungeons' ? this.dungeonJob(m) || warrensJob(this, m) : (questing && this.delveTalk(m)) || warrensJob(this, m, this.delveWants(m));
-    // (Not out on the first visit to Phobos: the only one hiring is in Bellmourn, and the Redoubt's gone into alone.)
+    // The only one hiring is in Bellmourn, a long way from the first visit.
     // (Not while there's a quest's work within reach of where it stands: it used to leave a camp half done to walk home
     // and hire, or to go down the Warrens. nearWork.)
     const busy = questing && !m.town && !!this.nearWork(m, 500);
@@ -2648,36 +2652,6 @@ export class Brain {
     if (delve && !wantsTown) { const w = this.wildJob(m); return w && /^wild:(rescue|boss):/.test(w.why) && this.jobDist(w, m) < 200 ? w : delve; }
     // (Lisandra's door east open to it, and not yet through: a party hired first, so they come through with it. hireJob.)
     if (questing && !Q.state(FIRST_VISIT[0]) && Q.needsMet(FIRST_VISIT[0])) { const h = hireJob(this, m, true); if (h) return h; }
-    // Out at Phobos on the first visit (src/folk/first-visit.js): Wenna's work, all of it, before anything a country away,
-    // and her offers taken as they come (she's there on the Sill, by the door home). And back home through the door, the
-    // word with Lisandra before the town's own errands and offers.
-    if (visiting) {
-      // (Whichever's nearest, the work or a word: Fennick's three yards down in the city are each told to Wenna up on the
-      // Sill, and taken in order it walked up to her after each, five minutes there and back, with the next yard a street
-      // away. All the work first, it went from the Gibbet Field down into the city, back up for the carrion, and down again.)
-      const jobs = [];
-      for (const id of FIRST_VISIT) {
-        const s = Q.state(id);
-        if (!s || s.stage === 'done' || this.skipping(`q:${id}`)) continue;
-        const job = this.questJob(id, m, LEVEL_OF[id]);
-        if (job) jobs.push(job);
-      }
-      // (Keeping to the one it's at unless another's a good deal nearer: leaving Fennick, two yards about as far off, it
-      // turned from one to the other and back as it walked.)
-      if (jobs.length) {
-        const best = jobs.reduce((a, b) => (this.jobDist(a, m) <= this.jobDist(b, m) ? a : b)), cur = jobs.find((j) => j.why === this.job?.why && j.kind === this.job?.kind);
-        return cur && this.jobDist(best, m) > this.jobDist(cur, m) * 0.7 ? cur : best;
-      }
-      const offer = this.offerJob(m, FIRST_VISIT);
-      if (offer) return offer;
-      // (Just through the door, with its word with Wenna still to have and her not placed yet for a second or two: it keeps
-      // by her on the Sill, not off home by the seal to grind the woods. A run went straight back through the Sill's seal.)
-      if (questing && Q.state(FIRST_VISIT[0])?.stage === 'active' && dist(m.x, m.z, SILL_DOOR.x, SILL_DOOR.z) < 200 && !this.skipping('sill')) {
-        if (!this.sillSince || this.t - this.sillSince > 120) this.sillSince = this.t;
-        if (this.t - this.sillSince > 60) this.giveUp('sill', 300);
-        else return { kind: 'go', why: 'sill', x: SILL_DOOR.x, z: SILL_DOOR.z, r: 6, say: 'On the Sill, by Wenna.' };
-      }
-    }
     // In the town, its errands: the quest talk first (only when it's on the quests), then the shops.
     // (Home to sell on the first visit: selling, not the town's offers. Wenna's work comes first.)
     const errand = this.errand(m, m.town || wantsTown || townDist(m.x, m.z) < 60, questing && !visiting);
@@ -2746,7 +2720,7 @@ export class Brain {
   // The level a quest's work is taken up at: a level short of its own, as a quest is set up to two over its lair or den
   // and there's a party along (at Marchfoot at 16 it walked four minutes round empty lairs for a quest of 17); its own and
   // more once it's been driven off from it (bump).
-  need(id, lvl) { const b = this.bump[`q:${id}`]; return b ? lvl + b : lvl - 1; }
+  need(id, lvl) { if (FIRST_VISIT.includes(id)) return 1; const b = this.bump[`q:${id}`]; return b ? lvl + b : lvl - 1; }
 
   // A quest in hand from a giver within 900 m, of a level it's up to, whose next step isn't down a dungeon (and that it
   // hasn't given up on): that camp's work comes before a dungeon's.
@@ -3153,10 +3127,35 @@ export class Brain {
     return !(w.busy === 12 || w.busy === 13) && (w.level | 0) <= 0 && w.y < 2.2;
   }
 
-  // Out on the first visit to Phobos (src/folk/first-visit.js): Lisandra's door taken (from the moment it's taken: the
-  // city's own givers stand about the Sill too, and Wenna's first) and the way home not yet, and either within a mile and
-  // a half of the Sill or with any of its quests in hand: home by the beacon stone to sell, back out to the Sill after, not
-  // off on Bellmourn's own (a run went home with the Redoubt in hand, took the pines and a party, and came back two levels up).
+  // Take Fennick's offers together. Clear the yards in street order and make
+  // one trip back to Wenna, even when a payment is nearer than the next yard.
+  visitJob(m) {
+    const { townUI } = this.o, Q = townUI.quests;
+    let work = null, retry = null, payment = null;
+    for (const id of FIRST_VISIT) {
+      if (Q.done(id)) continue;
+      const st = Q.step(id), giver = QUESTS[id].giver;
+      if (!st && (!Q.needsMet(id) || Q.droppedLately?.(id, DROP_REST))) continue;
+      const who = st ? st.talk : giver, i = who ? this.personIndex(who) : -1;
+      const post = townUI.people[i]?.post;
+      let job;
+      if (post && (!townUI.whereOf(i) || this.skipping(`p:${i}`))) {
+        // The town thread can still be placing the two posted speakers after a teleport.
+        job = { kind: 'go', why: 'post', quest: id, x: post[0], z: post[1], r: 3, say: 'To ' + townUI.people[i].name + '.' };
+      } else if (!st) {
+        job = this.talkJob(i, 'offer', QUESTS[id].title);
+        if (job) job.offer = id;
+      } else job = this.questJob(id, m, LEVEL_OF[id]);
+      if (!job) continue;
+      if (!st) return job;  // Pick up any offers missed in an interrupted conversation.
+      if (st.talk === 'fv_wenna' && giver === 'ph_penny') payment = job;
+      else if (this.skipping(`q:${id}`)) retry ??= job;
+      else work ??= job;
+    }
+    return work || retry || payment;
+  }
+
+  // From taking Lisandra's door until reporting back in Bellmourn.
   firstVisit(m) {
     const Q = this.o.townUI.quests, last = FIRST_VISIT[FIRST_VISIT.length - 1];
     return !!Q.state(FIRST_VISIT[0]) && !Q.done(last) && (dist(m.x, m.z, SILL_DOOR.x, SILL_DOOR.z) < 1500 || FIRST_VISIT.some((id) => Q.state(id)?.stage === 'active'));
@@ -3964,7 +3963,7 @@ export class Brain {
 
   // In City State Phobos and Castle Velscour, to W: by the east's own walking map (src/sim/east-nav.js), over its streets,
   // up its stairs and along its decks and bridges, one over another, as the nav thread walks it out a few tens of metres at a
-  // time; its doors opened on the way (phDoor). False till the first way's in (it goes on across country meanwhile). With
+  // time; its doors opened on the way (phDoor). Wait for a safe route. With
   // no way there three times running, it's lost: whatever it was after is left.
   eastWalk(dt, m, W, g, d) {
     // (Come to a new leg: the way to it asked for already, from where the last leg ended, as it came up to that. eastPre.)
@@ -4021,15 +4020,11 @@ export class Brain {
       const E2 = this.eastWay, at = E2.at;
       if (!E2.ahead && at && this.eastRedo !== W && dist(m.x, m.z, at[0], at[1]) > 4 && dist(m.x, m.z, P[0][0], P[0][1]) > 6) { this.eastRedo = W; E2.pts = null; E2.t = -1e9; E2.at = null; this.halt(); return true; }
     }
-    // (A new leg with no way in yet: stood a while for it, not set off across country. Straight at the place, then the way
-    // coming in a second later round the other side of a yard or down a gate's flight, it turned back three to six metres,
-    // after every pick-up and every errand begun: the Outwall's round-3 run B. A second and a half, as it was, wasn't enough
-    // while the east's map came in, or for a long way over Phobos on a phone: off across country it went, and the way came
-    // in twelve metres behind it. EAST_WAIT.)
-    if (!P && this.eastWay?.leg === W && this.eastWay.pending && !P0 && this.t - this.eastWay.t < EAST_WAIT) { this.halt(); return true; }
     if (!P) {
       if ((this.eastMiss || 0) >= 3) { this.eastMiss = 0; this.eastWay = null; this.say('No way there from here.'); this.lost(); return true; }
-      return false;
+      // Never substitute a straight walk through the moat while the worker
+      // loads or retries a route.
+      this.halt(); return true;
     }
     // On to the next point once it's at it (at its height: a bridge over the street isn't the street), or has gone by it, or is
     // on down the stretch after it at that stretch's height (passWay); a point of the long way's, not walked out yet, once it's near.
@@ -4040,6 +4035,12 @@ export class Brain {
       if (passWay(P, m, this.prevPos, { r: 0.5, wide: 2, y: (p) => p[4] ?? m.y })) continue;
       if (P[0][2] === 2 && dist(m.x, m.z, P[0][0], P[0][1]) < 3) { P.shift(); continue; }
       break;
+    }
+    // A coarse waypoint can be across a bend in the bank. Wait for the
+    // checked half-metre path before following it near the moat.
+    if (P[0][2] === 2 && this.eastWay.pending) {
+      const k = cityIn(m.x, m.z);
+      if (k > 0.99 && k < 1.11) { this.halt(); return true; }
     }
     const [tx, tz] = P[0], k = dist(m.x, m.z, tx, tz);
     if (P.length === 1 && k < 0.35) { this.halt(); return true; }
@@ -4262,6 +4263,21 @@ export class Brain {
   lookOn(m, pts, run) {
     const [x, z] = ahead(m.x, m.z, pts, run ? 6 : 4);
     this.look = dist(m.x, m.z, x, z) > 1.2 ? [x, z] : null;
+  }
+
+  // Combat sidesteps, pickups and getting unstuck can override the path. Check
+  // the final input a stride ahead, allowing a raised floor (the drawbridge)
+  // and letting a player who switched auto on in water get back out.
+  keepDry(m) {
+    const a = this.auto;
+    if (!a.mx && !a.mz) return;
+    const c = Math.cos(this.o.input.yaw), s = Math.sin(this.o.input.yaw);
+    const x = m.x + (s * a.mz - c * a.mx) * 1.5, z = m.z + (c * a.mz + s * a.mx) * 1.5;
+    if (!wetMoat(x, z) || wetMoat(m.x, m.z, m.y)) return;
+    if (m.y > terrainHeight(m.x, m.z) + 1 && !wetMoat(x, z, m.y)) return;
+    a.mx = a.mz = 0;
+    a.run = false;
+    this.eastWay = null;
   }
 
   motor(dt, m) {

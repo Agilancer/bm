@@ -38,7 +38,7 @@ export function whereIs(id) {
   if (q) {
     const d = q.sewer || q.delve;
     if (d) { const at = portalOf(d) || { x: PHOBOS.x ?? 10000, z: 0 }; return { ...at, where: d, down: d }; }
-    return { x: q.post[0], z: q.post[1], where: q.hub ? 'phobos' : q.camp || nearestSite(q.post[0], q.post[1]) };
+    return { x: q.post[0], z: q.post[1], where: q.hub || q.id === 'fv_wenna' ? 'phobos' : q.camp || nearestSite(q.post[0], q.post[1]) };
   }
   const c = CROWD.find((o) => o.id === id);
   if (c) { const d = PHOBOS.districts.find((k) => k.key === c.area) || PHOBOS.districts[0]; return { x: d.x, z: d.z, where: 'phobos' }; }

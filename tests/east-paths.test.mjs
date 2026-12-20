@@ -6,6 +6,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { Brain } from '../src/ui/autobrain.js';
+import { QuestBook } from '../src/folk/quests.js';
+import { FOLK } from '../src/folk/people.js';
+import { SILL_DOOR } from '../src/folk/first-visit.js';
+import { footbridges, moatLevel } from '../src/core/phobos-build.js';
+import { leatBridges } from '../src/core/outskirts-build.js';
 import { World } from '../src/sim/world.js';
 import { EAST_DOOR, EastNav } from '../src/sim/east-nav.js';
 import { targets } from '../tools/paths/targets.mjs';
@@ -58,4 +64,126 @@ test('a near way is walked out, each step one the body can take', () => {
     assert.ok(nav.walkable([P[i - 1][0], P[i - 1][1], P[i - 1][4]], [P[i][0], P[i][1], P[i][4]]) || Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) < 0.8,
       `a step it can't take at ${P[i].slice(0, 2).map((v) => v.toFixed(1))}`);
   }
+});
+
+// A body on the street, with the same steering and worker replies used in play.
+const playerAt = (x, z) => ({ x, z, y: nav.ground(x, z, -100), lvl: 1 });
+function step(m, dx, dz) {
+  const p = [m.x + dx, 0, m.z + dz];
+  world.resolve(p, 0.36, m.y + 0.2, true);
+  m.x = p[0]; m.z = p[2];
+  m.y = Math.max(world.heightFor(m.x, m.z, m.y), world.topUnder(m.x, m.z, m.y + 0.2));
+  assert.ok(m.y > moatLevel(m.x, m.z), 'under water at ' + p);
+}
+
+test('each gate, Slough footbridge and Leat bridge carries a player and a dry route both ways', () => {
+  const spans = [[9350, 0, Math.PI / 2, -84, 20], [9900, -800, 0, -84, 20],
+    [9950, 800, Math.PI, -84, 20], [10750, 0, -Math.PI / 2, -84, 20]];
+  assert.equal(footbridges().length, 2);
+  assert.equal(leatBridges().length, 2);
+  for (const { x, z, th, half } of [...footbridges(), ...leatBridges()]) spans.push([x, z, th, -half - 1, half + 1]);
+  for (const [x, z, th, a, b] of spans) for (const [start, end] of [[a, b], [b, a]]) {
+    const ux = Math.sin(th), uz = Math.cos(th), m = playerAt(x + ux * start, z + uz * start);
+    const to = [x + ux * end, z + uz * end, null], n = Math.ceil(Math.abs(end - start) / 0.2);
+    const path = nav.route([m.x, m.y, m.z], to, 0.7);
+    assert.ok(path?.length > 1, 'no crossing at ' + [x, z]);
+    for (const [px, pz, , , y] of path) {
+      assert.ok(y > moatLevel(px, pz), 'route under water at ' + [px, pz]);
+      assert.ok(Math.abs((px - x) * uz - (pz - z) * ux) < (a === -84 ? 5 : 2), 'detour at ' + [px, pz]);
+    }
+    for (let k = 1; k <= n; k++) {
+      const y0 = m.y;
+      step(m, ux * (end - start) / n, uz * (end - start) / n);
+      assert.ok(Math.abs(m.y - y0) <= 0.71, 'high step at ' + [m.x, m.z]);
+    }
+    assert.ok(Math.hypot(m.x - to[0], m.z - to[1]) < 0.05, 'obstructed crossing at ' + [m.x, m.z]);
+  }
+});
+
+test('first visit walks into Phobos, clears the three yards and returns across the bridge once', async () => {
+  const Q = new QuestBook({ change() {}, toast() {}, done() {} });
+  const m = playerAt(SILL_DOOR.x, SILL_DOOR.z);
+  const whereOf = (i) => { const p = FOLK[i]?.post; return p && { x: p[0], z: p[1], beyond: true }; };
+  const input = { yaw: SILL_DOOR.yaw, pitch: 0, look(dx, dy) { this.yaw -= dx; this.pitch -= dy; } };
+  m.stam = 100;
+  const brain = Object.assign(Object.create(Brain.prototype), {
+    mode: 'quests', o: { townUI: { people: FOLK, quests: Q, whereOf }, game: {}, input, shared: { input: [] } },
+    auto: {}, t: 0, nav: { ask: async (kind, q) => nav.route(q.from, q.to, q.r) },
+    lost: () => assert.fail('lost at ' + [m.x, m.z]),
+  });
+  brain.reset();
+  Q.begin('the_door_east');
+  const hunts = [];
+  let crossings = 0;
+  for (let leg = 0; leg < 20; leg++) {
+    const job = brain.choose(m);
+    const dest = job.kind === 'talk' ? whereOf(job.who) : job.spots ? { x: job.spots[0][0], z: job.spots[0][1] } : job;
+    const g = { x: dest.x, z: dest.z, near: job.kind === 'talk' ? 1.7 : 3, run: true };
+    brain.macro = [g];
+    const distance = () => Math.hypot(m.x - g.x, m.z - g.z);
+    for (let i = 0; distance() > g.near && i < 6000; i++) {
+      brain.t += 1 / 30;
+      brain.eastWalk(1 / 30, m, g, g, distance());
+      await Promise.resolve();
+      brain.prevPos = { ...m };
+      brain.motor(1 / 30, m);
+      brain.keepDry(m);
+      const { mx, mz, run } = brain.auto, speed = (run ? 6.2 : 3.2) / 30;
+      const c = Math.cos(input.yaw), s = Math.sin(input.yaw);
+      step(m, (s * mz - c * mx) * speed, (c * mz + s * mx) * speed);
+      if ((m.x < 9314) !== (brain.prevPos.x < 9314)) { crossings++; assert.ok(Math.abs(m.z) < 4.7); }
+      Q.where(m.x, m.y, m.z, 12);
+      if (job.kind === 'go' && Q.step(job.quest)?.talk) break;
+    }
+    assert.ok(distance() <= g.near || (job.kind === 'go' && Q.step(job.quest)?.talk), 'stalled on ' + job.say + ' at ' + [m.x, m.z]);
+    if (job.offer) {
+      assert.ok(Q.offers(FOLK[job.who].id).includes(job.offer));
+      if (job.offer === 'fv_home') break;
+      Q.begin(job.offer);
+    } else if (job.kind === 'talk') {
+      assert.equal(Q.step(job.quest).talk, FOLK[job.who].id);
+      Q.finish(job.quest);
+    } else if (job.kind === 'hunt') {
+      hunts.push(job.quest);
+      const { n } = Q.step(job.quest);
+      for (let i = 0; i < n; i++) Q.kill(m.x, m.y, m.z, 5, 'Goblins');
+    }
+  }
+  assert.ok(Q.offers('fv_wenna').includes('fv_home'));
+  assert.deepEqual(hunts, ['fv_chain_thieves', 'fv_gutter_nest', 'fv_toll_runners']);
+  assert.equal(crossings, 2);
+});
+
+test('a slow route, combat strafe or shortcut cannot send the player under the drawbridge', () => {
+  const deck = nav.ground(9314, 0, 22), bed = world.landAt(9314, 0);
+  assert.ok(deck > moatLevel(9314, 0) && bed < moatLevel(9314, 0));
+  assert.ok(nav.fits(9314, 0, deck));
+  assert.ok(!nav.fits(9314, 0, bed));
+  assert.ok(!nav.walkable([9309, 0, bed], [9319, 0, bed]));
+  const g = { x: 9375, z: 0, near: 1, run: true };
+  const brain = Object.assign(Object.create(Brain.prototype), {
+    t: 0, o: { input: { yaw: Math.PI / 2 } }, auto: {}, macro: [g],
+    nav: { ask: () => new Promise(() => {}) },
+  });
+  const m = playerAt(9285, 22);
+  for (const t of [0, 6, 12]) {
+    brain.t = t;
+    assert.equal(brain.eastWalk(1 / 30, m, g, g, 90), true);
+    assert.equal(brain.want, null);
+  }
+  let stopped = false;
+  for (let x = 9285; x < 9314; x += 0.2) {
+    brain.auto.mz = 1;
+    const p = playerAt(x, 22);
+    brain.keepDry(p);
+    if (!brain.auto.mz) {
+      assert.ok(p.y > moatLevel(p.x, p.z));
+      stopped = true;
+      break;
+    }
+  }
+  assert.ok(stopped, 'stepped off the bank');
+  brain.auto.mz = 1;
+  brain.keepDry({ x: 9314, z: 0, y: deck });
+  assert.equal(brain.auto.mz, 1, 'stopped on the deck');
 });
