@@ -1575,7 +1575,7 @@ async function boot(plan, poolSize) {
   // middle of the top (the foe's bar, a great foe's, the hall's word, the notes, the tips) gathered one under the other.
   placeThumbs();
   paintIcons();
-  if (input.touch) for (const id of ['foe', 'bossFrame', 'hallStatus', 'folkNotes', 'tip']) { const el = $(id); if (el) $('topStack').appendChild(el); }
+  if (input.touch) for (const id of ['raidWarn', 'foe', 'bossFrame', 'hallStatus', 'folkNotes', 'tip']) { const el = $(id); if (el) $('topStack').appendChild(el); }
   // The painted pieces of the art kit, where they've come back (tools/ui/, assets/ui/kit/): never waited for.
   loadSkin(BASE);
   game.run();

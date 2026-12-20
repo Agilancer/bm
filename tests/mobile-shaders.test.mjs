@@ -4,7 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
-import { SKIN } from '../src/gfx/shaders.js';
+import { LIGHT_SHAPES, RAMP } from '../src/gfx/spellfx.js';
+import { COMMON, SKIN } from '../src/gfx/shaders.js';
 import { Renderer, landShader } from '../src/gfx/renderer.js';
 import * as materials from '../src/gfx/materials.js';
 import * as post from '../src/gfx/post.js';
@@ -46,7 +47,7 @@ test('Dawn compiles every material and post shader for mobile and desktop', {
   const device = await adapter.requestDevice();
   try {
     for (const lean of [true, false]) {
-      for (const [name, code] of Object.entries({ ...materials, ...post, SKIN })) {
+      for (const [name, code] of Object.entries({ ...materials, ...post, SKIN, LIGHT_SHAPES: COMMON + RAMP + LIGHT_SHAPES })) {
         // Exports include helpers, a count and a snippet embedded in ARMOR_TRUE.
         if (typeof code !== 'string' || name === 'MOUTH_WGSL') continue;
         device.pushErrorScope('validation');
