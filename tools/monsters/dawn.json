@@ -8,7 +8,7 @@
       "template": "goblin_red_armored_1",
       "rig": "01a29251-c4d8-7183-97c7-0985a5783b33",
       "model": "01a29251-5cb4-73fd-beb0-2e6446a8c736",
-      "sha256": "6ae851f0d1a6798341f29b147f930088114a1b2527f16d7a027ea711afa341c0",
+      "sha256": "2f0d8e60b8c8b0639faae5667c98f6a74e1d1eae8f5b6fd19f577e91009529a3",
       "credits": 65
     },
     {
@@ -18,7 +18,7 @@
       "template": "goblin_green_armored_2",
       "rig": "01a29252-142d-7114-8915-5828e9a6c965",
       "model": "01a29251-79bb-7d4b-be3d-8afa2f1ae655",
-      "sha256": "274fd662ebc2d42c40298f60f4b87535b5d0dfffc9fed0ff3251cd77187f4263",
+      "sha256": "a337befdf70735004a1067a57a895e8c9182ea149e1da5764fd0021a07ef89c4",
       "credits": 65
     },
     {
@@ -28,7 +28,7 @@
       "template": "possessed_knight_1",
       "rig": "01a29251-7f05-759e-bc13-cb5532bcaa5d",
       "model": "01a29251-50c8-7391-9081-cb9daec7d3ae",
-      "sha256": "35eb832db081ce1036105e9873b40f92854ed5fd959a48044cf3cbc6573591a3",
+      "sha256": "c6820f718738fb1bb5b356e713b8f996633c89bd03063b809a87e080d5cfebe0",
       "credits": 65
     },
     {
@@ -38,7 +38,7 @@
       "template": "necromancer_lord",
       "rig": "01a29251-c142-7328-8832-7aed61b81f91",
       "model": "01a29251-4ada-7943-ab0f-e22503275c8c",
-      "sha256": "eda37a35daa499ca065364cf9600ba488a982d13d457f5f33192a6db3dbe30cd",
+      "sha256": "100d900d83505763bffd3bb22bd5d0c31b623d7a38e672d6b685e1c0f129d561",
       "credits": 65
     },
     {
@@ -48,7 +48,7 @@
       "template": "possessed_knight_2",
       "rig": "01a29253-7803-7e7b-9a33-dbfd522c237d",
       "model": "01a29253-0c80-7918-a3e7-6b396e67a003",
-      "sha256": "f10041a7bc59c32a861bfab9889507df1d15df62d66c1f4ddf1b17e435738606",
+      "sha256": "e8bef85fd3d2e517349b1e7414cbbccff8d51e7f7eed1d560b96fc8905976e6f",
       "credits": 65
     },
     {
@@ -58,7 +58,7 @@
       "template": "possessed_knight_3",
       "rig": "01a29253-6332-7e69-96f1-ff12528198e0",
       "model": "01a29252-fd61-7012-beda-a2fffc894333",
-      "sha256": "b140443301b884d918d1630dccb26b3866fb562f83642fb48deb162426288964",
+      "sha256": "5707a2a626fba84bcc05cf7ef3be77538408fb7be66b5d595b6308706a032408",
       "credits": 65
     },
     {
@@ -68,7 +68,7 @@
       "template": "goatman_black",
       "rig": "01a29253-99a5-71b5-ab17-beb9e85b5bd7",
       "model": "01a29253-6456-783d-8cf9-2cc65baf3bec",
-      "sha256": "04de8bcba37ffcf6e7a8fe3a163911ce7512ca962bc15dbc73598c71a26c2b00",
+      "sha256": "31e0d689b41ddc071b5dacaa96d905fe5a22814343619ea0d4d290518d5b6036",
       "credits": 65
     },
     {
@@ -78,7 +78,7 @@
       "template": "plague_giant_1",
       "rig": "01a29253-9593-73c8-a229-270690d47905",
       "model": "01a29253-5c85-7780-acf3-875c73b5ce59",
-      "sha256": "40d8686e2a40fe2937c9168145007e4a7984b936227af75d33875a92bc844601",
+      "sha256": "e30c803f760f4232d4154e9d14f507bb09fa445016b8aa5366619cd3b9b65534",
       "credits": 65
     },
     {
@@ -88,7 +88,7 @@
       "template": "werewolf_brown",
       "rig": "01a29253-8dab-77ca-8567-dd0648cdde95",
       "model": "01a29253-5e72-72a1-b787-f3060bbfaf77",
-      "sha256": "ee8ff7156ca756f0afe084d481e9b38a965c37dbfda2ec3f1283598061eb4eed",
+      "sha256": "48f2220da0b732179b65cfbd2b7ee046938ea8dedb6595b7fa97062b778a0d29",
       "credits": 65
     },
     {
@@ -98,7 +98,7 @@
       "template": "necromancer_f2",
       "rig": "01a29253-a79d-7917-91ea-7c7842fc7ffc",
       "model": "01a29253-55dc-725c-a9a6-e4229c3f35bd",
-      "sha256": "b0dcb90816a518b8e161b52d1950b0434e483c877a54848fd683b7f2bdd8d341",
+      "sha256": "432f9fbdc4d43c9cc0a1621e00d2c262fa7810c64cc6e7cc728bf75dced22981",
       "credits": 65
     },
     {
@@ -108,7 +108,7 @@
       "template": "necromancer_lord_2",
       "rig": "01a29253-5743-74aa-bb72-6767526477e8",
       "model": "01a29253-280a-7c7e-b8da-295f175bd12c",
-      "sha256": "561bebbf4eb75ff58c472d965ee8321b93b10947eace512fead8a8eafff50ee9",
+      "sha256": "f139196d7ff162cf1b7f991cca86d24a68458ec2f57dcd0542b1b11a24787ad3",
       "credits": 65
     },
     {
@@ -118,7 +118,7 @@
       "template": "bone_golem",
       "rig": "01a29253-5362-70e4-a07b-8a6199b56a07",
       "model": "01a29253-32fa-71a0-8ec0-d137eaca82b0",
-      "sha256": "b60820fc7e981a1e366fefe9edc565cb436638b7e1833960e292dc0162294d90",
+      "sha256": "44c6df2361dcfceeb1a4d6f7d5176ab47ab23ed08d46157c9f7aea4b1f293010",
       "credits": 65
     },
     {
@@ -128,7 +128,7 @@
       "template": "plague_giant_1",
       "rig": "01a29254-e230-7567-a341-74de041dcf41",
       "model": "01a29254-9a08-7139-8ab8-5f57ab34c168",
-      "sha256": "d415144ceef816938f3a4abcf1170fea237876ff7b8df97cf4e9ed256c0eb1e3",
+      "sha256": "436f15a73b4792799cd336558488d45c0bd102928ceb6e824f2695ce0777c7cb",
       "credits": 65
     },
     {
@@ -138,7 +138,7 @@
       "template": "velscour_lancer_3",
       "rig": "01a29255-2d1e-7d58-8bab-8387ea724852",
       "model": "01a29254-bd71-71d5-bc70-45a83940e38f",
-      "sha256": "6ba52ac756ac985b8dc4f0fb7bc38c672aa07b86067f0aaacda07df94c848e0d",
+      "sha256": "4cc4cfab298bffb673b8db8633e7f3c322c13c7ecf6c4fe78e40a49b238bc0c6",
       "credits": 65
     },
     {
@@ -148,7 +148,7 @@
       "template": "skeleton_knight_giant",
       "rig": "01a29255-0cde-7c4c-97a7-8267cfe01476",
       "model": "01a29254-ac77-7792-9d72-c2fc1b1e9fce",
-      "sha256": "f889cb8173576ef3b04adc20c31e5a572eaf303099d49a53f73b0e3e91317764",
+      "sha256": "1762eb57849df2fb7698bd9463b951b41dbdc15a1d97f0a3d0633a6183abff75",
       "credits": 65
     },
     {
@@ -158,7 +158,7 @@
       "template": "kobold_1",
       "rig": "01a29255-3c1b-78aa-9ee5-f76e30169733",
       "model": "01a29254-e227-71a0-bf6b-1da720be66db",
-      "sha256": "558ef9888e4c7aa9a7318f77a41eae118d9bcb38929ca7b9d1eec1f561da4d24",
+      "sha256": "4ac7e08a0d89da145c3f58fa663fb0005345b7119c2ebddecf5ce4bb2c69f0b9",
       "credits": 65
     },
     {
@@ -168,7 +168,7 @@
       "template": "plague_knight_black",
       "rig": "01a29254-fcbc-75e7-ad29-5a0d0953e8a0",
       "model": "01a29254-cb55-77d6-abbf-da1cc63cae53",
-      "sha256": "dad2258dbd9132b034c5983d33794b344952c2ab664abec3ab91949de33c0181",
+      "sha256": "78d96381d724705f832f0a7c9829220ce39bd8689c5f2fca6c052d846d27691d",
       "credits": 65
     },
     {
@@ -178,7 +178,7 @@
       "template": "goatman_white",
       "rig": "01a29255-0839-7d3c-836f-3b2cfd6e8431",
       "model": "01a29254-d199-749b-89f7-689c35218b25",
-      "sha256": "3a27518929fe198eadd047be8917e194a9ed02a2ae9a315b8c75d155dc89075a",
+      "sha256": "48365a5f3ecfd022b4a5d562b42d68dc27ed7d3f4589eeba6f5a74639e928cc0",
       "credits": 65
     },
     {
@@ -188,7 +188,7 @@
       "template": "possessed_man_1",
       "rig": "01a29255-8edd-7df1-97c1-ff31bcafd5ed",
       "model": "01a29255-0589-7860-b969-3f399ac2b022",
-      "sha256": "1e3350c86ba39a617c7a363235a34cd8b826409b6cb577d0390033ac9c3ab783",
+      "sha256": "7f49e44642f471193d8f805bbb128485f2ada6fd5165815bcac25970fb675209",
       "credits": 65
     },
     {
@@ -198,7 +198,7 @@
       "template": "mannequin_1",
       "rig": "01a29255-07a5-7608-b657-f2e428db3f12",
       "model": "01a29254-cfd3-7cb6-ae5b-f9043c0e5edd",
-      "sha256": "5c7e671457cc841f8fbf4dcd67d77442ede4028ff853025d92cef5fb85329040",
+      "sha256": "991d73ce981b10a8ff03e80434cd9bf7e4662c3b55f7925abc902714d2c200b3",
       "credits": 65
     },
     {
@@ -208,7 +208,7 @@
       "template": "mannequin_1",
       "rig": "01a29256-06b4-765e-bcef-f78bc5b868aa",
       "model": "01a29255-bfdb-7439-a976-a96c919b9eaf",
-      "sha256": "546a8beec81a93b062b205273e62a1e86c6717e02dbb30cab989ded8e0b0ef76",
+      "sha256": "bb2d5afff3ebb7476033cc72a3ba01e80d9910f159eb6ce70acabccf67e0f79a",
       "credits": 65
     },
     {
@@ -218,7 +218,7 @@
       "template": "plague_knight_black",
       "rig": "01a29255-fb18-791a-adcb-6c10ac9bc30e",
       "model": "01a29255-d1aa-75ae-b34d-49d0e1f57be3",
-      "sha256": "41a711303aafc2a79cda5f129d665d2dfe041293b8dff2594994cdc1fb58c54d",
+      "sha256": "9cc24acb5d5b49a6974492a5e2b0d10d0940d6600d1f06e66c0158fda4ce3bec",
       "credits": 65
     },
     {
@@ -228,7 +228,7 @@
       "template": "night_demon_blue",
       "rig": "01a29256-60b0-78c1-9e5d-519f2b792619",
       "model": "01a29256-0061-7955-9063-06183855036d",
-      "sha256": "6cff4873a1a686d6b669fb96fb5d64a3a2b619abd0160e52246737f14bf4c128",
+      "sha256": "fc5142ed56818fc0498c4a94d583eca46392562d3c6b29168459bd14165d391c",
       "credits": 65
     },
     {
@@ -238,7 +238,7 @@
       "template": "possessed_man_1",
       "rig": "01a29256-494b-70cc-8556-f900e6987305",
       "model": "01a29256-1ccf-7cf9-992d-ae3d7f886abc",
-      "sha256": "0daca1e8ae3d43046314a41465caf304b6a09b9aed82d419c7802b88c0087968",
+      "sha256": "088addbc00d8f9584d109341bbc524a05f6953a62eca0ade601fd81931ea86d3",
       "credits": 65
     },
     {
@@ -248,7 +248,7 @@
       "template": "possessed_man_2",
       "rig": "01a29256-5e51-768e-a4ce-e3355a20a631",
       "model": "01a29256-27c9-7c71-9ac5-d12f6e7c44e8",
-      "sha256": "2db8225137077a6ea3039f07fab6dbd26d2b9c5c790a33cc06d48668f795c4f4",
+      "sha256": "0e8f2bcdca0eac65450300b07d9232c0d1410f03869242a36fb5be9cd9bf3383",
       "credits": 65
     },
     {
@@ -258,7 +258,7 @@
       "template": "necromancer_2",
       "rig": "01a29257-23ee-78f9-81c5-af9e6bc5c896",
       "model": "01a29256-db97-71fb-920a-0115064d1ee0",
-      "sha256": "668cb7fa3b065f41289658aa5a9b0a657ba2448ab799e3a91675d453faf88cb9",
+      "sha256": "d9e08ea6bfad57fc9016945e480aa99ab2413bcd215e6d14d7fb001b3621c62e",
       "credits": 65
     },
     {
@@ -268,7 +268,7 @@
       "template": "mannequin_2",
       "rig": "01a29256-9d08-7907-b121-8b0dd436aa2e",
       "model": "01a29256-4303-714a-b423-cad1e6ccfb5c",
-      "sha256": "8db61826beabc557581fb8f89bb3c6420c14ad80c880931fe2385f163e50813a",
+      "sha256": "9c685c7fa9c3f9933f2dda45474da386a30fdd71efee1987538eec035efb0133",
       "credits": 65
     },
     {
@@ -278,7 +278,7 @@
       "template": "night_demon_red",
       "rig": "01a29257-11f8-71ad-87f5-2721e5aabc45",
       "model": "01a29256-cbc1-752e-bb8a-8083eef027ed",
-      "sha256": "54f34bca721d5305b88f95c87a47c26887b87a947f2c8c495fe1c68c3195953c",
+      "sha256": "50054cbb64e06591ccfdab83d20cd91a982ecef6def6d16fe85c5d03f8c38b21",
       "credits": 65
     },
     {
@@ -288,7 +288,7 @@
       "template": "mannequin_1",
       "rig": "01a29257-62b4-7aee-9a55-846c4a73153c",
       "model": "01a29256-fbab-7ad0-a87a-11101b4ec84a",
-      "sha256": "2e72ab807c34b6c5294da5e90c126caa97710ff6128984d5293c7a86bb235667",
+      "sha256": "f1f4fb0d6a890d62416053aeb102947742469d18dc7010bf293cf961104601bb",
       "credits": 65
     },
     {
@@ -298,7 +298,7 @@
       "template": "velscour_knight_3",
       "rig": "01a29257-9b14-724e-b1e6-639f95026a39",
       "model": "01a29257-3334-70e2-8888-1ddb8a53d9f0",
-      "sha256": "86d9eba76e047ca834873613fa94f741ac3028f1fee8fcc19bb7f5942229a897",
+      "sha256": "955197a6ebac2d8093623cb5ee7cbaf521f044ae31044a27fcab9e5568568baf",
       "credits": 65
     },
     {
@@ -308,7 +308,7 @@
       "template": "possessed_knight_1",
       "rig": "01a29257-aa74-71aa-8200-66a8de61afe7",
       "model": "01a29257-2a32-7722-872f-e8d1b4ce1577",
-      "sha256": "b1f61cf4b6ad686ec0bd26aca53cc7c0e697d9661978a945ae113703f8c18e60",
+      "sha256": "ddfa5ca0b1adc2ca53cdf85875ae40e64a1a562bcbffcde2d30087f5ba5c7a5b",
       "credits": 65
     },
     {
@@ -318,7 +318,7 @@
       "template": "necromancer_f1",
       "rig": "01a29257-e57c-7167-9d14-08a18098254a",
       "model": "01a29257-563a-7ab1-a0db-02b09f3c6479",
-      "sha256": "83bd8b0581368c08c4e2de095f5449eed19170d8302b6d129827092db21e9f60",
+      "sha256": "e959c0ec6c001feb1aa6145e63738c19b82b77f58c9b4b54cc6a1a521e713f17",
       "credits": 65
     },
     {
@@ -328,7 +328,7 @@
       "template": "necromancer_3",
       "rig": "01a29258-188b-73c8-b310-f8c076f2028c",
       "model": "01a29257-9458-71f7-8360-ea2123bbe49b",
-      "sha256": "bec638bf757e8b6968f261659c98c9467e6553d7d23163898fc84722d7303820",
+      "sha256": "0a5f4cb713da6e5524eb8196f305e5dca2ab4b7db4cfe16565b0375cd9f34f2b",
       "credits": 65
     },
     {
@@ -338,7 +338,7 @@
       "template": "night_demon_blue",
       "rig": "01a29258-2678-7ded-b7fd-ceec43650cad",
       "model": "01a29257-8843-7756-973c-7999bff82914",
-      "sha256": "3071db598d2646b273c416d7ebc55357d626cb615ce2a2213db291981b5ff104",
+      "sha256": "f3cfb04316cd9e3424c75088629b96c36fb63da2bc2943eed3542b769fa69ab3",
       "credits": 65
     },
     {
@@ -348,7 +348,7 @@
       "template": "possessed_man_2",
       "rig": "01a29258-4958-72f8-88a7-6b6f517671ed",
       "model": "01a29257-f4e2-7b72-ba64-e68e2b9195e1",
-      "sha256": "a16574efadc05faf32fb3ec750f4cbbd18b927c45d93452b5ace0605af973187",
+      "sha256": "b6c13741ff7451339fad2d93ea816b851fd4581fba185899ff5c56be8cc00029",
       "credits": 65
     },
     {
@@ -358,7 +358,7 @@
       "template": "kobold_armored_1",
       "rig": "01a29258-964f-75a9-8918-353ecdcc85f3",
       "model": "01a29258-4e8e-7986-ad68-6c53d230fb11",
-      "sha256": "d94db9ee2ff2ea85106870aee32a3ebfbaffa37517cec71a2b1c0deb0bda58e8",
+      "sha256": "80fa2260dbfb91a3b2a5e054d839cb77f493e899b9dbcefcc64d99ebf22db586",
       "credits": 65
     },
     {
@@ -368,7 +368,7 @@
       "template": "possessed_man_1",
       "rig": "01a29258-c558-7769-b6cf-04b40af35c4c",
       "model": "01a29258-6fea-72d7-ade1-3f10919f491e",
-      "sha256": "60061b4facefdda7b061fbb06f9081719a05b575c7190bd69746c12e5cef510a",
+      "sha256": "1bdc92ebe84a7b86472440fb6ba1a980ee6b0d3712f2a2d9a4045c649760297b",
       "credits": 65
     },
     {
@@ -378,7 +378,7 @@
       "template": "velscour_knight_4",
       "rig": "01a29259-0f6d-720a-b58b-5a16f11e2cce",
       "model": "01a29258-b099-7cf7-a6b4-cb0e9bef021d",
-      "sha256": "43dcfec34f92d654c3334f43fc1a3fede4e51346315533c1e257829e3769b92a",
+      "sha256": "d6e87b23a2021356efd1cf76a899f2bfa4a3aa45f5bc0bad5b45a620b18aa397",
       "credits": 65
     },
     {
@@ -388,7 +388,7 @@
       "template": "night_demon_blue",
       "rig": "01a29259-068e-79a5-bdde-93cac7e6c6af",
       "model": "01a29258-b112-7e51-b8f2-c480a9c98ec7",
-      "sha256": "8dffe1fb2c30d529a0d29302f664a57d9c73b006a6c1245a0eca74c63d8c4f96",
+      "sha256": "039b97bee9759204758e92a9f2c452b8d99f955765271d8020b7dbc7854cd241",
       "credits": 65
     },
     {
@@ -398,7 +398,7 @@
       "template": "velscour_knight_1",
       "rig": "01a29259-2d23-7bf9-9893-deb59799eb86",
       "model": "01a29258-eb8f-7b1d-8827-9c14df3a8b80",
-      "sha256": "8b443fcb4c246f4834843689d1e819cfb9d9f213177677753c3ec2bd556103be",
+      "sha256": "3419eba5595c638d28dd1d5e2db52cd06f050e096fc43383b8973295afc7e363",
       "credits": 65
     },
     {
@@ -408,7 +408,7 @@
       "template": "skeleton_knight_giant",
       "rig": "01a29259-92d5-7a11-b80a-57ca4593e710",
       "model": "01a29259-2f0b-7eec-939a-ba3e6e46338b",
-      "sha256": "eec770c40fdd674c03aff6323525daf549ea4c3bac29b5fc61d534ba4ead4de1",
+      "sha256": "189a85aa40593cea1c13a7f4b19f45c75de5692fb363b8a87ae7696db6015c65",
       "credits": 65
     },
     {
@@ -418,7 +418,7 @@
       "template": "velscour_lancer",
       "rig": "01a29259-6984-7d5a-a439-f292e0054cd6",
       "model": "01a29259-2628-7b07-9608-24f36a4ea7a2",
-      "sha256": "d653183598fb5743593b5f655ab38842999328abd61803baf27631502b129810",
+      "sha256": "f546da8596c01e02c4baef5372c5962e3c2dd030c392686197d1c0371eaa8599",
       "credits": 65
     },
     {
@@ -428,7 +428,7 @@
       "template": "possessed_knight_1",
       "rig": "01a29259-c9be-799b-bc85-d078bf0734ed",
       "model": "01a29259-64f6-768b-951d-901a64d96853",
-      "sha256": "129578e74e030f8d38cb7cd409ba3b6b2c22f2ebb89354852abd7657e4014465",
+      "sha256": "1b829fef4c98d601207120ffb15c777c63a616d45daeb037337c54318287a952",
       "credits": 65
     },
     {
@@ -438,7 +438,7 @@
       "template": "necromancer_lord_2",
       "rig": "01a29259-d8ba-7e80-9bd4-b174b4cb000b",
       "model": "01a29259-864a-72dc-862c-8e134ad7f256",
-      "sha256": "088208e85c84fb7c5e41821de9c61528dcf9dae93fae8f35599457f92d71258a",
+      "sha256": "ec57fc14a65f6cf1657b3d14e9aef1d6ff46cd9d470f3c6d261fb8e16128f889",
       "credits": 65
     },
     {
@@ -448,7 +448,7 @@
       "template": "plague_giant_1",
       "rig": "01a2925a-2dae-728a-b622-4e27879416ba",
       "model": "01a29259-d78b-7048-b737-4462a507614d",
-      "sha256": "ec62999fb8b57ca97972ae8cd79fe1311292e017fae3b146d33985b19f7b397f",
+      "sha256": "42462d230bbbfcffb9d636e9ae42b00c85c46bc4fdbf06ba07137c32415b9557",
       "credits": 65
     },
     {
@@ -458,7 +458,7 @@
       "template": "necromancer_2",
       "rig": "01a2925a-5bed-70c9-9382-a755c135687e",
       "model": "01a29259-f897-7230-a09f-c38f91f33760",
-      "sha256": "a0f2c2886d487e4154ec15afa6a23b1ab9412c99a649e6583c9827be45744e1f",
+      "sha256": "21260d9a2adb6b560976dd3267d02f5e1c6d580cf9e5196c89f96a391d19e408",
       "credits": 65
     },
     {
@@ -468,7 +468,7 @@
       "template": "werewolf_brown",
       "rig": "01a2925a-bbbf-7a3f-8f10-c1e0115cb856",
       "model": "01a2925a-56b1-7cd8-a6e0-1a033309a7fd",
-      "sha256": "f93dd91c88d8d935c0f52a413e8eae89b79bf9ddf13b23f6768cd7a1c4803085",
+      "sha256": "a5eeee6e4c397bf1fe0d24182fe9998321f9c4753ae978dca0219c9e24a87d40",
       "credits": 65
     },
     {
@@ -478,7 +478,7 @@
       "template": "velscour_lancer_2",
       "rig": "01a2925a-adb1-7960-9cb9-0e3f809c2ea5",
       "model": "01a2925a-5f1f-79b1-954d-8d77d7a4fef2",
-      "sha256": "ea3ddb5fd3cd6df8321dd60bf81266573cf9f9684256f79289ea88d7e87af861",
+      "sha256": "595aedca902dbb241dd9b900afa944cdaeee255b66e37cf85fd0b25fce19235d",
       "credits": 65
     },
     {
@@ -488,7 +488,7 @@
       "template": "possessed_knight_1",
       "rig": "01a2925a-e163-708e-b6e7-9f09681d573b",
       "model": "01a2925a-8e46-7a46-91d7-a9f9486f334b",
-      "sha256": "344f57ee56f3334eba7ea602d4529cada1b6a021e65200cd59552f77c2334038",
+      "sha256": "37267057c4731d6019b745ba95da17c51ab65b031a6a524192d13211e56d8278",
       "credits": 65
     },
     {
@@ -498,7 +498,7 @@
       "template": "night_demon_red",
       "rig": "01a2925b-0438-7120-a93f-43ae6f18ab46",
       "model": "01a2925a-a4a8-789f-b187-d86f73f0fa10",
-      "sha256": "1f0f12be1dfea89dddf92c24e8c99ed4a1ddfdad49a8f8a139c1f35d78538713",
+      "sha256": "16ebbf77e9b980fdc2eb677e0f0ccbe4f26ebe71c9ce7d036c00128b515342f8",
       "credits": 65
     },
     {
@@ -508,7 +508,7 @@
       "template": "velscour_lancer",
       "rig": "01a2925a-fa73-7cfd-9655-428c14c602b0",
       "model": "01a2925a-c5ff-7eb4-aad9-48e088581429",
-      "sha256": "b914b836d69fc3a240a2ce8a136a218be141c53b26d48d779caf01cfe18320d6",
+      "sha256": "9dd78e72b905cc2001125a56279e59d2ade5cdd4935e375af6db469c4c792470",
       "credits": 65
     },
     {
@@ -518,7 +518,7 @@
       "template": "plague_giant_armored",
       "rig": "01a2925b-471f-7716-971d-3e44762e20a5",
       "model": "01a2925a-e037-749b-a232-6805fc432fde",
-      "sha256": "26736ad5c3fcb261d58bcd6e4b822d6ac082f2976fa0c97dcd5300836ddf9b0e",
+      "sha256": "97725de6af907b5becd76c585eab1d13efd6cf8c4e8719876183714fdcddb994",
       "credits": 65
     },
     {
@@ -528,7 +528,7 @@
       "template": "necromancer_lord",
       "rig": "01a2925b-7f73-7a75-8ce2-f9d53c39a2ca",
       "model": "01a2925a-ffb6-7d41-916c-81e423fb88f6",
-      "sha256": "f082644f9cd5f6e2d0062f5fd10e7fd2d95509651d08e3684b87fb840c69b29a",
+      "sha256": "7cd6017eb9280eb18a872fd6150d57d2fd497d975b265e43f6c8e48feb6a5de9",
       "credits": 65
     },
     {
@@ -538,7 +538,7 @@
       "template": "werewolf_brown",
       "rig": "01a2925c-077f-70c6-a829-8c979a1e1ef1",
       "model": "01a2925b-a774-7342-8c31-25bbca4ceee7",
-      "sha256": "4871288535d1ddb3f6ad43b3b34f10b18f22c5269bf15740bc867bcb75368ad7",
+      "sha256": "89f5a26000dc078185e3a70a83b9f8473cbbab1d752a51d001c8edda92e6e378",
       "credits": 65
     },
     {
@@ -548,7 +548,7 @@
       "template": "velscour_lancer_3",
       "rig": "01a2925b-f8e8-79e2-bc21-2d4102552323",
       "model": "01a2925b-a337-79b3-9336-922da853addf",
-      "sha256": "0d52c3cfbc15f7f6aea81d67dee174104cd1e7cf56656055bdefb174f25af13f",
+      "sha256": "3a490205e07233d0dba8d98625bc3b71ec71e9252f5d2a5c34c8f6605009db43",
       "credits": 65
     },
     {
@@ -558,7 +558,7 @@
       "template": "goblin_green_armored_2",
       "rig": "01a2925c-0e36-7aeb-9dc8-2736aef8ad51",
       "model": "01a2925b-ddb9-7771-8128-39587d73a82f",
-      "sha256": "931d1006699cb93620834461d8efc762d5dacff0a86049136b0ebf9e8871f789",
+      "sha256": "cdfacbfe1abda1b6c2e71c46b2e2c599bb4a53e13624e623691a4c336dd4ca4b",
       "credits": 65
     },
     {
@@ -568,7 +568,7 @@
       "template": "werewolf_brown",
       "rig": "01a2925c-3c97-711c-862f-b67ae964b778",
       "model": "01a2925c-075a-7ad0-88fe-a8a5bfc76fde",
-      "sha256": "26ca6436771497348445b29c2ecc0a27944c21cba4a1252891d66a17beddfc27",
+      "sha256": "00e5418f402421f65d0f96f7e594a87611948ffc4363848d6f100d3309baaecc",
       "credits": 65
     },
     {
@@ -578,7 +578,7 @@
       "template": "goatman_black",
       "rig": "01a2925c-99c3-7cea-8039-487943ee6b39",
       "model": "01a2925c-1e23-79b5-a227-ea29df1e14f3",
-      "sha256": "e27d659ad2263ca5711849b755c35743ac96cfb6e6c1aab47f28c268adf09c64",
+      "sha256": "05c0daf7c582cc8c82376d1e9b79ac04cafc1af1ba4c7ea2800c721ed5103373",
       "credits": 65
     },
     {
@@ -588,7 +588,7 @@
       "template": "kobold_armored_3",
       "rig": "01a2925c-7b22-7e82-8f51-06d70aec5af2",
       "model": "01a2925c-3f71-7849-a82a-f3ec30b6e660",
-      "sha256": "1b71b12aacd79ad542e4a3d388fd2d012541c3714e3d05854e6ec674818da1dd",
+      "sha256": "21f286d0c284155cab29d523920bde4f681364658ed55ec85098ab9007ced54d",
       "credits": 65
     },
     {
@@ -598,7 +598,7 @@
       "template": "goblin_red_armored_2",
       "rig": "01a2925c-a2be-7d92-ad7b-8d039329d441",
       "model": "01a2925c-511e-762a-80dc-3901c348ba64",
-      "sha256": "347521c139322b4b1a01e0ea38d99ab06847ffef688374645defbc56d01d71e6",
+      "sha256": "9fba6886f836185230371986ec8fd45683304a275b789af55176b23dde069c96",
       "credits": 65
     },
     {
@@ -608,7 +608,7 @@
       "template": "possessed_man_2",
       "rig": "01a2925c-d795-7d6b-90ee-d9bd9d0a48d8",
       "model": "01a2925c-7fca-793c-8fa7-59cbc3169163",
-      "sha256": "240b4f4f158fcb253c44f800a98b62f4ed0fdc62928b04804f92622734249609",
+      "sha256": "108507716d214c3738b4d694b3f7aeb83ab8ff70273ef25c40cda4a973925790",
       "credits": 65
     },
     {
@@ -618,7 +618,7 @@
       "template": "bone_golem",
       "rig": "01a2925d-3cd3-7217-99b5-aa4d00b8df2a",
       "model": "01a2925d-0890-7b71-b65d-ab18eaebbac6",
-      "sha256": "612a06265fc23e19861e0cfc259b8fc0996f6c03b2352d408d63fec4697ead55",
+      "sha256": "6340216937f44d173e3f24489e5b26561978a870a6c264b24dee7e3d0a9abca5",
       "credits": 65
     },
     {
@@ -628,7 +628,7 @@
       "template": "skeleton_knight_giant",
       "rig": "01a2925d-5093-7163-bc6d-f05264ca683d",
       "model": "01a2925c-f96b-7b5a-a946-a82259c99ff7",
-      "sha256": "a3c8138b4ae569b40ee562704ac6f9630c9fc75ec4aa70106d268da85ffedf51",
+      "sha256": "970c7f029252fab808f3e038f17d0c092aa2c6049283a7124171eedd3c8cec93",
       "credits": 65
     },
     {
@@ -638,7 +638,7 @@
       "template": "plague_giant_1",
       "rig": "01a2925d-22c9-7edc-8ac2-27c2eb3032d5",
       "model": "01a2925c-ead7-733c-9493-e23d96139127",
-      "sha256": "67ed54a604aefb3273c25f1d42507557bbcae1d15c65eb7a70d7c2337571b12b",
+      "sha256": "605ac3b04362d936f1644ec510576c423db42e727c2d6fb4c4a571fbe6d9c46c",
       "credits": 65
     },
     {

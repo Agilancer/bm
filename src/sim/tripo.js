@@ -123,7 +123,10 @@ export function prepareRig(id, meta, buffer) {
       }
     }
     const still = /^run/.test(clip.name) ? 4 * human : /^fly/.test(clip.name) ? 6 * human : 1.4 * human;
-    clip.speed = travel / clip.dur > 0.4 ? travel / clip.dur : still;
+    // A planted foot travels the stride measured on this skeleton. Scale
+    // it with the encounter, including giant variants of the same body.
+    clip.speed = clip.info?.stride ? H * clip.info.stride / clip.dur
+      : travel / clip.dur > 0.4 ? travel / clip.dur : still;
   }
   for (const clip of Object.values(rig.clips)) if (clip.of) clip.speed = rig.clips[clip.of].speed;
   rig.attacks = Object.keys(rig.clips).filter((n) => /^atk\d$/.test(n) && rig.clips[n].dur <= LONGEST_BLOW);
@@ -313,7 +316,13 @@ export class TripoMonster extends FieldCreature {
     // (lastStand: a fight's own say in whether this is the end of it: the Ossuary Golem falls apart instead. src/sim/delve-fights.js)
     if (this.hp <= 0 && !this.dead && !(this.lastStand && this.lastStand(this, sim))) this.die(sim);
     // A boss's own fight (src/sim/dungeon.js): it may take the body over for a while (a flight, a spin, a run to its master).
-    if (this.script && !this.dead && this.script(this, dt, sim, p)) { this.settle(dt, sim, false); return; }
+    if (this.script && !this.dead && this.script(this, dt, sim, p)) {
+      // A dash or spin triggered by a trick already owns its recovery.
+      // Let the spent action finish while the script drives the pose.
+      if (this.state === STATE.TRICK && this.act?.done) this.act.t += dt;
+      this.settle(dt, sim, false);
+      return;
+    }
     const distance = Math.hypot(p.x - this.x, p.z - this.z);
     const yaw = Math.atan2(p.x - this.x, p.z - this.z);
     const story = sim.opening && sim.opening.stage < OPENING.ARRIVED;
@@ -326,7 +335,7 @@ export class TripoMonster extends FieldCreature {
     const clipOf = (n) => rig.clips[n];
     const frac = () => this.t / clipOf(this.clip).dur;
     // The dolls and the night demons: still as stone while you look at them.
-    const frozen = ai === 'stalker' && this.aggro && !this.dead && this.watched(sim, p);
+    const frozen = ai === 'stalker' && o.model !== 'wb_sleepless' && this.aggro && !this.dead && this.watched(sim, p);
     if (this.dead) {
       this.deadT += dt;
       this.t = Math.min(clipOf(this.clip).dur, this.t + dt);
@@ -340,7 +349,9 @@ export class TripoMonster extends FieldCreature {
       this.t += dt * (this.flinch > 0 ? 0.35 : 1) * this.rate;
       const f = frac(), c = clipOf(this.clip), th = Array.isArray(c.through) ? c.through : null;
       // (When it lands: a clip that says (the dragons': `through`, from just before the claws meet you to just after), or the middle third.)
-      const w0 = th ? (th[0] - 0.06) / c.dur : 0.32, w1 = th ? (th[1] + 0.08) / c.dur : 0.66;
+      const contact = c.info?.contact;
+      const w0 = th ? (th[0] - .06) / c.dur : contact ? contact - .01 : .32;
+      const w1 = th ? (th[1] + .08) / c.dur : contact ? contact + .09 : .66;
       // Square on to whoever the blow's for, all through the wind-up, and still following a little as it falls: it never
       // swings at the air beside them.
       const turn = f < w0 + 0.02 ? 9 : f < w1 ? 2.5 : 0;
@@ -390,7 +401,7 @@ export class TripoMonster extends FieldCreature {
           this.state = STATE.BREATH;
           this.setClip(this.aloft ? (rig.clips.hover_breath ? 'hover_breath' : 'breath') : rig.clips.breath2 && Math.random() < 0.4 ? 'breath2' : 'breath');
         }
-        else if (canCast) { this.state = STATE.CAST; this.used = false; this.setClip(pick(rig.attacks)); sim.event(EV.CHANT, this.x, this.y + 1.5, this.z); }
+        else if (canCast) { this.state = STATE.CAST; this.used = false; this.setClip(rig.clips.cast ? 'cast' : pick(rig.attacks)); sim.event(EV.CHANT, this.x, this.y + 1.5, this.z); }
         else if (distance < reachNow && reachable && !this.aloft && this.cooldown <= 0 && rig.attacks.length && Math.abs(wrapAngle(yaw - this.yaw)) < 0.9
           && this.circleT <= 0 && this.mayStrike(sim, p)) {
           this.state = STATE.ATTACK; this.used = false;
@@ -466,10 +477,22 @@ export class TripoMonster extends FieldCreature {
           const i = rig.idles.indexOf(this.idleClip);
           this.idleClip = rig.idles[(i + 1 + Math.floor(Math.random() * (rig.idles.length - 1))) % rig.idles.length];
         }
-        this.setClip(want);
+        // Flinch during the existing stagger, without interrupting a
+        // scripted attack or extending the time before the next move.
+        const recoil = this.flinch > 0 && !speed && rig.extras?.motionVersion && rig.clips.hit;
+        this.setClip(recoil ? 'hit' : want);
         const clip = clipOf(this.clip);
+        if (recoil) this.fadeRate = 18;
         // (Its feet keep up with the ground going by. A dragon's wings beat at their own time, however fast it goes.)
         const beat = rig.flies && /^fly/.test(this.clip);
+        if (speed > 0 && clip.info?.stride) {
+          // Use distance after wall resolution, so a blocked monster
+          // doesn't keep running in place.
+          const x = this.x, z = this.z;
+          this.settle(dt, sim, false);
+          this.t += Math.min(Math.hypot(this.x - x, this.z - z) / clip.speed, 2.4 * dt);
+          return;
+        }
         this.t += dt * (speed > 0 && !beat ? clamp(speed / clip.speed, 0.4, rig.flies ? 3.5 : 1.8) : this.pace);
       }
     }
@@ -514,7 +537,10 @@ export class TripoMonster extends FieldCreature {
     }
     // (Back from a blow, a trick or a roar to its feet, quicker than the usual fade: QUICK_FADE.)
     const back = this.acted && this.acted === this.clip && this.state === STATE.MOVE;
+    const previous = rig.clips[this.clip];
+    const phase = previous?.info?.stride && rig.clips[name]?.info?.stride ? (this.t / previous.dur) % 1 : 0;
     super.setClip(name);
+    if (phase) this.t = phase * rig.clips[name].dur;
     this.fadeRate = back ? 1 / QUICK_FADE : FADE;
     this.acted = this.state === STATE.ATTACK || this.state === STATE.TRICK || this.state === STATE.ROAR ? name : null;
   }
@@ -556,10 +582,15 @@ export class TripoMonster extends FieldCreature {
     this.vx = this.vz = 0;
     this.setClip(clip);
     this.t = a.from || 0;
-    const timed = !!this.rig.elder && !a.from && !a.rate && (a.contact > 0 || a.cycles > 0 || clip === 'roar');
-    const secs = timed && clip === 'roar' ? Math.max(2.1, a.secs ?? 0) : a.secs ?? 1.4;
+    const elder = !!this.rig.elder && !a.from && !a.rate && (a.contact > 0 || a.cycles > 0 || clip === 'roar');
+    const secs = elder && clip === 'roar' ? Math.max(2.1, a.secs ?? 0) : a.secs ?? 1.4;
     // (rate, from: a move that goes on with a clip already playing, at its own pace: a landing a flight began.)
-    this.act = { face: null, at: 0.45, fn: null, ...a, secs, timed, t: 0, done: false, rate: a.rate || clamp(rig.clips[clip].dur / secs, 0.7, 2.2) };
+    const motion = rig.clips[clip], contact = a.at ?? .45;
+    // Use the two phases of the existing contact clock so a hammer lands
+    // on the warning, even when the same clip serves several move lengths.
+    const synced = !a.from && !a.rate && motion.info?.contact && contact > 0 && contact < secs;
+    const timing = synced ? { strike: motion.dur * motion.info.contact, contact } : {};
+    this.act = { face: null, at: 0.45, fn: null, ...a, ...timing, secs, timed: !!(elder || synced), t: 0, done: false, rate: a.rate || clamp(rig.clips[clip].dur / secs, 0.7, 2.2) };
     return true;
   }
 

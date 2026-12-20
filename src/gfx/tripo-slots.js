@@ -2,6 +2,7 @@
 // stood there: the snapshot says which model (C.MODEL) and which palette (C.PAL), and when that changes the slot is rebuilt.
 // Until its body is ready a slot is a placeholder that draws nothing. A model's mesh is made once and shared by every slot that
 // wears it; its colour map is baked once per palette (palettes.json, the bestiary's own sums). What no slot is wearing is let go.
+import { weaponGrip } from '../core/weapon-grip.js';
 import { accessor, parseGLB } from '../core/glb.js';
 import { C, C_HERO, C_SIZE, CHARS_START, H } from '../core/layout.js';
 import { ARMS, MODEL_STATS, TRIPO_BASE, armIds } from '../core/tripo-monsters.js';
@@ -21,8 +22,6 @@ const KEEP_PROPS = 16;
 // (A phone's fewer, by its tier: src/gfx/gpu.js tripoModels, tripoSkins, tripoProps, lighter again once its browser's closed
 // the game. Coming out of a seal by Phobos, a dozen lairs' kinds woke at once and all were kept.)
 const placeholder = () => ({ pending: true, seen: false, casts: false, inCascade: false, far: false });
-// How far down the shaft the fist closes, as a share of the weapon's length (the bestiary's GRIP).
-const GRIP = { staff: 0.42, sword: 0.1, dagger: 0.14, axe: 0.18, mace: 0.18, spear: 0.42, lance: 0.3, great_axe: 0.3, great_mace: 0.3, bow: 0.5, boomerang: 0.5 };
 const v3 = {
   sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
   add: (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k],
@@ -406,8 +405,12 @@ export class TripoSlots {
       const meta = this.roster[m.id], S = m.scale, sw = meta.height / 1.8 / S;
       let X, Y, Z, P;
       if (!left) {
-        X = v3.mul(fr.f, -1); Y = fr.a; Z = v3.cross(X, Y);
-        P = v3.add(v3.add(v3.mul(fr.mid, 0.55), fr.n, -0.25 * Math.hypot(fr.mid[0], fr.mid[1], fr.mid[2])), Y, -(GRIP[kind] ?? 0.15) * size[1] * sw);
+        const grip = weaponGrip(id, kind, size[1], meta.fittedGrip);
+        // The new strikes move the cutting edge through the swing plane.
+        X = grip.edge ? v3.mul(fr.n, -1) : v3.mul(fr.f, -1);
+        Y = fr.a; Z = v3.cross(X, Y);
+        P = v3.add(v3.add(v3.mul(fr.mid, 0.55), fr.n, -0.25 * Math.hypot(fr.mid[0], fr.mid[1], fr.mid[2])), Y, -grip.y * sw);
+        P = v3.add(v3.add(P, X, -grip.x * sw), Z, -grip.z * sw);
       } else {
         Z = v3.norm(v3.add(fr.n, fr.a, 0.55)); Y = v3.norm(v3.add(v3.mul(fr.f, -0.8), fr.a, 0.6)); X = v3.norm(v3.cross(Y, Z)); Y = v3.cross(Z, X);
         P = v3.add(v3.mul(fr.mid, 0.1), Z, 0.05 * sw);
