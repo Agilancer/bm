@@ -2366,7 +2366,7 @@ export class Brain {
         return true;
       }
       // (Coin, orbs and stuff come to hand within two metres; gear wants E within that.)
-      this.goTo(best.x, best.z, best.auto || best.coins ? 1.1 : bd < 1.7 ? 0.5 : 1.2, false, false, m.below, best.auto || best.coins ? null : best.y + 0.3);
+      this.goTo(best.x, best.z, best.auto || best.coins ? 1.1 : bd < 1.7 ? 0.5 : 1.2, false, false, m.below, best.auto || best.coins ? null : best.y + 0.3, best.y);
       if (this.noWay) { this.giveUp(best, 240); this.noWay = null; }
       return true;
     }
@@ -2408,7 +2408,7 @@ export class Brain {
           return true;
         }
       }
-      this.goTo(ch.x, ch.z, cd < 2 ? 0.5 : 1.2, cd > 5, false, m.below, ch.y + 0.5);
+      this.goTo(ch.x, ch.z, cd < 2 ? 0.5 : 1.2, cd > 5, false, m.below, ch.y + 0.5, ch.y);
       if (this.noWay) { this.giveUp(ch, 600); this.noWay = null; }
       return true;
     }
@@ -3420,7 +3420,7 @@ export class Brain {
     else if (f.d < S.best - 1.5) { S.best = f.d; S.t = this.t; }
     else if (this.t - S.t > 12 || this.noWay) { this.noWay = null; this.giveUp(`seek:${f.id}`, 60); this.seekOn = null; this.halt(); return false; }
     this.say(`${what}: after ${this.foeName(f)}.`);
-    this.goTo(f.x, f.z, 2, true);
+    this.goTo(f.x, f.z, 2, true, false, false, null, f.y);
     return true;
   }
 
@@ -3449,8 +3449,10 @@ export class Brain {
     const here = delveOf(m.x, m.z);
     const list = finishedDungeons(this.o.townUI, this.o.game, here?.key);
     if (!list.length) return null;
-    // (Down one of them already, as it's set to runs: that one's the run, before any other.)
-    if (here && list.some((d) => d.key === here.key) && this.runKey !== here.key) { this.runKey = here.key; this.runState = null; }
+    // Lower, Middle and High Ward share a portal with several deeper runs.
+    // Preserve the destination while crossing an open chain of linked wards.
+    const target = this.runKey && delveByKey(this.runKey);
+    if (here && this.runKey !== here.key && !(target?.within && delveWay(here, target, this.gateOpen))) { this.runKey = here.key; this.runState = null; }
     let at = list.findIndex((d) => d.key === this.runKey);
     if (at < 0) { at = 0; this.runKey = list[0].key; this.runState = null; }
     for (let i = 0; i < list.length; i++) {
@@ -3466,8 +3468,9 @@ export class Brain {
     // (With a party fit to go down: hireJob, before this, sees to one if it can pay. Down one already, that one.)
     const P = this.o.game.party, here = delveOf(m.x, m.z);
     // (Down the ward it's gone into from, the Lower for the Middle: on through its gate. doWarrens.)
-    if (here && here.key !== d.key && delveByKey(d.key)?.within !== here.key) return null;
-    if (!here && !P?.fit()) return null;
+    const target = delveByKey(d.key);
+    if (here && here.key !== d.key && !(target?.within && delveWay(here, target, this.gateOpen))) return null;
+    if (!here && (!P?.fit() || !delveWay(null, target, this.gateOpen))) return null;
     return { kind: 'warrens', why: `run:${d.key}`, delve: d.key, run: d.key, say: `Dungeon runs, ${lap}: ${here ? `down ${lower(d.name)}` : `to ${lower(d.name)}, with the party`}.` };
   }
 
@@ -3611,7 +3614,7 @@ export class Brain {
     }
     this.face = null;
     // (Close, with a wall between: on round to them, as near as a body can stand.)
-    this.goTo(w.x, w.z, near ? 0.5 : 1.4, d > 12, true, false, (w.beyond ? m.y : w.y ?? m.y) + 1.2);
+    this.goTo(w.x, w.z, near ? 0.5 : 1.4, d > 12, true, false, (w.beyond ? m.y : w.y ?? m.y) + 1.2, w.beyond ? null : w.y);
     // (No way to them at all: upstairs, shut in. Later.)
     if (this.noWay) { this.noWay = null; this.giveUp(`p:${j.who}`, 240); this.job = null; }
   }
@@ -3744,26 +3747,29 @@ export class Brain {
   // Walks to (x, z): by the nav worker's paths on its ground, by the roads and the seals beyond it.
   // touch: the height of something there it means to put a hand to or have a word with (a chest, someone): its path then
   // ends where there's nothing between it and that, or there's no way.
-  goTo(x, z, near = 1, run = true, person = false, below = false, touch = null) {
+  goTo(x, z, near = 1, run = true, person = false, below = false, touch = null, floorY = null) {
     this.useGoal = true;
     const g = this.goal;
     // (The same errand only if it's the same place, or someone who's moved a little. Anything else within a few strides is
     // somewhere else: it used to keep walking to whoever stood outside a door when it meant the chest just inside it.)
-    if (!g || dist(g.x, g.z, x, z) > (person ? 2.5 : 0.75) || !!g.person !== person || !!g.below !== below || (g.touch === null) !== (touch === null)) {
-      this.goal = { x, z, near, run, t: this.t, below, touch, person };
+    const y = Number.isFinite(floorY) && inEast(x, z) ? floorY : null;
+    if (!g || (g.y == null) !== (y == null) || (y != null && Math.abs(g.y - y) > 1.5) || dist(g.x, g.z, x, z) > (person ? 2.5 : 0.75) || !!g.person !== person || !!g.below !== below || (g.touch === null) !== (touch === null)) {
+      this.goal = { x, y, z, near, run, t: this.t, below, touch, person };
       // A different door or landing must never inherit a detour or a
       // prefetched path from the previous destination.
       this.loc = this.pre = this.eastWay = this.eastPre = this.probeDir = null;
       if (this.stuck && g && dist(g.x, g.z, x, z) > 6) Object.assign(this.stuck, { t: 0, n: 0, act: 0, anchor: null });
       this.macro = null; this.sub = null; this.subFor = null; this.noWay = null;
-    } else { g.near = near; g.run = run; g.touch = touch; g.x = x; g.z = z; }
+    } else { g.near = near; g.run = run; g.touch = touch; g.y = y; g.x = x; g.z = z; }
   }
 
   walk(dt, m) {
     const g = this.goal;
     if (!g || !this.useGoal || this.fighting) return;
     const d = dist(m.x, m.z, g.x, g.z);
-    if (d < g.near) { this.halt(); return; }
+    // The same x,z can be a street, bridge and tower landing in Phobos.
+    const rightFloor = g.y == null || Math.abs(m.y - g.y) < 1.6;
+    if (rightFloor && d < g.near) { this.halt(); return; }
     // In the Test Dungeon: by its own field, the door as the sim last said (src/core/testhall.js HallNav).
     if (inHall(m.x, m.z) && inHall(g.x, g.z)) {
       const [ux, uz] = (this.hallNav ||= new HallNav()).flow([0, 0], m.x, m.z, g.x, g.z, this.t);
@@ -3799,7 +3805,7 @@ export class Brain {
       const N = this.macro[1];
       return !!q.road && !!N && !N.seal && dist(m.x, m.z, N.x, N.z) < dist(q.x, q.z, N.x, N.z) && segNear(q.x, q.z, N.x, N.z, m.x, m.z) < (m.surf ? 14 : 8);
     };
-    while (W && !W.seal && (dist(m.x, m.z, W.x, W.z) < reach(W) || swept(W) || past(W))) { this.legFrom = this.macro.shift(); this.sub = null; W = this.macro[0]; }
+    while (W && !W.seal && (W !== g || rightFloor) && (dist(m.x, m.z, W.x, W.z) < reach(W) || swept(W) || past(W))) { this.legFrom = this.macro.shift(); this.sub = null; W = this.macro[0]; }
     if (!W) { this.halt(); return; }
     if (W.seal) {
       if (dist(m.x, m.z, W.x, W.z) < 2.2) { this.useSeal(W); return; }
@@ -3925,7 +3931,11 @@ export class Brain {
       else if ((pr.walked += dt) > 30) { this.progress = null; this.lost(); return; }
       const sx = hx, sz = hz, far = Math.min(L, 45), aim = [m.x + hx * far, m.z + hz * far];
       const lp = this.loc;
-      if (!lp || (!lp.pending && (lp.leg !== W || this.t - lp.t > 6 || dist(m.x, m.z, lp.to[0], lp.to[1]) < 5))) {
+      if (lp?.leg !== W) {
+        this.probeDir = this.probeAsk = null;
+        this.probeT = 0;
+      }
+      if (lp?.leg !== W || (!lp.pending && (this.t - lp.t > 6 || dist(m.x, m.z, lp.to[0], lp.to[1]) < 5))) {
         // (On the same leg, with a stretch in hand: the next asked for from a point on down it, and joined on there, as the
         // town's paths are, so it doesn't come back starting from a few metres behind it.)
         const old = lp?.leg === W && !lp.here && lp.pts?.length > 1 ? lp.pts : null, S = old && aheadOn(old, m, AHEAD_ASK);
@@ -3948,7 +3958,10 @@ export class Brain {
       } else {
         if ((this.probeT -= dt) <= 0) {
           this.probeT = 0.25;
-          this.nav.ask('probe', { x: m.x, z: m.z, y: m.y + 0.2, hx, hz, look: 5 }).then((r) => { this.probeDir = r; });
+          const probe = this.probeAsk = { leg: W };
+          this.nav.ask('probe', { x: m.x, z: m.z, y: m.y + 0.2, hx, hz, look: 5 }).then((r) => {
+            if (this.probeAsk === probe && this.loc?.leg === W && this.goal === g) this.probeDir = r;
+          });
         }
         if (this.probeDir && this.probeDir[2] > 0.5) { hx = this.probeDir[0]; hz = this.probeDir[1]; }
       }
@@ -3985,7 +3998,7 @@ export class Brain {
     // (How much of the way it has is walked out: the points before the first of the long way's.)
     let left = 0;
     if (P0) { let x = m.x, z = m.z; for (const p of P0) { if (p[2] === 2) break; left += dist(x, z, p[0], p[1]); x = p[0]; z = p[1]; } }
-    if (!E?.pending && (!P0 || this.t - E.t > 7 || (left < 14 && P0.some((p) => p[2] === 2)) || dist(W.x, W.z, E.to[0], E.to[1]) > 2.5)) {
+    if ((E?.leg !== W || !E.pending) && (!P0 || this.t - E.t > 7 || (left < 14 && P0.some((p) => p[2] === 2)) || dist(W.x, W.z, E.to[0], E.to[1]) > 2.5)) {
       const last = W === this.macro.at(-1), r = Math.max(0.5, (last ? g.near : W.r ?? 3.5) - 0.3);
       // (With a way in hand to the same place, the next is asked for from a point on down it, AHEAD_ASK metres on, and joined
       // on there: a way across the city takes the nav thread seconds to work out, and asked from where it stood, it came back

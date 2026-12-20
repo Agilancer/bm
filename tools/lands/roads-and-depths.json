@@ -1,0 +1,610 @@
+{
+  "source": "Tripo Studio",
+  "modelVersion": "v3.5-20261108",
+  "family": "hd",
+  "faceLimit": 4900,
+  "baseColor": "512 x 512 JPEG",
+  "directory": "assets/game/landmarks",
+  "models": [
+    {
+      "id": "pitcrown",
+      "region": "warrens",
+      "description": "Miner’s skull standard",
+      "modelId": "01a29101-2043-7cfd-bf58-91617dd6a0ff",
+      "sha256": "55a1ec878728cacdc19e61514cf8dff37098055406c350abd4c4d070e9f03219",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a towering kobold miner effigy made from three jagged timber posts, white canine skull crown and amber rock crystals tied with rope. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "oretruck",
+      "region": "warrens",
+      "description": "Copper ore wagon",
+      "modelId": "01a29101-7161-77d3-8df8-33f9685de0a3",
+      "sha256": "9be27d298896ff7a9fe36aa69df43953867effaffb0a060b2652567898abb545",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a battered iron bound wooden mine wagon spilling raw orange copper ore with a steel pick across it. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "oathstone",
+      "region": "blackvigil",
+      "description": "Oath stone",
+      "modelId": "01a29101-07a6-7941-a5d7-8f77d843466e",
+      "sha256": "9b1345b65a0f7579336492f12b6466adadc5ba8c20ca624923fbcf13a3fe3c92",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a tall headless sentinel statue clutching a huge broad steel sword pointing down, torn charcoal tabard and a corroded stone plinth. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "watchfire",
+      "region": "blackvigil",
+      "description": "Watch brazier",
+      "modelId": "01a29101-c377-788a-aa34-014ac867c0f5",
+      "sha256": "bdedfadd911120d262206d9127c3d038ae2a304bda49c8510b4d8fcf95c7eabb",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a soot black open iron cage brazier standing on three carved wolf feet with glowing red coals. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "icefang",
+      "region": "deeps",
+      "description": "Ice spires",
+      "modelId": "01a29101-c980-75f0-b282-aee91bd60be4",
+      "sha256": "d83f17a3a6350777887029543cd8954cede304f59884ea3e74ad7e49eb82f34f",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a curving cluster of giant blue ice fangs entombing a fossilized ivory wolf head. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "icebones",
+      "region": "deeps",
+      "description": "Frozen tusks",
+      "modelId": "01a29101-d087-795b-b89d-2914542ca197",
+      "sha256": "4b1bee341b53e4391ae2e6792374dc30b2b2991d2feb7d6cd575ce45c9bc248c",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, an ancient mammoth skull with curled tusks caught in pale blue glacial ice. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "drowner",
+      "region": "vaults",
+      "description": "Crowned head",
+      "modelId": "01a29101-b812-7ec4-aaf2-53b09a358313",
+      "sha256": "957e53819503788a9571227e58116dfc6c947d7f44800c8394e36c68eb265cdd",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a moss covered drowned queen stone figurehead with a verdigris ship crown, shell jewellery and a wave carved plinth. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "tideclock",
+      "region": "vaults",
+      "description": "Tide clock",
+      "modelId": "01a29101-a0b1-76d9-9aaa-4ca5723a1976",
+      "sha256": "716c3833f5f1b535f5cdf89f7dba54321929d9c9e1e9bb8687605fe6807fe180",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a corroded brass tide gauge pillar with a round copper instrument dial, encrusted with oysters and seaweed. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "sporeheart",
+      "region": "sporehold",
+      "description": "Spore cluster",
+      "modelId": "01a29102-6bc3-72bd-b73e-4b91313c82c2",
+      "sha256": "65e44dc0edbc77b1f0967dca28ded1b191adb585d456b32c7362a4b3f43cb5b0",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a huge flowering cluster of burgundy spotted mushrooms pierced by shelves of lavender fungi growing from a woody hollow stump. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "hypha",
+      "region": "sporehold",
+      "description": "Fungal heart",
+      "modelId": "01a29102-8c52-77dc-93bd-2d8e081f9152",
+      "sha256": "470625fc673e4a553035a92e39cf09e4a35f402e13bcbd14132de3b5b1b7e6bd",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, an amber resin egg split apart by brilliant purple bracket fungus and thick interwoven white mycelium. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "marionette",
+      "region": "playhouse",
+      "description": "Marionette",
+      "modelId": "01a29102-9a4e-78c0-9c87-4ea346ca384d",
+      "sha256": "29f06c81e906077ed33c02bf0fc69b3e457c65672681cd3c1f8759f9cf8f3cc0",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a tall grinning ivory jointed puppet slumped in its crooked carved teak puppet theatre box with faded plum velvet curtains. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "masks",
+      "region": "playhouse",
+      "description": "Gilded mask",
+      "modelId": "01a29102-dff4-7e12-baff-18ada9a0547d",
+      "sha256": "6219ccc66cda679beccde04180eeb70576dfdb124e441053cea348a24625c1ed",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a grotesque gilded laughing and weeping porcelain mask pair mounted on a black freestanding oval theatre mirror frame. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "ramking",
+      "region": "kingsbarrow",
+      "description": "Ram king",
+      "modelId": "01a29102-ea91-7057-9976-75a70e8d7f0d",
+      "sha256": "2ae0acdf87ea90a4961c9c4094c98302a4a3851cbd02d4a43ab082be91e193e8",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a king carved from ancient basalt, crowned with spiral ram horns sitting on a cracked rune free stone chair. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "gravegoods",
+      "region": "kingsbarrow",
+      "description": "Burial shield",
+      "modelId": "01a29102-e027-7eec-a62b-cc1231a60993",
+      "sha256": "d57db71f285f92ccd32989ce948af28f49cc80a8f08a5c67fe1d2cc821b89570",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, an upright ceremonial iron round shield with bronze boar relief leaning against three battered urns and a helm. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "dragontooth",
+      "region": "elder",
+      "description": "Dragon skull",
+      "modelId": "01a29103-111a-714d-bbdb-94b7bd5ef7a6",
+      "sha256": "4f5c497956a7c2023466a45a681e2119d039a9c6a6847ecfbe03aa5772028c4d",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a monumental obsidian dragon skull roaring upward with a tall cluster of amethyst crystals growing from the jaw. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "worldegg",
+      "region": "elder",
+      "description": "World egg",
+      "modelId": "01a29103-11fc-7173-86b7-b2982f15fe47",
+      "sha256": "4185f5b9ddc5ff6c53f9e59528912397e39432d28637c963dd37d0ea06361ded",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, an enormous scaled dark violet egg clasped in a bronze dragon talon on a basalt pedestal. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "silkloom",
+      "region": "westdrains",
+      "description": "Spider loom",
+      "modelId": "01a29103-53dc-738d-8b70-0725f3e985fd",
+      "sha256": "adb360bcb1b3719ef383b126eef5e517613d671346546f7df1d98dc72cf452cb",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a twisted nest of silver spider silk wrapped cocoons hanging from a freestanding bent rusty iron pipe with a broad foot. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "broodsac",
+      "region": "westdrains",
+      "description": "Brood sac",
+      "modelId": "01a29103-e92e-73c8-a585-532beaaf7b7a",
+      "sha256": "30a96547b1c4aa24867fb21b3616829e1d6ce4d36e7d204e261d6ae81735d9d4",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a cluster of six jade spider eggs stuck to a broken sewer barrel with thick web and white silk knots. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "strainer",
+      "region": "sloughmains",
+      "description": "Silt cage",
+      "modelId": "01a29103-dfcf-7701-a611-eb26051ac2b3",
+      "sha256": "713c4cd4af087ce034dd6cab0bfa41eda88feac877d8f5713641323fdbdf5ccc",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a vertical circular iron sewer cage with huge worm teeth wedged between bent grating on a stone base. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "sluice",
+      "region": "sloughmains",
+      "description": "Sluice wheel",
+      "modelId": "01a29103-f455-72df-9c88-a4f323988e08",
+      "sha256": "580be2f346a116af3c6c0a6eda58c126e1a279df1c48fbd0aee265d5e1d4c145",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a freestanding green bronze sluice gate pump with enormous rusted wheel and coiled thick pipes. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "charon",
+      "region": "charnelruns",
+      "description": "Ferryman",
+      "modelId": "01a29103-df0d-78a8-b407-d9ca57b1d9b5",
+      "sha256": "fb28a6d38defd8886d3da971d482ee9952dd4bf428ae8a512c0bd189eb2fd326",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a skeletal boatman in a shredded stone cowl holding a vertical ferry pole, feet buried in a heap of skulls. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "bonecart",
+      "region": "charnelruns",
+      "description": "Bone cart",
+      "modelId": "01a29104-099b-7982-a193-79509b9d146d",
+      "sha256": "82ef9077869e7a93f3c139e3be50f722f216cb708b3a21f416a4920a8136df5f",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a battered handcart heaped with old skulls and femurs, ochre funeral shroud. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "voltaic",
+      "region": "highconduits",
+      "description": "Voltaic column",
+      "modelId": "01a29104-1dfd-76f0-ad0c-65286ea199f2",
+      "sha256": "595d19f8f55115e44b2549b1ed577722535cfb9af13c13a3f2e934d5e87a9496",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a tall violet glass lightning accumulator with copper coils, brass insulators, ceramic feet. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "arclamp",
+      "region": "highconduits",
+      "description": "Arc lamp",
+      "modelId": "01a29104-2247-715d-93db-8ed404f6b4c5",
+      "sha256": "c571a723ebe817d8ed0ec652badf4c5938ca2f4fa73c475e1861b82084952b52",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a gothic brass pedestal with three nested metal arcs around a cut teal crystal and a thick ceramic base. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "wardlion",
+      "region": "lowerward",
+      "description": "Ward lion",
+      "modelId": "01a29104-b746-73e8-8cc9-63a3b02f3d1d",
+      "sha256": "95a539af946631ecc646134501cfeded23eccd2f4b389058eaaafafaf3765e06",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a giant snarling armored lion stone statue gripping a battered iron shield, one paw raised. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "portwinch",
+      "region": "lowerward",
+      "description": "Gate winch",
+      "modelId": "01a29105-2737-70a1-b617-7a634294f7da",
+      "sha256": "73137477c4845ae716a015be0e8946e0b20a8f714bdc0fb6d4a3bac7e0baeeaf",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a gatehouse timber capstan with wrapped black chain, giant metal ratchet teeth, broken ratchet arm. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "roaster",
+      "region": "middleward",
+      "description": "Roasting spit",
+      "modelId": "01a29104-e774-7739-91a5-e2b1510bd436",
+      "sha256": "8f6a6b5ffd175afd6ae07fbc2819b79b98638a43b84f61d6578f9038b2237d57",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a gothic cast iron hall roasting oven with stacked logs, brass pots and ember filled grate. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "peacock",
+      "region": "middleward",
+      "description": "Peacock",
+      "modelId": "01a29104-fce1-7507-a714-8b6ba73fe0e7",
+      "sha256": "2515b7a273f8a4c6e9b90587ed191de5714dcf0df0be2a6ac464c6d5c94b3b37",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, an extravagant gilded peacock with flared verdigris tail perched on a carved oak pedestal. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "dogcage",
+      "region": "ironbarracks",
+      "description": "Kennel cage",
+      "modelId": "01a29105-5247-7c8f-af22-6b0ec4939331",
+      "sha256": "8e924d7ac1b25e6cdc3fcaabf7f066803523492c334a12590e240c7db7e305e3",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a heavy riveted iron hound cage with a bashed open barred door and three old leather collars dangling. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "pikes",
+      "region": "ironbarracks",
+      "description": "Pike rack",
+      "modelId": "01a29105-01e8-7825-9d66-6d4a4ac889f2",
+      "sha256": "a7835dc04dc1f7dba2eabb7a2387c974a5ec78d027c39d0c93ec77917b283b64",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, an upright fan shaped rack of iron halberds, battered bronze helmets and tattered charcoal pennons. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "starscope",
+      "region": "highward",
+      "description": "Brass telescope",
+      "modelId": "01a29105-44bf-77f7-a2b4-c4f3dd7f338c",
+      "sha256": "cf4f6286d04b97db7e2baba3be7d8b8719060cf078a65b498c7958124e89ff5c",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a monumental brass astronomical telescope with filigree mounted on three solid carved claw feet, pointing upward. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "eclipse",
+      "region": "highward",
+      "description": "Eclipse instrument",
+      "modelId": "01a29105-1c90-7f1b-89a5-e436d3f9be69",
+      "sha256": "2722ef98d1ac2fa61fbb72124a9006745b4224ef53610011d10411edcbe29a0f",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, two concentric bronze crescent moons cradling a black sun disk, vertical astronomical idol on a tall stone base. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "lectern",
+      "region": "deepstacks",
+      "description": "Reading stand",
+      "modelId": "01a29105-aaed-7f24-9b48-50ac8f012f68",
+      "sha256": "69d87befdd7be9aaa8760183e7b501b0d23dc919b87cdc26c2192b16c2bc0604",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a tall black walnut lectern shaped like a raven holding a gigantic book bound shut with chains. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "scrollcase",
+      "region": "deepstacks",
+      "description": "Scroll cabinet",
+      "modelId": "01a29105-f3d1-7c5a-9bf3-68d33c4fac3e",
+      "sha256": "4092449825d5af5cb2a16c1740e23326bfffe958519da25fb190947133217db0",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a narrow octagonal wooden librarian tower cabinet overstuffed with rolled parchment and dark red wax scroll tubes. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "inkwell",
+      "region": "drownedarchive",
+      "description": "Alchemist’s inkwell",
+      "modelId": "01a29106-2f92-7098-abf3-d83f77c2988a",
+      "sha256": "784e9220327e8a5fe8b64ded405fdff11e5f8b92df19fadf25309c8fdc99d18a",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a bronze octopus sculpture clutching a huge sea green glass ink jar with curled tentacles. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "bookpress",
+      "region": "drownedarchive",
+      "description": "Book press",
+      "modelId": "01a29106-3b17-7305-8df9-188ae8844445",
+      "sha256": "961b8987383dd973cd9674da73a8ca2f550f0fb92205dfa48ab9d57b6bfb7dd7",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a warped oak screw press with bronze threaded pillar squeezing a heap of water sodden bound books. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "easel",
+      "region": "thousandportraits",
+      "description": "Portrait easel",
+      "modelId": "01a29106-0748-79a2-8772-ae16558046d3",
+      "sha256": "7af446fd09e13189460efcde6f344b08f7cddd4ff465d07388f97cc9e7a0cbd0",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, an ornate black easel holding a ripped gilded oil portrait of a pale woman in a high lace collar. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "frames",
+      "region": "thousandportraits",
+      "description": "Gilded frames",
+      "modelId": "01a29106-3c0a-7a56-b963-d1966e9295cb",
+      "sha256": "7b2f3364f4bb1e5d9f0dd1e7e1b7694aa9de98aea66c358b59bd4cbfcf7360fb",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a standing stack of crooked oval gilded picture frames, an unfinished plaster bust and stained paint pots. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "alembic",
+      "region": "undercroft",
+      "description": "Distillation vessel",
+      "modelId": "01a29106-280f-741e-85f6-866f8d2ea58f",
+      "sha256": "951f2566ef5012a09257fdd8b6461181a4a3a2711cda6971b9971e5bc114aa67",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a spiraling copper distillation apparatus with violet glass bulbs on a stout cast iron pedestal. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "mandrake",
+      "region": "undercroft",
+      "description": "Mandrake",
+      "modelId": "01a29106-9093-7d45-a883-682ba51bec3f",
+      "sha256": "808d7a4cd5df0d9518946201516762683be3d85a19377d279297cd23fd84fce0",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a huge angry twisted humanoid mandrake root with dark green leaves bursting from a cracked glazed ceramic pot. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "grandclock",
+      "region": "clockworks",
+      "description": "Longcase clock",
+      "modelId": "01a29106-75f6-7d9e-b656-87ed7700b7a3",
+      "sha256": "ed07387c20545dc23f0576961ae16569c3d97bdd56bb7ceb564b6cd50e7df634",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a tall midnight black astronomical longcase clock with exposed intricate golden gears, brass moon dial without numerals. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "diffgear",
+      "region": "clockworks",
+      "description": "Gear assembly",
+      "modelId": "01a29107-18eb-722c-a13a-d4ba5bd1a0d2",
+      "sha256": "f483887843aca08272df9598a4605e93fa8a0b360e69f7e852d4696f662f7738",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a triangular gearbox of interlocking polished copper cogwheels, thick brass axles on a cast iron stand. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "beasttrap",
+      "region": "menagerie",
+      "description": "Beast trap",
+      "modelId": "01a29107-14a5-762f-b3fc-71b3702d24de",
+      "sha256": "4374f84c8982329a78bfe482081115da6c6704724dc277b466000146e554b51b",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a giant black iron spring jaw animal trap forced open around a thick snapped oak stump. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "leashpost",
+      "region": "menagerie",
+      "description": "Tether post",
+      "modelId": "01a29107-2b5a-762c-aadc-44fb3bf7c353",
+      "sha256": "7a3e3e26a0003599913323c937d182413710cb77fb16b144ff7aad7d6b32c887",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a stone post topped by three snarling bronze dog heads, heavy rusted chains and spiked collars looped around the base. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "ribshrine",
+      "region": "ossuary",
+      "description": "Shrine of ribs",
+      "modelId": "01a29107-476e-7a5b-a670-7c1d7991bf83",
+      "sha256": "853ddf2cff38baa3426b3f945a8296381f3a88815614c8a1c9abb43c96bb0cd2",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, an arched gothic shrine of stacked ivory human skulls and ribs enclosing a black carved mourner bust. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "reliquary",
+      "region": "ossuary",
+      "description": "Reliquary",
+      "modelId": "01a29107-437a-7a7d-a188-ae57b5b9c6b9",
+      "sha256": "c820db69786df5aa443cb39060e2514c6ba044b3b19c1672ca9785a971b9e43b",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a carved bone and tarnished silver sarcophagus with a crowned masked skeleton relief lying in repose. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "shatter",
+      "region": "mirrors",
+      "description": "Shattered mirror",
+      "modelId": "01a29107-1e18-7e86-b5e5-ab7986a02aeb",
+      "sha256": "53bce5f515573440713c5d7cd09fc0149f9aa1b895956fd72c66f5cc2c9f879e",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a standing full length fractured black glass mirror in a pointed silver rose thorn frame on claw feet. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "prismbust",
+      "region": "mirrors",
+      "description": "Prismatic bust",
+      "modelId": "01a29107-8f4d-789f-9f97-49d43d4e748d",
+      "sha256": "f4debdc09a7de5bdcbdc6bdb3ac117dbb500b7c2e19506fa260c51212110b851",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a faceted crystal bust of a duchess with high collar split down the center on a white marble column with silver wire. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "warhorn",
+      "region": "redoubt",
+      "description": "War horn",
+      "modelId": "01a29107-5775-7cf8-a425-5397b64ed112",
+      "sha256": "642321b269f7cab19ff5b221d61cee581118e86eeb16bd5807d9addd28d9f82e",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a towering ivory military signal horn wrapped in black steel bands and a scarlet tassel mounted mouth up on a wooden stand. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "gauntlet",
+      "region": "redoubt",
+      "description": "Iron gauntlet",
+      "modelId": "01a29108-1c4f-7925-b67e-7e95b999c658",
+      "sha256": "f80d1f8c4d111ddbb773b1d7572706427eb46d00176c9f7f1504dd9f39c5535f",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a gigantic red iron clenched gauntlet gripping a broken sword, mounted as a war trophy on angular dark granite plinth. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "apiary",
+      "region": "bellmourn",
+      "description": "Straw bee skeps",
+      "modelId": "01a29108-3e99-7d92-ad71-059ae1edf4bf",
+      "sha256": "39fac30115379a5277f8581bbd827a4a217666b80ac34ec5208c44f13b077dbd",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, three coiled straw bee skeps with a copper smoker on a low roofed rustic timber stand. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "loom",
+      "region": "bellmourn",
+      "description": "Weaver’s loom",
+      "modelId": "01a29108-2110-7d04-98eb-92e815a8c0e1",
+      "sha256": "6ed18f9ea1116872c6e8b4560c0309b53c85b3588a38164f82dd1d29ce60d628",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a standing hand loom with rich saffron and forest green woven cloth and a basket of yarn. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "cooper",
+      "region": "bellmourn",
+      "description": "Cooper’s rack",
+      "modelId": "01a29108-55bf-733f-b767-85248dd4247e",
+      "sha256": "41a7d0fbda6cecd6d13d2765768c2a4b25962063ab7377a760ac6065a187ed96",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a cooper's oak barrel rack with two barrels and one half finished cask with loose iron hoops. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "flowers",
+      "region": "bellmourn",
+      "description": "Flower cart",
+      "modelId": "01a29108-c5a7-70aa-ad40-dfddc24c0124",
+      "sha256": "4309cf99912d76ac4f24d670b1fb43179c818d1ecccb9caac61e80aff005bf21",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a wooden two wheeled florist handcart overflowing with lush scarlet poppies, white daisies and green vines. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "bellpost",
+      "region": "bellmourn",
+      "description": "Village bell",
+      "modelId": "01a29108-4faa-7704-85fc-052e04a39722",
+      "sha256": "d084814027fc4726326cd754b0b1589ea98b764f30d4a97e219afbcbebcd7943",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, an elegant large polished bronze village bell suspended between two tall stout mossy beams beneath a peaked cedar shingle roof. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "tannery",
+      "region": "phobos",
+      "description": "Hide frame",
+      "modelId": "01a29108-76a2-7c1f-bbb6-d933c81329e3",
+      "sha256": "c61f3815dc70767d17e4d42ee4ace51891ee74adb56eb5696c2523e32bf16314",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a wooden A frame with a huge stretched tan leather hide, awls and a bucket. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "dovecote",
+      "region": "phobos",
+      "description": "Dovecote",
+      "modelId": "01a29108-7a80-7103-b667-e7936f752fa0",
+      "sha256": "f706c3dd78d77e93e4b87d35c6ee4f9840baf27e22dfc7acf42a625d4c1d2380",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a tall timber hexagonal pigeon loft tower with many little arched holes and a slate roof on a heavy post. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "coach",
+      "region": "phobos",
+      "description": "Covered coach",
+      "modelId": "01a29109-6134-72cf-ab9c-8fd6882e3f34",
+      "sha256": "fbcd00588e1623d7669f35213265c63cda2c209c29f1181c17ed29cce1b68437",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a black gothic aristocrats enclosed horse carriage with gilded trim, garnet upholstery and four wooden spoked wheels without horses. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "sundial",
+      "region": "phobos",
+      "description": "Bronze sundial",
+      "modelId": "01a29109-611d-7836-a9c7-b48f11935059",
+      "sha256": "e39e4ed535c1d59335e397c0abd853637b8c3673b6b4753c84d2c3b3d3c6f77d",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a tilted broken brass celestial sundial with an ornate sphere cradled on a cracked marble pillar. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "targets",
+      "region": "phobos",
+      "description": "Training dummy",
+      "modelId": "01a29109-4e2f-7906-85ee-af15faea346e",
+      "sha256": "af527018ab7d664d1fe5f04717188b546c67f1f5079f73639a0db03279cbea2f",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a padded timber training dummy wearing a dented open iron helmet and straw arms holding a wooden buckler. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "scaffold",
+      "region": "phobos",
+      "description": "Scaffold",
+      "modelId": "01a29109-8703-748b-9a4f-f289b1b4f206",
+      "sha256": "00554c601ed6ba4fc8aefadc85fdf1684b8f5a476ddf97c5494cded015729ded",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a freestanding timber executioner block and axe on a short round plank dais with a woven basket. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "pledge",
+      "region": "phobos",
+      "description": "Scales of justice",
+      "modelId": "01a29109-96f4-72ca-aa2b-da400a2bb3ac",
+      "sha256": "fb017bf8123233ed3da6febb991717698327a5c1faead3122a0af42b8a956f37",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a solemn granite statue of a hooded judge holding a bronze balance scale aloft and a rolled scroll, square base. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "siegebeast",
+      "region": "velscour",
+      "description": "Siege beast",
+      "modelId": "01a29109-b9ee-730b-837e-e377016e7d1e",
+      "sha256": "3b4ff91f453e83f5f83f19589a6c509db444eb5188651cc533e015c2922bfac8",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a huge snarling black iron wolf head swallowing the end of a massive chained timber battering ram resting on a wheeled carriage. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "gargoyle",
+      "region": "velscour",
+      "description": "Winged gargoyle",
+      "modelId": "01a29109-c117-72b2-a63d-4393521b9972",
+      "sha256": "3bcff616766120f5bc9cfeeb42eaa1788812496d5d615d28281af4515c39df71",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a towering bat winged stone gargoyle perched on a tall fluted pillar, charcoal granite and crimson crystal eyes. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "cresset",
+      "region": "velscour",
+      "description": "Great fire bowl",
+      "modelId": "01a2910a-5193-7517-aa73-a7285afb1363",
+      "sha256": "2b3b4cf3d4ba15876622b546e9efc505ca81541bc487574ac943146c45b3ecab",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a massive blackened iron flaming bowl held on the shoulders of three kneeling armored knight statues with a stone foot. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "roots",
+      "region": "darkwood",
+      "description": "Hollow stump",
+      "modelId": "01a2910a-6b86-716b-b7f9-ef0d291db9b2",
+      "sha256": "90ac4288f6bc0dd749b6769aea62c1ed75bfe079f8148c4d1ebc6bfc242c82c3",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a tall hollow ancient twisted mossy oak stump enclosing a cluster of huge golden honeycomb, vivid foxgloves around roots. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "haywain",
+      "region": "downs",
+      "description": "Hay wagon",
+      "modelId": "01a2910a-700d-7770-a624-5682c82e1deb",
+      "sha256": "95a32703b6cc1322d63b6d120b0226a02560fbeba45c7566fff7e847a3ed0da9",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a weatherbeaten rustic open farm wagon stacked high with golden straw sheaves, iron rimmed wheels and a pitchfork. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "reedboat",
+      "region": "fen",
+      "description": "Reed boat",
+      "modelId": "01a2910a-71bd-77d5-827e-1398d567ae9e",
+      "sha256": "37b688e383a4bccee3c242d2c6f66c2dffcad1952b1bbb00671ae13ea6495247",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, an upturned battered reed fishing boat with a draped ragged net, green reeds and tied glass floats. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "funguslog",
+      "region": "rustwood",
+      "description": "Bracket fungus",
+      "modelId": "01a2910b-1f2b-7aac-8f61-c67d75441e7f",
+      "sha256": "cdff563b7193d47b982f87d3e5cc8ec5ad539951d7eaed670405b7ff19b86469",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a leaning hollow fallen trunk covered with vivid orange shelf fungi, moss and burgundy leaves on twisted roots. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "basalt",
+      "region": "ashen",
+      "description": "Basalt vents",
+      "modelId": "01a2910b-1791-7175-9887-bd9ed4e46923",
+      "sha256": "6c4c5900e60643024ecdec5bd411bbe2a0d6ba0c79ab01c56d4dcdd782e87538",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a spiked bloom of tall cracked black volcanic basalt columns with bright orange crystal seams. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "cairn",
+      "region": "barrow",
+      "description": "Road cairn",
+      "modelId": "01a2910a-f8e2-7964-8115-5aca74a44811",
+      "sha256": "419c04cd06115e209de0b9d4acb1827ec441caf15fa3fdd51bf8f0d2512afa7c",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a tall stacked stone burial cairn pierced by a worn bronze sword with wild purple heather and lichen. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "whalebone",
+      "region": "rimeholt",
+      "description": "Great tusks",
+      "modelId": "01a2910b-1170-78e9-bec7-371b6f94e314",
+      "sha256": "e75070d44fca34f92b55277b78ce058572b2999957e559392ce98e5234cef542",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, two enormous bleached tusks and long rib bones rising from a heap of snow dusted granite rocks with blue frost. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "raventree",
+      "region": "gallows",
+      "description": "Raven tree",
+      "modelId": "01a2910b-717b-7cb3-8654-bc80aaae5584",
+      "sha256": "b7863a97b327bc75d6cddf075c3f091ed35a9bac0277cc9547daf99fb72f402f",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a tall leafless twisted dead oak with hanging nooses, iron cages and a carved black crow perched on its branch. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "antlers",
+      "region": "deepwood",
+      "description": "Antler shrine",
+      "modelId": "01a2910b-781d-7ba3-b142-1fb615d76ada",
+      "sha256": "b9d573cc22ed9bfc2e1314ef98f0b6aed2a45bc93ecfa70659bf4dff02dce894",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a massive ancient stag skull with sprawling mossy antlers entwined with ferns and pale green flowers on a mossy rock. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    },
+    {
+      "id": "wayfire",
+      "region": "marches",
+      "description": "Watch beacon",
+      "modelId": "01a2910b-7545-7850-8978-62d1a946a353",
+      "sha256": "296cb6dd7ab5cd430e96d670a0072b1afc3391be8cef37568bfe62cc17ddebcd",
+      "prompt": "Single isolated original dark fantasy RPG environment prop, a tripod watch beacon tower of bundled firewood reinforced with iron bands and a cage of glowing coals on top. Strong unmistakable silhouette, ornate weathered craftsmanship, richly painted realistic diffuse textures with baked crevice shadows and edge highlights, natural pigments, readable at a distance. Complete solid object, upright facing front, flat stable bottom. No ground plane, landscape, floating parts, lettering, symbols or people."
+    }
+  ]
+}

@@ -663,6 +663,19 @@ export function braziers(d = WARRENS) {
 // going to the same one-metre cell, a few kept at a time. One for each delve (the Warrens', unless
 // another is named): src/sim/world.js keeps the one for wherever it's asked about.
 
+// The last two delves cover both ends of a linked door. Older flow fields
+// can occupy tens of megabytes per thread on a tour through the castle.
+export function cachedCaveNav(cache, d) {
+  const hit = cache.get(d);
+  if (hit) cache.delete(d);
+  else if (cache.size >= 2) cache.delete(cache.keys().next().value);
+  const nav = hit || new CaveNav(d);
+  cache.set(d, nav);
+  return nav;
+}
+
+export const bossPullRadius = (boss, room) => boss.pull ?? room.r - 8;
+
 export class CaveNav {
   constructor(d = WARRENS) {
     const g = grid(d);

@@ -13,7 +13,7 @@
 // goes off, a patch that burns while you stand in it, a ring to jump, shots to step between; most of it by the named moves
 // of src/sim/moves.js. The hired party (src/sim/hero.js companion) reads the same marks and the same calls: out of the
 // shapes, at the dragon's sides, behind a pillar.
-import { ADDS, BOSSES, DELVE, DELVES, HOLES, LATCHES, OUT_OPEN, PARTY, PERCH, PILLARS, TURN_WARN, WARN, caveClear, caveFloorY, caveRoom, delveByKey, delveOf, roomOf, roomSpot, toWorld } from '../core/dungeon.js';
+import { ADDS, BOSSES, DELVE, DELVES, HOLES, LATCHES, OUT_OPEN, PARTY, PERCH, PILLARS, TURN_WARN, WARN, bossPullRadius, caveClear, caveFloorY, caveRoom, delveByKey, delveOf, roomOf, roomSpot, toWorld } from '../core/dungeon.js';
 import { FIGHTS } from './delve-fights.js';
 import { markOut } from '../core/perils.js';
 import { MOVES, tipBody } from './moves.js';
@@ -27,7 +27,6 @@ import { route, voidDraw, voidStep } from './voidland.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const BOSS_ROOM_PAD = 8;       // a boss notices you this far inside its room's edge
 const RESET_AFTER = 900;       // seconds out of the Warrens before its dead stand again
 const OUT_ARM = 2;             // seconds after a delve's last boss falls before its way out opens
 const LESSON_GAP = 30;         // seconds before a boss's opening lesson is said again (begin)
@@ -388,7 +387,7 @@ export class Warrens {
         for (const m of live) { m.aggro = true; if (Math.hypot(m.x - rx, m.z - rz) > (b.arena || R + 6) && !m.flying && !m.script) { m.vx = (rx - m.x) * 0.3; } }
         if (this.fight.spec) this.run(this.fight.spec, dt, this.fight, live); else this[b.key](dt, this.fight, live);
         this.turnOn(this.fight, live);
-      } else if (!this.fight && dRoom < (b.pull ?? R - BOSS_ROOM_PAD) && live.some((m) => !m.aggro)) for (const m of live) m.notice(sim);
+      } else if (!this.fight && dRoom < bossPullRadius(b, roomOf(b.room)) && live.some((m) => !m.aggro)) for (const m of live) m.notice(sim);
     }
   }
 
