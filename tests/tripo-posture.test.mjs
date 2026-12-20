@@ -3,15 +3,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { prepareRig } from '../src/sim/tripo.js';
 import { quatRotate } from '../src/core/math.js';
-import { LAIRS } from '../src/core/tripo-monsters.js';
+import { LAIRS, PACK_CREATURES } from '../src/core/tripo-monsters.js';
 
 const dir = new URL('../assets/monsters/tripo/', import.meta.url);
 const roster = JSON.parse(readFileSync(new URL('roster.json', dir)));
 const models = new Set([
-  ...Object.keys(roster).filter(id => id.startsWith('court_')),
+  ...Object.keys(roster).filter(id => /^(court_|legend_)/.test(id)),
   ...LAIRS.flatMap(l => l.locals || []),
+  ...Object.values(PACK_CREATURES),
   'drowned_abbot', 'lamplighter',
-]);
+].filter(id => roster[id].kind === 'humanoid'));
 
 // The skinning rotations remove the bind pose, so the angles are comparable
 // even when two adjacent joints have different local axes.
@@ -22,7 +23,7 @@ function angle(q, i, j) {
 }
 
 test('retargeted humanoids keep their hips and gaze forward and share turns across the spine and neck', () => {
-  assert.ok(models.size >= 54);
+  assert.ok(models.size >= 69);
   for (const id of models) {
     const b = readFileSync(new URL(id + '.glb', dir));
     const rig = prepareRig(id, roster[id], b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));

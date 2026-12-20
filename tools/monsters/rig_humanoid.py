@@ -158,32 +158,7 @@ def bone_weights(P, names, pos):
     return J, w
 
 
-def main(target, donor, out, method):
-    doc, buf = load(target)
-    ddoc, dbuf = load(donor)
-    prims = mesh_world(doc, buf)
-    P = np.concatenate([p[2] for p in prims])
-    names, parent, Rw, pos, dp, scale, lo, tlo, DP = fit(ddoc, dbuf, P)
-    # Ends and fingers keep their offsets from their fitted parent.
-    for i in range(len(names)):
-        b = names[i].split(':')[-1]
-        if any(f in b for f in ('Thumb', 'Index', 'Middle', 'Ring', 'Pinky')) or b.endswith('_End'):
-            p = parent[i]
-            chain = [i]
-            while p >= 0 and any(f in names[p] for f in ('Thumb', 'Index', 'Middle', 'Ring', 'Pinky')):
-                chain.append(p)
-                p = parent[p]
-            if p >= 0:
-                pos[i] = pos[p] + (dp[i] - dp[p]) * scale
-    if method == 'donor':
-        dprims = mesh_world(ddoc, dbuf)
-        DPm = (np.concatenate([d[2] for d in dprims]) - lo) * scale + tlo
-        DJ = np.concatenate([d[4] for d in dprims])
-        DW = np.concatenate([d[5] for d in dprims])
-        _, nn = cKDTree(DPm).query(P)
-        J, Wt = DJ[nn], DW[nn]
-    else:
-        J, Wt = bone_weights(P, names, pos)
+def bind_skin(doc, buf, prims, names, parent, Rw, pos, J, Wt):
     # New nodes: an armature at the scene root, the joints under it.
     base = len(doc['nodes'])
     arm = base + len(names)
@@ -243,6 +218,36 @@ def main(target, donor, out, method):
         if 'children' in node:
             node['children'] = [c for c in node['children'] if 'mesh' not in doc['nodes'][c]]
     doc['scenes'][doc.get('scene', 0)]['nodes'] = [arm] + [ni for ni in {p[0] for p in prims}]
+    return buf
+
+
+def main(target, donor, out, method):
+    doc, buf = load(target)
+    ddoc, dbuf = load(donor)
+    prims = mesh_world(doc, buf)
+    P = np.concatenate([p[2] for p in prims])
+    names, parent, Rw, pos, dp, scale, lo, tlo, DP = fit(ddoc, dbuf, P)
+    # Ends and fingers keep their offsets from their fitted parent.
+    for i in range(len(names)):
+        b = names[i].split(':')[-1]
+        if any(f in b for f in ('Thumb', 'Index', 'Middle', 'Ring', 'Pinky')) or b.endswith('_End'):
+            p = parent[i]
+            chain = [i]
+            while p >= 0 and any(f in names[p] for f in ('Thumb', 'Index', 'Middle', 'Ring', 'Pinky')):
+                chain.append(p)
+                p = parent[p]
+            if p >= 0:
+                pos[i] = pos[p] + (dp[i] - dp[p]) * scale
+    if method == 'donor':
+        dprims = mesh_world(ddoc, dbuf)
+        DPm = (np.concatenate([d[2] for d in dprims]) - lo) * scale + tlo
+        DJ = np.concatenate([d[4] for d in dprims])
+        DW = np.concatenate([d[5] for d in dprims])
+        _, nn = cKDTree(DPm).query(P)
+        J, Wt = DJ[nn], DW[nn]
+    else:
+        J, Wt = bone_weights(P, names, pos)
+    buf = bind_skin(doc, buf, prims, names, parent, Rw, pos, J, Wt)
     doc['buffers'] = [{'byteLength': len(buf)}]
     js = json.dumps(doc, separators=(',', ':')).encode()
     js += b' ' * (-len(js) % 4)

@@ -234,7 +234,7 @@ def _qa(axis, deg):
     return np.concatenate([np.asarray(axis, float) * np.sin(h)[..., None], np.cos(h)[..., None]], -1)
 
 
-def balance_torso(rig, rots, clip):
+def balance_torso(rig, rots, clip, pitch_limit=16):
     """Spread the spine and neck motion in a common frame, without changing the pelvis or attack facing."""
     at = {name.split(':')[-1]: j for j, name in enumerate(rig.names)}
     hips, spine, mid, chest, neck, head = (at[k] for k in ('Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head'))
@@ -277,7 +277,7 @@ def balance_torso(rig, rots, clip):
         # The crouched walk can look almost straight into the floor. Keep
         # some downward pitch and bob without straightening the whole body.
         pitch = np.degrees(np.arctan2(forward[:, 1], np.hypot(forward[:, 0], forward[:, 2])))
-        level = _qa([1, 0, 0], pitch - 16 * np.tanh(pitch / 24))
+        level = _qa([1, 0, 0], pitch - pitch_limit * np.tanh(pitch / 24))
         facing = qmul(_qa([0, 1, 0], -yaw), delta[head])
         delta[head] = qmul(_qa([0, 1, 0], .2 * yaw), qmul(level, facing))
     look = portion(qmul(qinv(delta[chest]), delta[head]), 1, limit=(42, 65))
@@ -504,6 +504,9 @@ def build(entry, lis, lis_anims):
                 hips = rest_t + qrot(fix, hips - rest_t)
         # overlays after facing: a chest bent far forward would read as turned round
         hk = next((v for k, v in roster.HUNCH.items() if entry['id'].startswith(k)), 0)
+        # The Sleeper's high shoulder plates obscure the face in the low sprint.
+        if entry['id'] == 'legend_sleeper' and game == 'run3':
+            rots = hunch(rots, new, -11)
         if hk and game.startswith(('walk', 'run')):
             rots = hunch(rots, new, hk)
         elif hk and entry['id'] in roster.HUNCH_ALL and game.startswith(('idle', 'atk', 'roar')):
@@ -532,7 +535,7 @@ def build(entry, lis, lis_anims):
             for k, j in enumerate(wing_j):
                 rots[:, j] = qmul(np.broadcast_to(new.restR[j], (len(times), 4)), F[:, k])
         if entry.get('square'):
-            rots = balance_torso(new, rots, game)
+            rots = balance_torso(new, rots, game, pitch_limit=7 if entry['id'] == 'legend_sleeper' else 16)
         t_acc = w.acc(times[:, None].astype(np.float32), 'SCALAR', minmax=True)
         samplers, channels = [], []
         for j, node in enumerate(new.nodes):
