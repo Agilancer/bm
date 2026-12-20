@@ -9,6 +9,7 @@
 // Its doors: each shut one's leaf is drawn with its house; opened, that's folded away (hideDoor) and the leaf's swung as a
 // thing of its own (src/items/phobos-doors.js).
 
+import { dropFile } from '../core/files.js';
 import { buildPhobosCell, buildSites, unpackCell } from '../core/sites.js';
 import { CASTLE_CELLS, CELL, cellOf, phobosHouses, towerCells, wallCells } from '../core/phobos-build.js';
 import { cityTowers } from '../core/phobos-towers.js';
@@ -42,6 +43,7 @@ export class PhobosNear {
     this.count = 0;
     this.doors = new Map();       // door id -> { cell, VB, runs, hidden }
     const lean = !!renderer.tier.lean;
+    this.radius = renderer.tier.phobosRadius;
     this.near = lean ? LEAN.near : NEAR; this.far = lean ? LEAN.far : FAR; this.keep = lean ? (renderer.tier.phobosKeep || LEAN.keep) : KEEP;
     // Cells are built on a thread of their own (src/core/sites.worker.js), one asked for at a time, and put up when they
     // come back: built here each was a tenth to a fifth of a second's stop on a PC, and you come into the city to twenty
@@ -102,23 +104,44 @@ export class PhobosNear {
     }
   }
 
+  // On iOS measure to the actual square instead of a circumscribed
+  // circle. Both radii are below half a cell, so even at a corner at
+  // most two columns by two rows qualify (including retained blocks).
+  // The old count limit exempted every close cell, sometimes nine.
+  inRange(cx, cz, resident = false) {
+    const dx = Math.max(0, Math.abs(cx - this.cam.x) - CELL / 2);
+    const dz = Math.max(0, Math.abs(cz - this.cam.z) - CELL / 2);
+    return Math.hypot(dx, dz) < this.radius + (resident ? 10 : 0);
+  }
+
   // Each frame: the nearest cell that wants building is built (one a frame: a few milliseconds), and any gone far is let go.
   update(cam) {
     const r = this.r;
     const NEAR = this.near, FAR = this.far, KEEP = this.keep;
     this.cam = cam;
-    if (!r.landScenery || cam.x < CITY.x - CITY.a - FAR || cam.x > CRAG.x + CRAG.a + FAR || Math.abs(cam.z - CITY.z) > CITY.b + FAR) { this.waiting = false; if (this.cells.size || this.builder) this.clear(); return; }
+    if (!r.landScenery || cam.x < CITY.x - CITY.a - FAR || cam.x > CRAG.x + CRAG.a + FAR || Math.abs(cam.z - CITY.z) > CITY.b + FAR) {
+      this.waiting = this.deferModels = false;
+      if (this.cells.size || this.builder || this.ready.length) this.clear();
+      return;
+    }
     let want = null, best = NEAR;
     for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
       const x = cam.x + i * CELL, z = cam.z + j * CELL, key = cellOf(x, z);
       if (!this.have.has(key) || this.cells.has(key)) continue;
       const [ci, cj] = key.split('_').map(Number), cx = 9300 + (ci + 0.5) * CELL, cz = -850 + (cj + 0.5) * CELL;
+      if (this.radius && !this.inRange(cx, cz)) continue;
       const d = Math.max(0, Math.hypot(cx - cam.x, cz - cam.z) - CELL * 0.7);
       if (d < best) { best = d; want = [key, cx, cz]; }
     }
     // (A cell near still to come: renderer.landReady waits on it.)
+    const now = performance.now();
+    if (!this.waiting) this.waitingAt = now;
     this.waiting = !!want || !!this.asked;
     let changed = false, built = null;
+    // Stagger large jobs, but never strand a doorway or a nearby foe
+    // behind a slow download, a stalled GPU fence or a worker timeout.
+    this.deferModels = this.waiting && now - this.waitingAt < 2000;
+    const blocked = this.radius && this.deferModels && r.gpu.memory?.reserved;
     if (this.apart) {
       // (What's come back is put up, if it's still wanted: you may have gone on past it. Then the nearest wanting is asked for.)
       // (A thread that's said nothing of a cell for ten seconds isn't going to: ended, and the next one asked starts another.)
@@ -129,18 +152,23 @@ export class PhobosNear {
         if ((this.quiet = (this.quiet || 0) + 1) >= 2) this.apart = false;
       }
       const got = this.ready.shift();
-      if (want && !this.asked && !(got && got[0] === want[0])) this.ask(want[0]);
+      // On iOS drain a reply before requesting another.
+      if (!blocked && want && !this.asked && (this.radius ? !got : got?.[0] !== want[0])) this.ask(want[0]);
       want = null;
       if (got && !this.cells.has(got[0])) {
         const [ci, cj] = got[0].split('_').map(Number), cx = 9300 + (ci + 0.5) * CELL, cz = -850 + (cj + 0.5) * CELL;
-        if (Math.hypot(cx - cam.x, cz - cam.z) - CELL * 0.7 < FAR) { want = [got[0], cx, cz]; built = got[1]; }
+        if (this.radius ? this.inRange(cx, cz) : Math.hypot(cx - cam.x, cz - cam.z) - CELL * 0.7 < FAR) { want = [got[0], cx, cz]; built = got[1]; }
       }
     }
+    if (blocked) want = null;
     if (want && this.apart === false) built = buildPhobosCell(want[0], !!r.tier.lean);
     // (Let go: whatever's gone far; and, over the number kept, the furthest first, and never one near enough to be wanted
     // again at once. Before a new cell's put up, not after, so the two are never on the GPU together.)
     const dist = (c) => Math.hypot(c.x - cam.x, c.z - cam.z) - CELL * 0.7;
-    for (const [key, c] of [...this.cells]) if (dist(c) >= FAR && !(want && key === want[0])) { this.drop(key, c); changed = true; }
+    for (const [key, c] of this.cells) {
+      const far = this.radius ? !this.inRange(c.x, c.z, true) : dist(c) >= FAR;
+      if (far && key !== want?.[0]) { this.drop(key, c); changed = true; }
+    }
     const room = want && built && !this.cells.has(want[0]) ? 1 : 0;
     while (this.cells.size + room > KEEP) {
       let far = null, fd = NEAR;
@@ -150,6 +178,11 @@ export class PhobosNear {
     }
     if (want && built) {
       const set = r.packParts(built.parts, built.groups);
+      // Transferred from the worker solely for this upload. Door runs
+      // own separate slices and survive detaching the original arrays.
+      if (this.radius) for (const p of built.parts.values()) {
+        for (const a of [p.pos, p.nrm, p.uv, p.idx]) dropFile(a.buffer);
+      }
       for (const [k, runs] of set.slices) {
         const id = Number(k.slice(5));
         this.doors.set(id, { cell: want[0], VB: set.VB, runs, hidden: false });
@@ -164,7 +197,6 @@ export class PhobosNear {
     }
     // (A phone's builder, with nothing asked, nothing come back and nothing wanted, IDLE_MS on: ended.)
     if (r.tier.lean && this.builder && !this.asked && !this.waiting && !this.ready.length) {
-      const now = performance.now();
       if (!this.idleAt) this.idleAt = now;
       else if (now - this.idleAt > IDLE_MS) this.endBuilder();
     } else this.idleAt = 0;

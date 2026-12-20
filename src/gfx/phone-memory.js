@@ -24,7 +24,9 @@ export class PhoneMemory {
   constructor(device, light = 0) {
     // Stop speculative work first. Protect a separate margin for an
     // encounter within sight range, even on the lightest setting.
-    this.limit = (light >= 2 ? 320 : light >= 1 ? 352 : 384) * MiB;
+    // Keep 24 MiB of the former budget free for on-demand poses. A
+    // fight can bring many into view before the next admission check.
+    this.limit = (light >= 2 ? 296 : light >= 1 ? 328 : 360) * MiB;
     this.buffers = this.textures = this.peak = this.reserved = this.sources = 0;
     this.oom = false;
     this.watch(device, 'createBuffer', 'buffers', d => d.size);

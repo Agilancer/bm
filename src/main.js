@@ -491,6 +491,14 @@ async function boot(plan, poolSize) {
   const renderer = new Renderer(gpu, canvas, pool);
   renderer.openingEnabled = OPENING_ENABLED;
   setOpeningTerrain(OPENING_ENABLED);
+  // The scenery builder and simulation both construct Phobos. On iOS
+  // let the builder transfer its mesh and exit before booting the town
+  // and simulation, so their temporary copies don't peak together.
+  if (gpu.ios) {
+    setProgress(0.05, 'Building the land...');
+    await renderer.prepareScenery();
+    if (gpu.stopped) return;
+  }
   const simWorker = new Worker(new URL('./sim/sim.worker.js', import.meta.url), { type: 'module' });
   pauseForReset = () => {
     shared.input[INPUT.PAUSE] = 1;
@@ -1781,7 +1789,7 @@ class GameView {
     this.unpaced = gpu.mobile || params.has('unpaced');
     this.paceAt = -1; this.snapSlot = 0; this.snapUs = 0; this.pacedSnap = false;
     this.simT = 0; this.simStats = { ms: 0, worst: 0, rate: 0, paced: false };
-    if (gpu.mobile || gpu.tier.lean) this.governor = new Governor({ apply: (s) => { renderer.scale = s; }, demote: () => renderer.demote(), ...(gpu.mobile ? { steps: PHONE_ONLY_STEPS, start: 0 } : {}) });
+    if (gpu.mobile || gpu.tier.lean) this.governor = new Governor({ ios: gpu.ios, apply: (s) => { renderer.scale = s; }, demote: () => renderer.demote(), ...(gpu.mobile ? { steps: PHONE_ONLY_STEPS, start: 0 } : {}) });
     this.busySum = 0; this.busyN = 0; this.timed = []; this.benched = false;
     renderer.onBusy = (ms) => {
       this.busySum += ms; this.busyN++;
@@ -2143,12 +2151,7 @@ class GameView {
       if (paced) this.snapUs = Atomics.load(this.shared.ctrl, CTRL.SNAP_US + this.snapSlot);
       this.pace(now);
       this.pacedSnap = !!paced;
-      // Don't get ahead of the GPU: what's on its way to the screen is already out of date. (Unless a browser has stopped
-      // saying when the GPU's done, which mustn't freeze the game: after 5 s of it saying nothing, a frame a second. A GPU
-      // that's only slow still says so now and then, and isn't sent more than it can take: frames piled on one that had
-      // stalled went with an iPad's GPU being lost in the road's fight.)
-      if (!away) { const r = this.renderer, t = performance.now();
-        if (r.inFlight >= (this.idle ? 1 : this.maxInFlight) && (t - r.lastDone < 5000 || t - r.lastSent < 1000)) return; }
+      if (!away && this.renderer.framePending(this.idle ? 1 : this.maxInFlight)) return;
       const dt = Math.min((now - this.last) / 1000, 0.1);
       this.last = now;
       this.watchSim(dt);

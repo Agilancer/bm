@@ -304,6 +304,12 @@ export class Renderer {
 
   // ---- loading -------------------------------------------------------------------------------------
 
+  // The iOS boot path starts this worker before the simulation builds
+  // its separate copy of the world. Keep the same fallback on failure.
+  prepareScenery() {
+    return this.sceneryReady ||= buildSitesApart(!!this.tier.lean, this.openingEnabled, d => adoptCityDoors(d.phDoors));
+  }
+
   // Everything is asked for at the start and comes in side by side: the pictures a few at a time, the models fetched a few
   // ahead of the ones being built, and the land worked out in the pool's threads meanwhile. What's built is still put
   // together in the one order the simulation counts on (this.chars, this.props). How much is in hand at once is set by the
@@ -448,7 +454,7 @@ export class Renderer {
     // (Built here it was the load's one long stop: five seconds with the bar still. If it can't be had that way,
     // buildStatics builds it here as it used to.)
     steps.add();
-    const landBuilt = timed('the countries built', buildSitesApart(lean, this.openingEnabled, (d) => adoptCityDoors(d.phDoors)).then((ok) => { tick(); return ok; }));
+    const landBuilt = timed('the countries built', this.prepareScenery().then((ok) => { tick(); return ok; }));
 
     // ---- the pictures ----
     steps.add(manifest.layers.length * 2 + manifest.ground.length * 2 + p2.layers.length * 2);
@@ -539,6 +545,7 @@ export class Renderer {
     this.terrainVB = makeBuffer(device, terrain.verts, GPUBufferUsage.VERTEX);
     this.terrainIB = makeBuffer(device, terrain.idx, GPUBufferUsage.INDEX);
     this.terrainCount = terrain.idx.length;
+    dropFile(terrain.verts.buffer); dropFile(terrain.idx.buffer);
     this.buildLandBindings();
 
     await landBuilt;
@@ -861,6 +868,7 @@ export class Renderer {
       this.terrainVB = makeBuffer(this.device, terrain.verts, GPUBufferUsage.VERTEX);
       this.terrainIB = makeBuffer(this.device, terrain.idx, GPUBufferUsage.INDEX);
       this.terrainCount = terrain.idx.length;
+      dropFile(terrain.verts.buffer); dropFile(terrain.idx.buffer);
       if (forest) this.pines.setTrees(forest.trees);
       this.shadowEpoch = (this.shadowEpoch || 0) + 1;
       this.landAt = [cx, cz]; this.landHere = [hx, hz];
@@ -947,7 +955,10 @@ export class Renderer {
       if (!k.startsWith(keep)) continue;
       slices.set(k, g.ranges.map((r) => { const b = bases.get(r.layer); return { at: (b + r.v0) * 36, shown: f.slice((b + r.v0) * 9, (b + r.v1) * 9) }; }));
     }
-    return { opaque: runs[0], cut: runs[1], slices, VB: makeBuffer(this.device, new Float32Array(verts), GPUBufferUsage.VERTEX), IB: makeBuffer(this.device, indices, GPUBufferUsage.INDEX) };
+    const VB = makeBuffer(this.device, f, GPUBufferUsage.VERTEX);
+    const IB = makeBuffer(this.device, indices, GPUBufferUsage.INDEX);
+    dropFile(verts); dropFile(indices.buffer);
+    return { opaque: runs[0], cut: runs[1], slices, VB, IB };
   }
 
   // A door of Phobos's as a thing of its own, swung (src/items/phobos-doors.js): its leaf (mesh(), the first time) in the
@@ -1097,6 +1108,10 @@ export class Renderer {
     this.landCells = { land: bucketLand(f, indices, 0, runs[0]), landCut: bucketLand(f, indices, runs[0], runs[0] + runs[1]) };
     this.staticVB = makeBuffer(device, new Float32Array(verts), GPUBufferUsage.VERTEX);
     this.staticIB = makeBuffer(device, indices, GPUBufferUsage.INDEX);
+    dropFile(verts); dropFile(indices.buffer);
+    if (sites.apart) for (const p of sites.parts.values()) {
+      for (const a of [p.pos, p.nrm, p.uv, p.idx]) dropFile(a.buffer);
+    }
     // (The countries' corners are on the GPU now: the lists they were built in are let go.)
     dropSiteGeometry();
     // [first, count] of each: the land's opaque and its cutouts.
@@ -1174,7 +1189,7 @@ export class Renderer {
   }
 
   // Compute-skinned mesh streams shared by the knights and the arms.
-  makeSkinned(prims, jointCount) {
+  makeSkinned(prims, jointCount, lazyPose = false) {
     const { device } = this;
     let nv = 0, ni = 0;
     for (const p of prims) { nv += p.pos.length / 3; ni += p.idx.length; }
@@ -1214,14 +1229,12 @@ export class Renderer {
     }
     const srcBuf = makeBuffer(device, f, GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX);
     const IB = makeBuffer(device, indices, GPUBufferUsage.INDEX);
-    const outBuf = device.createBuffer({ size: nv * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX });
-    const palette = device.createBuffer({ size: jointCount * 32, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-    const params = device.createBuffer({ size: SKIN_PARAMS, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    const bg = device.createBindGroup({ layout: this.bglSkin, entries: [
-      { binding: 0, resource: { buffer: params } }, { binding: 1, resource: { buffer: palette } },
-      { binding: 2, resource: { buffer: srcBuf } }, { binding: 3, resource: { buffer: outBuf } },
-    ] });
-    return { count: nv, indices: ni, ranges, sideVB: srcBuf, IB, srcBuf, outBuf, palette, params, bg, jointCount, bindR };
+    // Both arrays are private staging copies. writeBuffer has already
+    // copied them. A pack of bodies can arrive between two Safari GCs.
+    dropFile(src);
+    dropFile(indices.buffer);
+    const mesh = { count: nv, indices: ni, ranges, sideVB: srcBuf, IB, srcBuf, jointCount, bindR, lazyPose };
+    return lazyPose ? mesh : Object.assign(mesh, this.makePose(mesh));
   }
 
   // A coarser index list over the same skinned vertices. On a phone, of the cell given: for every shadow, and for bodies
@@ -1233,6 +1246,7 @@ export class Renderer {
     if (!this.tier.lean && (!idx.length || idx.length >= sk.indices)) { sk.lodIB = sk.IB; sk.lodCount = sk.indices; return; }
     sk.lodIB = makeBuffer(this.device, idx, GPUBufferUsage.INDEX);
     sk.lodCount = idx.length;
+    dropFile(idx.buffer);
   }
 
   // Which mesh a body d metres off is drawn with on a PC: 0 the whole one, 1 the coarse (addLod). was: what it had last
@@ -1251,6 +1265,11 @@ export class Renderer {
 
   // Another body on the same mesh: its own pose buffers, sharing the geometry.
   cloneSkinned(base) {
+    if (base.lazyPose) return { ...base, outBuf: null, palette: null, params: null, bg: null };
+    return { ...base, ...this.makePose(base) };
+  }
+
+  makePose(base) {
     const { device } = this;
     const outBuf = device.createBuffer({ size: base.count * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.VERTEX });
     const palette = device.createBuffer({ size: base.jointCount * 32, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
@@ -1259,7 +1278,24 @@ export class Renderer {
       { binding: 0, resource: { buffer: params } }, { binding: 1, resource: { buffer: palette } },
       { binding: 2, resource: { buffer: base.srcBuf } }, { binding: 3, resource: { buffer: outBuf } },
     ] });
-    return { ...base, outBuf, palette, params, bg };
+    return { outBuf, palette, params, bg };
+  }
+
+  // The standing roster includes every undead slot, distant heroes and
+  // bosses even in an empty town. Their immutable geometry stays ready.
+  // Allocate a private output only for an actual draw or shadow, and
+  // keep it across short turns so looking around doesn't churn buffers.
+  updatePose(c, now) {
+    if (c.casts) {
+      c.lastCast = now;
+      if (!c.outBuf) {
+        Object.assign(c, this.makePose(c));
+        c.skin = true;
+      }
+    } else if (c.outBuf && now - c.lastCast > 5000) {
+      deferDestroy(this.device, c.outBuf, c.palette, c.params);
+      c.outBuf = c.palette = c.params = c.bg = null;
+    }
   }
 
   // near: seen close, its pictures held to the tier's texCapNear rather than texCap (bitmapTexture). plain: its pictures never
@@ -1271,7 +1307,7 @@ export class Renderer {
     for (let i = 0; i < pos.length; i++) pos[i] *= scale;
     let prim = { pos, nrm: accessor(glb, a.NORMAL), uv: accessor(glb, a.TEXCOORD_0), idx: accessor(glb, pr.indices), joints: accessor(glb, a.JOINTS_0), weights: accessor(glb, a.WEIGHTS_0) };
     if (prepare) prim = prepare(prim, glb, scale);
-    const base = this.makeSkinned([prim], glb.json.skins[0].joints.length + paletteExtra);
+    const base = this.makeSkinned([prim], glb.json.skins[0].joints.length + paletteExtra, !!this.gpu?.ios);
     this.addLod(base, prim, 0.14);
     const mat = glb.json.materials[pr.material];
     const srcOf = (t) => glb.json.textures[t.index].source;
@@ -1301,7 +1337,7 @@ export class Renderer {
       joints: accessor(glb, a.JOINTS_0), weights: accessor(glb, a.WEIGHTS_0), flex: accessor(glb, a._FLEX), piece: accessor(glb, a._PIECE),
     };
     const jc = glb.json.skins[0].joints.length;
-    const sk = this.makeSkinned([prim], jc);
+    const sk = this.makeSkinned([prim], jc, !!this.gpu?.ios);
     this.addLod(sk, prim, 0.055);
     const scale = this.tier.texScale;
     const [alb, nrm, mr] = await Promise.all([
@@ -3185,6 +3221,14 @@ export class Renderer {
     return jobs;
   }
 
+  // Other platforms can probe a stalled queue once a second. On iOS
+  // every such probe can pin a whole frame's resources while we wait.
+  // A late completion unblocks drawing, and device loss has its own
+  // recovery path in main.js.
+  framePending(limit, now = performance.now()) {
+    return this.inFlight >= limit && (this.gpu.ios || now - this.lastDone < 5000 || now - this.lastSent < 1000);
+  }
+
   frame(cam, snap, vmSway, dt) {
     const { device, tier } = this;
     // Keep worker-owned memory out of WebGPU uploads. Safari versions differ in
@@ -3224,6 +3268,7 @@ export class Renderer {
     this.boardMarks?.update(dt, snap, time, this.ways, this);
 
     this.stage = 'character uploads';
+    const poseTime = performance.now();
     // Characters: palettes, wounds, weapons.
     const q = device.queue;
     const skinParams = this.skinParamData || (this.skinParamData = new Float32Array(8));
@@ -3231,6 +3276,7 @@ export class Renderer {
     for (let i = 0; i < this.chars.length; i++) {
       const c = this.chars[i];
       const co = CHARS_START + i * C_SIZE;
+      if (c.lazyPose) this.updatePose(c, poseTime);
       if (snap[co + C.ACTIVE] < 0.5 || c.pending) continue;
       // Not skinned this frame, so not drawn either (seen needs casts): its palette, wounds and params wait until it is. (The wound
       // version is only taken once it's written, so a wound made off screen goes up the first frame it's back.) What it holds
@@ -3964,7 +4010,10 @@ export class Renderer {
     } else {
       q.submit([enc.finish()]);
     }
-    // How long the GPU really took, in any browser. It's also how the game loop knows not to queue up more frames.
+    this.trackFrame(q);
+  }
+
+  trackFrame(q) {
     this.stage = 'submitted';
     this.inFlight++;
     const sent = this.lastSent = performance.now();
@@ -3975,6 +4024,10 @@ export class Renderer {
       this.worstMs = Math.max(ms, this.worstMs * 0.995);
       this.stats.busyMs = lerp(this.stats.busyMs, ms, 0.1);
       if (this.onBusy) this.onBusy(ms);
+    }, () => {
+      // A rejected fence is settled too. Don't leave a phantom frame
+      // blocking the queue or use its timing to increase resolution.
+      this.inFlight--;
     });
   }
 }
