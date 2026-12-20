@@ -8,6 +8,7 @@ import { GROUPS, LAIRS, PACK_CREATURES, VARIANTS, withVariants } from '../src/co
 import { COUNTRY_FACTIONS, COUNTRY_TEARS, FACTIONS, MEETINGS, RAID_TOWNS, TEARS_KINDS, WILD, WILD_VARIANTS, atWar } from '../src/core/wilds.js';
 import { SEALS } from '../src/core/sites.js';
 import { BATTLES, FINDS, FIND_KINDS, OUTPOSTS, TEAR_SPOTS } from '../src/core/wilds-data.js';
+import { TripoWorld } from '../src/sim/tripo.js';
 import { MOVES } from '../src/sim/moves.js';
 
 const json = (p) => JSON.parse(fs.readFileSync(new URL(p, import.meta.url)));
@@ -38,6 +39,11 @@ test('every model in the bestiary lives somewhere in the land, as itself or as a
   const used = new Set(Object.values(PACK_CREATURES));
   for (const l of LAIRS) for (const id of [...(l.boss || []), ...(l.locals || []), ...(l.pick || [])]) { used.add(id); if (VARIANTS[id]) used.add(VARIANTS[id].src); }
   for (const v of Object.values(VARIANTS)) used.add(v.src);
+  const world = new TripoWorld({}, '', roster, {}, 0, 0);
+  for (const l of world.lairs) {
+    for (const id of [...(l.boss || []), ...(l.locals || [])]) used.add(roster[id].src || id);
+  }
+  for (const key of Object.keys(VARIANTS)) if (roster[key]) used.add(roster[key].src);
   const unused = Object.keys(base).filter((id) => !used.has(id));
   assert.deepEqual(unused, []);
 });

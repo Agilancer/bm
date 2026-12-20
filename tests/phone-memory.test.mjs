@@ -290,3 +290,25 @@ test('an iOS frame cannot raise resolution while a model is reserved, and recove
   assert.equal(r.W, old, 'reductions still work');
   b.destroy();
 });
+
+test('a failed weapon request can recover when its owner loads again', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const slots = Object.assign(Object.create(TripoSlots.prototype), {
+    arms: ['relic_rasp'], weapons: Promise.resolve({ relic_rasp: { file: 'rasp.glb' } }),
+    props: new Map(), base: '', trimProps() {},
+    fetch: t.mock.fn(async () => { throw new TypeError('connection lost'); }),
+  });
+  const model = { id: 'hf_skrit', hands: { Right: {} } };
+  const load = () => slots.prop(model, 1, false);
+  const a = load();
+  assert.equal(load(), a, 'concurrent requests still share one download');
+  assert.equal(await a, null);
+  assert.equal(slots.props.size, 0);
+  const b = load();
+  assert.notEqual(b, a);
+  const current = Promise.resolve({});
+  slots.props.set('hf_skrit:relic_rasp:R', current);
+  assert.equal(await b, null);
+  assert.equal(load(), current, 'late failure cannot remove a replacement');
+  assert.equal(slots.fetch.mock.callCount(), 2);
+});

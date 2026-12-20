@@ -430,7 +430,13 @@ export class TripoSlots {
       const ubo = r.device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
       const bg = r.device.createBindGroup({ layout: r.bglProp, entries: [{ binding: 0, resource: tex.createView() }, { binding: 1, resource: { buffer: ubo } }] });
       return { VB: makeBuffer(r.device, v, GPUBufferUsage.VERTEX), IB: makeBuffer(r.device, indices, GPUBufferUsage.INDEX), count: indices.length, bg, ubo, tex };
-    }).catch((e) => { console.error('tripo arm', id, e); return null; });
+    }).catch((e) => {
+      // Leave this character visible. A later spawn can try the weapon
+      // again, even if the original request timed out on a phone.
+      if (this.props.get(key) === p) this.props.delete(key);
+      console.error('tripo arm', id, e);
+      return null;
+    });
     this.props.set(key, p);
     this.trimProps();
     return p;

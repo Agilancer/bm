@@ -7,6 +7,7 @@ import { ArmsRig } from './anim.js';
 import { FieldCreature } from './field-creature.js';
 import { foeOf } from './foes.js';
 import { FOE } from './foespells.js';
+import { PACK_SPECIALISTS } from '../core/encounter-cast.js';
 import { LOCAL_TRICKS, TRICKS, tryTrick } from './moves.js';
 import { ELEM, FX } from './spells.js';
 import { parseGLB } from '../core/glb.js';
@@ -29,7 +30,7 @@ function dungeonLairs(roster) {
   for (const p of ALL_PACKS) {
     const d = delveByKey(p.delve), [x, , z] = roomSpot(p.room, p.at?.[0] || 0, p.at?.[1] || 0), elite = have(p.elite);
     const at = (q) => [d.x + q[0], d.z + q[1]];
-    out.push({ key: p.key, x, z, r: p.r ?? 6, pick: have(p.pick), locals: have([PACK_CREATURES[p.key]]), boss: elite.length ? elite : undefined, n: p.n - (elite.length ? 1 : 0), pal: p.pal, wake: p.wake || 34, dungeon: true, delve: p.delve,
+    out.push({ key: p.key, x, z, r: p.r ?? 6, pick: have(p.pick), locals: have([PACK_CREATURES[p.key], PACK_SPECIALISTS[p.key]?.[0]]), boss: elite.length ? elite : undefined, n: p.n - (elite.length ? 1 : 0), pal: p.pal, wake: p.wake || 34, dungeon: true, delve: p.delve,
       state: 'asleep', at: -1e9, tough: p.tough || d.tough, ai: p.ai, tricks: true, spots: p.spots?.map(at), walk: p.walk?.map(at), more: p.more });
   }
   for (const b of BOSSES) { const [x, , z] = roomSpot(b.room, b.at?.[0] || 0, b.at?.[1] || 0); out.push({ key: b.key, isBoss: true, x, z, r: 4, boss: [b.models[0]], pick: b.models.slice(1), n: b.models.length - 1, pal: b.pal || ['Base'], wake: -1, dungeon: true, delve: b.delve, state: 'asleep', at: -1e9, bossLair: true }); }

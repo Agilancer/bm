@@ -10,6 +10,7 @@
 // (src/sim/tripo.js: the Warrens' packs, whatever's summoned in the Test Dungeon, any lair with `tricks: true`) plays one
 // between its blows: tryTrick below picks it, and the monster's own body acts it out (TripoMonster.perform).
 // The bosses' fights (src/sim/dungeon.js) call the same moves by name on their own clocks.
+import { SIGNATURES } from '../core/encounter-cast.js';
 import { clamp, quatMul, wrapAngle } from '../core/math.js';
 import { EV } from '../core/layout.js';
 import { ELEM, FX } from './spells.js';
@@ -393,6 +394,29 @@ export const LOCAL_TRICKS = {
   root_ghoul: [localMove('threads', 0, 8)],
   mire_hag: [localMove('spitFan', 4, 13)],
 };
+
+// An early signature move, then a 10–15 second cooldown between uses.
+// Reuse the established telegraphs and damage rules.
+const signatures = {
+  ram: opener('ram', 3, 10, 'atk1', { fuse: .95, w: 1.1, recover: 1.1, elem: STONE }),
+  rally: opener('rally', 0, 13, 'roar'),
+  frost: opener('frostRings', 3, 12, 'atk1'),
+  quake: opener('quakeWave', 0, 8, 'jump', { reach: 10, elem: BONE }),
+  puff: opener('puff', 0, 5, 'roar'),
+  fan: opener('knifeFan', 3, 13, 'atk2', { n: 5 }),
+  guard: opener('mirrorGuard', 1, 10, 'roar'),
+  void: opener('seekers', 5, 16, 'atk2', { n: 2, elem: VOID }),
+  trail: opener('kilnTrail', 3, 12, 'atk2'),
+  salt: opener('saltPearl', 4, 16, 'atk1'),
+  suture: opener('suture', 4, 12, 'atk1'),
+  pendulum: opener('pendulum', 0, 6, 'atk2'),
+  sickles: opener('sickles', 0, 5, 'atk2'),
+  sweep: opener('sweep', 0, 4, 'atk2', { half: 1.18, elem: STONE }),
+  lance: opener('bloodLance', 4, 14, 'atk1'),
+  ring: opener('stompRings', 0, 9, 'jump', { elem: FIRE }),
+  howl: opener('howlWave', 2, 12, 'atk1'),
+};
+for (const [id, , , move] of SIGNATURES) LOCAL_TRICKS[id] = signatures[move];
 
 export const TRICKS = {
   Goblins: [{ move: 'knifeFan', cd: [6, 10], near: 3, far: 18, clip: 'atk2' }, { move: 'firepot', cd: [9, 14], near: 4, far: 20, clip: 'atk1' }],
